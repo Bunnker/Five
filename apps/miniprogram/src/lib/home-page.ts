@@ -788,7 +788,7 @@ export function registerHomePage(): void {
       this.setData({ sheetOpen: false });
     },
     openFortuneSheet() {
-      if (this.data.readable && this.data.view?.publicDaily !== undefined)
+      if (this.data.readable && this.data.view?.publicDaily)
         this.setData({ fortuneSheetOpen: true });
     },
     closeFortuneSheet() {
