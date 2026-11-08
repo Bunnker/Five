@@ -8,6 +8,7 @@ import { DatabaseModule } from "./database/database.module";
 import { FeedbackModule } from "./feedback/feedback.module";
 import { HealthModule } from "./health/health.module";
 import { PosterModule } from "./poster/poster.module";
+import { PersonalFortuneModule } from "./personal-fortune/personal-fortune.module";
 import { ProductAnalyticsModule } from "./product-analytics/product-analytics.module";
 import { RequestContextModule } from "./request-context/request-context.module";
 import { TodayModule } from "./today/today.module";
@@ -22,6 +23,7 @@ import { WechatAuthModule } from "./wechat-auth/wechat-auth.module";
     FeedbackModule,
     HealthModule,
     PosterModule,
+    PersonalFortuneModule,
     ShareCoverModule,
     ProductAnalyticsModule,
     RequestContextModule,
