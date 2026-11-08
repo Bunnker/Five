@@ -2803,6 +2803,38 @@ export interface components {
             steps: string[];
             disclaimer: string;
         };
+        PublicDailyFortune: {
+            title: string;
+            summary: string;
+            action: string;
+            disclaimer: string;
+            /** @constant */
+            algorithmVersion: "public-daily-fortune-v1";
+        };
+        PublicLuckyNumbers: {
+            /** @constant */
+            algorithmVersion: "date-seed-sha256-v1-compatible";
+            /** @constant */
+            count: 3;
+            /** @constant */
+            pool: 49;
+            values: number[];
+        };
+        PublicLuckyZodiacEntry: {
+            /** @enum {string} */
+            name: "鼠" | "牛" | "虎" | "兔" | "龙" | "蛇" | "马" | "羊" | "猴" | "鸡" | "狗" | "猪";
+            iconKey: string;
+        };
+        PublicLuckyZodiacs: {
+            /** @constant */
+            algorithmVersion: "daily-zodiac-relations-v1";
+            items: components["schemas"]["PublicLuckyZodiacEntry"][];
+        };
+        PublicDailySummary: {
+            fortune: components["schemas"]["PublicDailyFortune"];
+            numbers: components["schemas"]["PublicLuckyNumbers"];
+            zodiacs: components["schemas"]["PublicLuckyZodiacs"];
+        };
         ShareContent: {
             summaryText: string;
             copyText: string;
@@ -2821,6 +2853,7 @@ export interface components {
             posterTemplateVersion: string;
         };
         DailyContent: {
+            publicDaily?: components["schemas"]["PublicDailySummary"];
             colorBasis?: components["schemas"]["PublicColorBasis"];
             fortuneDate: components["schemas"]["FortuneDate"];
             audience?: components["schemas"]["UserAudience"];
@@ -3200,6 +3233,7 @@ export interface components {
             invalidatedImageSlots: components["schemas"]["DailyImageSlot"][];
         };
         CalendarAlgorithmModule: {
+            publicDaily?: components["schemas"]["PublicDailySummary"];
             colorBasis?: components["schemas"]["DayColorBasisDecision"];
             calendar: components["schemas"]["CalendarInfo"];
             tiers: components["schemas"]["Tier"][];

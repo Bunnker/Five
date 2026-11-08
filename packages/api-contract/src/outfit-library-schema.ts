@@ -631,6 +631,9 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "algorithmVersion"
       ],
       "properties": {
+        "publicDaily": {
+          "$ref": "#/$defs/PublicDailySummary"
+        },
         "colorBasis": {
           "$ref": "#/$defs/DayColorBasisDecision"
         },
@@ -3731,6 +3734,63 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         }
       }
     },
+    "PublicDailyFortune": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "summary",
+        "action",
+        "disclaimer",
+        "algorithmVersion"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "disclaimer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "algorithmVersion": {
+          "type": "string",
+          "const": "public-daily-fortune-v1"
+        }
+      }
+    },
+    "PublicDailySummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fortune",
+        "numbers",
+        "zodiacs"
+      ],
+      "properties": {
+        "fortune": {
+          "$ref": "#/$defs/PublicDailyFortune"
+        },
+        "numbers": {
+          "$ref": "#/$defs/PublicLuckyNumbers"
+        },
+        "zodiacs": {
+          "$ref": "#/$defs/PublicLuckyZodiacs"
+        }
+      }
+    },
     "PublicImageAsset": {
       "type": "object",
       "additionalProperties": false,
@@ -3867,6 +3927,95 @@ export const OUTFIT_LIBRARY_SCHEMA = {
           "maxItems": 12,
           "items": {
             "$ref": "#/$defs/LookAlternative"
+          }
+        }
+      }
+    },
+    "PublicLuckyNumbers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithmVersion",
+        "count",
+        "pool",
+        "values"
+      ],
+      "properties": {
+        "algorithmVersion": {
+          "type": "string",
+          "const": "date-seed-sha256-v1-compatible"
+        },
+        "count": {
+          "type": "integer",
+          "const": 3
+        },
+        "pool": {
+          "type": "integer",
+          "const": 49
+        },
+        "values": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 49
+          }
+        }
+      }
+    },
+    "PublicLuckyZodiacEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "iconKey"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": [
+            "鼠",
+            "牛",
+            "虎",
+            "兔",
+            "龙",
+            "蛇",
+            "马",
+            "羊",
+            "猴",
+            "鸡",
+            "狗",
+            "猪"
+          ]
+        },
+        "iconKey": {
+          "type": "string",
+          "pattern": "^zodiac-[鼠牛虎兔龙蛇马羊猴鸡狗猪]$"
+        }
+      }
+    },
+    "PublicLuckyZodiacs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithmVersion",
+        "items"
+      ],
+      "properties": {
+        "algorithmVersion": {
+          "type": "string",
+          "const": "daily-zodiac-relations-v1"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/PublicLuckyZodiacEntry"
           }
         }
       }
