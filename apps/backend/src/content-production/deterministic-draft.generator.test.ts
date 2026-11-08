@@ -114,6 +114,18 @@ describe("deterministic daily draft generation", () => {
 
     expect(modules.calendar_algorithm).toMatchObject({
       calendar: { ganzhiDay: "庚寅" },
+      publicDaily: {
+        fortune: { algorithmVersion: "public-daily-fortune-v1" },
+        numbers: { algorithmVersion: "date-seed-sha256-v1-compatible", count: 3, pool: 49 },
+        zodiacs: {
+          algorithmVersion: "daily-zodiac-relations-v1",
+          items: [
+            { name: "猪", iconKey: "zodiac-猪" },
+            { name: "马", iconKey: "zodiac-马" },
+            { name: "狗", iconKey: "zodiac-狗" },
+          ],
+        },
+      },
       tiers: [
         { rank: 1, tierCode: "da_ji" },
         { rank: 2, tierCode: "ci_ji" },

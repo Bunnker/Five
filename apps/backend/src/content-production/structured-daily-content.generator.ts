@@ -14,6 +14,7 @@ import {
 } from "../calendar/five-element-presentation";
 import { resolveGanzhiYearMonth } from "../calendar/ganzhi-year-month";
 import { resolveDayColorBasis, type DayColorBasisDecision } from "../calendar/day-color-basis";
+import { calculatePublicDailyResult } from "../calendar/public-daily-fortune";
 import { CONTRACT_POSTER_TEMPLATE_VERSION } from "../poster/poster-template.values";
 
 export type DraftModules = components["schemas"]["DraftModules"];
@@ -229,6 +230,17 @@ export class StructuredDailyContentGenerator {
       calendar_algorithm: {
         ...(colorBasis === undefined ? {} : { colorBasis: structuredClone(colorBasis) }),
         algorithmVersion: CURRENT_CALENDAR_ALGORITHM_VERSION,
+        publicDaily: (() => {
+          const result = calculatePublicDailyResult(fortuneDate);
+          return {
+            fortune: result.fortune,
+            numbers: { ...result.numbers, values: [...result.numbers.values] },
+            zodiacs: {
+              algorithmVersion: result.zodiacs.algorithmVersion,
+              items: result.zodiacs.items.map(({ name, iconKey }) => ({ name, iconKey })),
+            },
+          };
+        })(),
         calendar: {
           ...resolveGanzhiYearMonth(fortuneDate),
           branch: answer.dayBranch,
