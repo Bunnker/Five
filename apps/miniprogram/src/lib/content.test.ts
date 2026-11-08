@@ -181,7 +181,7 @@ describe("小程序公开内容读取", () => {
       },
     });
     if (!result.ok) return;
-    expect(result.view.publicDaily?.zodiacs.items[0]?.iconPath).toBe("/assets/zodiac/rabbit.svg");
+    expect(result.view.publicDaily?.zodiacs.items[0]?.iconPath).toBe("/assets/zodiac/rabbit.png");
   });
 
   it("把缺失或不足三项的公共日运标记为不可用，不渲染样例", async () => {

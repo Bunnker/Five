@@ -42,9 +42,9 @@ type PublicDailyView = Omit<PublicDaily, "zodiacs"> & {
 };
 
 const ZODIAC_ICON_PATHS: Readonly<Record<string, string>> = {
-  "zodiac-兔": "/assets/zodiac/rabbit.svg",
-  "zodiac-虎": "/assets/zodiac/tiger.svg",
-  "zodiac-马": "/assets/zodiac/horse.svg",
+  "zodiac-兔": "/assets/zodiac/rabbit.png",
+  "zodiac-虎": "/assets/zodiac/tiger.png",
+  "zodiac-马": "/assets/zodiac/horse.png",
 };
 export type ContentView = {
   date: string;
