@@ -2,7 +2,6 @@ import { representationTtl } from "../../../web/src/lib/public-representation";
 export { representationTtl } from "../../../web/src/lib/public-representation";
 import type { components } from "@five/api-contract";
 import { isPublicColorBasis } from "@five/api-contract/color-basis";
-import { isOutfitSchema } from "@five/api-contract/outfit-library";
 import { reviewedColorPalette, isReviewedColorCode } from "../../../web/src/lib/color-palette";
 
 export type DailyContent = components["schemas"]["DailyContent"];
@@ -240,7 +239,7 @@ function projectContent(content: DailyContent, origin: string, entry: Entry): Co
 }
 
 function projectPublicDaily(value: DailyContent["publicDaily"]): PublicDailyView | null {
-  if (!isOutfitSchema("PublicDailySummary", value)) return null;
+  if (!isPublicDailySummary(value)) return null;
   const items = value.zodiacs.items.map((item) => ({
     ...item,
     glyph: ZODIAC_GLYPHS[item.iconKey] ?? "印",
@@ -250,6 +249,42 @@ function projectPublicDaily(value: DailyContent["publicDaily"]): PublicDailyView
     ...value,
     zodiacs: { ...value.zodiacs, items },
   };
+}
+
+function isPublicDailySummary(value: unknown): value is PublicDaily {
+  if (!record(value) || !record(value.fortune) || !record(value.numbers) || !record(value.zodiacs))
+    return false;
+  const fortune = value.fortune;
+  const numbers = value.numbers;
+  const zodiacs = value.zodiacs;
+  const values = numbers.values;
+  const items = zodiacs.items;
+  return (
+    fortune.algorithmVersion === "public-daily-fortune-v1" &&
+    typeof fortune.title === "string" &&
+    typeof fortune.summary === "string" &&
+    typeof fortune.action === "string" &&
+    typeof fortune.disclaimer === "string" &&
+    numbers.algorithmVersion === "date-seed-sha256-v1-compatible" &&
+    numbers.count === 3 &&
+    numbers.pool === 49 &&
+    Array.isArray(values) &&
+    values.length === 3 &&
+    values.every(
+      (value) => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 49,
+    ) &&
+    new Set(values).size === 3 &&
+    zodiacs.algorithmVersion === "daily-zodiac-relations-v1" &&
+    Array.isArray(items) &&
+    items.length === 3 &&
+    items.every(
+      (item) =>
+        record(item) &&
+        typeof item.name === "string" &&
+        typeof item.iconKey === "string" &&
+        item.iconKey.startsWith("zodiac-"),
+    )
+  );
 }
 
 function previewImageUrl(
