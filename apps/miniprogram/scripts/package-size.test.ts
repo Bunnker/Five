@@ -22,6 +22,12 @@ describe("小程序分包体积预算", () => {
     });
   });
 
+  it("只允许显式预览开关跳过单包预算", () => {
+    const files = [{ name: "app.js", bytes: 2 * MiB + 1 }];
+    expect(() => checkPackageSizes(files, [])).toThrow();
+    expect(checkPackageSizes(files, [], { allowOversize: true }).mainBytes).toBe(2 * MiB + 1);
+  });
+
   it.each([
     ["主包", "app.js"],
     ["jido", "jido/assets/audio/rain.m4a"],

@@ -203,6 +203,9 @@ try {
       outputFiles.map(async (name) => ({ name, bytes: (await stat(join(out, name))).size })),
     ),
     (appConfig.subPackages ?? appConfig.subpackages ?? []).map(({ root }) => root),
+    {
+      allowOversize: designPreview && process.env.FIVE_ALLOW_OVERSIZE_PREVIEW === "1",
+    },
   );
 } catch (error) {
   await rm(out, { recursive: true, force: true });

@@ -2,7 +2,8 @@
 const PACKAGE_BUDGET_BYTES = 2 * 1024 * 1024;
 const TOTAL_BUDGET_BYTES = 20 * 1024 * 1024;
 
-export function checkPackageSizes(files, subpackageRoots) {
+export function checkPackageSizes(files, subpackageRoots, options = {}) {
+  const allowOversize = options.allowOversize === true;
   const roots = subpackageRoots.map((root) => root.replace(/\/$/, ""));
   const subPackages = roots.map((root) => ({ root, bytes: 0 }));
   let mainBytes = 0;
@@ -14,7 +15,7 @@ export function checkPackageSizes(files, subpackageRoots) {
     totalBytes += bytes;
   }
   for (const entry of [{ root: "主包", bytes: mainBytes }, ...subPackages]) {
-    if (entry.bytes > PACKAGE_BUDGET_BYTES) {
+    if (entry.bytes > PACKAGE_BUDGET_BYTES && !allowOversize) {
       throw new Error(
         `小程序${entry.root}超过本地2MiB体积预算：${entry.bytes}字节，请先优化素材。`,
       );
