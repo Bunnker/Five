@@ -30,9 +30,9 @@ describe("设计预览夹具边界", () => {
       numbers: { values: [5, 36, 46] },
       zodiacs: {
         items: [
-          { name: "兔", iconPath: "/assets/zodiac/rabbit.svg" },
-          { name: "虎", iconPath: "/assets/zodiac/tiger.svg" },
-          { name: "马", iconPath: "/assets/zodiac/horse.svg" },
+          { name: "兔", iconPath: "/assets/zodiac/rabbit.png" },
+          { name: "虎", iconPath: "/assets/zodiac/tiger.png" },
+          { name: "马", iconPath: "/assets/zodiac/horse.png" },
         ],
       },
     });
