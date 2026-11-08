@@ -26,6 +26,10 @@ describe("设计预览夹具边界", () => {
   it("只提供锚点已准备三套图，未来不伪造穿搭，准备中与未知日期无内容", () => {
     const anchor = getDesignPreviewView("2026-08-09");
     expect(anchor?.looks).toHaveLength(3);
+    expect(anchor?.publicDaily).toMatchObject({
+      numbers: { values: [5, 36, 46] },
+      zodiacs: { items: [{ name: "兔" }, { name: "虎" }, { name: "马" }] },
+    });
     expect(anchor?.looks.every((look) => look.imageUrl.startsWith("/assets/design-preview/"))).toBe(
       true,
     );

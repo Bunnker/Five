@@ -5,6 +5,30 @@ import { designPreviewViews } from "./design-preview-data";
 export const designPreviewAnchor = "2026-08-09";
 const preparingDate = "2026-08-14";
 
+const PREVIEW_PUBLIC_DAILY: NonNullable<ContentView["publicDaily"]> = {
+  fortune: {
+    title: "稳中有进",
+    summary: "先稳住节奏，再把一件重要的事推进到底。",
+    action: "减少分心，给手头事项留出完整时间。",
+    disclaimer: "设计预览 · 公共日期内容，仅供传统文化参考。",
+    algorithmVersion: "public-daily-fortune-v1",
+  },
+  numbers: {
+    algorithmVersion: "date-seed-sha256-v1-compatible",
+    count: 3,
+    pool: 49,
+    values: [5, 36, 46],
+  },
+  zodiacs: {
+    algorithmVersion: "daily-zodiac-relations-v1",
+    items: [
+      { name: "兔", iconKey: "zodiac-兔", glyph: "🐰" },
+      { name: "虎", iconKey: "zodiac-虎", glyph: "🐯" },
+      { name: "马", iconKey: "zodiac-马", glyph: "🐴" },
+    ],
+  },
+};
+
 // 此函数仅投影固定设计夹具，不推算日历，也不表示真实发布或购买权益。
 export function getDesignPreviewView(date: string, lookId?: string): ContentView | null {
   if (date === preparingDate) return null;
@@ -12,7 +36,7 @@ export function getDesignPreviewView(date: string, lookId?: string): ContentView
   if (!view) return null;
   const selectedLook = lookId ? view.looks.find((look) => look.lookId === lookId) : null;
   if (lookId && !selectedLook) return null;
-  return { ...view, selectedLook: selectedLook ?? null };
+  return { ...view, publicDaily: PREVIEW_PUBLIC_DAILY, selectedLook: selectedLook ?? null };
 }
 
 export class DesignPreview {
