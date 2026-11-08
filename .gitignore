@@ -18,3 +18,4 @@ coverage/
 .playwright-mcp/
 apps/backend/.five-assets/
 .gstack/
+apps/miniprogram/project.private.config.json

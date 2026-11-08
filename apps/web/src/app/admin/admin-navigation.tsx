@@ -1,28 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { adminApi, describeAdminApiError } from "./admin-api";
 import { useAdminSession } from "./admin-session-context";
+import {
+  adminPrimaryDestinations as primaryLinks,
+  adminAdvancedDestinations,
+  isAdminDestinationActive,
+} from "./admin-destinations";
 
 type LogoutState = { kind: "error"; message: string } | { kind: "idle" } | { kind: "submitting" };
 
 type NavigationVariant = "header" | "sidebar";
 
-const primaryLinks = [
-  { href: "/admin", icon: "today", label: "今日" },
-  { href: "/admin/calendar", icon: "calendar", label: "日历" },
-  { href: "/admin/analytics", icon: "analytics", label: "数据" },
-  { href: "/admin/issues", icon: "issues", label: "异常" },
-] as const;
-
-function isPrimaryLinkActive(pathname: string, href: string): boolean {
-  return href === "/admin" ? pathname === href : pathname.startsWith(href);
-}
-
 function NavigationIcon({ name }: { name: (typeof primaryLinks)[number]["icon"] | "more" }) {
+  if (name === "users")
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <circle cx="10" cy="8" r="3" />
+        <path d="M4 21v-3a6 6 0 0 1 12 0v3M17 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v3" />
+      </svg>
+    );
+  if (name === "outfits") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="m4 8 8-4 8 4-8 4-8-4Zm0 4 8 4 8-4M4 16l8 4 8-4" />
+      </svg>
+    );
+  }
+  if (name === "images") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <circle cx="8" cy="9" r="1.5" />
+        <path d="m3 17 5-5 4 4 4-6 5 7" />
+      </svg>
+    );
+  }
   if (name === "analytics") {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -59,10 +76,22 @@ function NavigationIcon({ name }: { name: (typeof primaryLinks)[number]["icon"] 
   );
 }
 
-export function AdminNavigation({ variant = "header" }: { variant?: NavigationVariant }) {
+export function AdminNavigation({
+  variant = "header",
+  onNavigate,
+}: {
+  variant?: NavigationVariant;
+  onNavigate?: () => void;
+}) {
   const { clearSession, state } = useAdminSession();
   const pathname = usePathname();
+  const tab = useSearchParams().get("tab");
   const [logoutState, setLogoutState] = useState<LogoutState>({ kind: "idle" });
+  const moreMenu = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (moreMenu.current) moreMenu.current.open = false;
+  }, [pathname, tab]);
 
   async function logoutCurrent(): Promise<void> {
     if (state.kind !== "authenticated" || logoutState.kind === "submitting") return;
@@ -84,11 +113,14 @@ export function AdminNavigation({ variant = "header" }: { variant?: NavigationVa
     <nav
       className={`admin-primary-nav admin-primary-nav--${variant}`}
       aria-label={variant === "header" ? "后台顶部导航" : "后台侧边导航"}
+      onClick={(event) => {
+        if (event.target instanceof Element && event.target.closest("a")) onNavigate?.();
+      }}
     >
       <div className="admin-primary-nav__items">
         {primaryLinks.map((link) => (
           <Link
-            aria-current={isPrimaryLinkActive(pathname, link.href) ? "page" : undefined}
+            aria-current={isAdminDestinationActive(pathname, tab, link.href) ? "page" : undefined}
             className="admin-primary-nav__link"
             href={link.href}
             key={link.href}
@@ -100,18 +132,24 @@ export function AdminNavigation({ variant = "header" }: { variant?: NavigationVa
           </Link>
         ))}
       </div>
-      <details className="admin-more-nav">
+      <details className="admin-more-nav" ref={moreMenu}>
         <summary>
           <span className="admin-primary-nav__icon">
             <NavigationIcon name="more" />
           </span>
           <span>更多</span>
         </summary>
-        <div>
-          <Link href="/admin/content">恢复安全版本（高级）</Link>
-          <Link href="/admin/security">安全设置与审计</Link>
-          <Link href="/admin/content">高级配置</Link>
-          <Link href="/admin/emergency">紧急控制</Link>
+        <div
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest("a") && moreMenu.current)
+              moreMenu.current.open = false;
+          }}
+        >
+          {adminAdvancedDestinations.map((item) => (
+            <Link key={item.href} href={item.href}>
+              {item.label}
+            </Link>
+          ))}
           {state.kind === "authenticated" ? (
             <>
               <span className="admin-more-nav__account">当前账号：{state.session.username}</span>

@@ -1,6 +1,6 @@
 import type { components } from "@five/api-contract";
 
-import type { FiveElement, TierCode } from "./calendar-rule-engine";
+import { resolveFiveElementTiers, type FiveElement, type TierCode } from "./five-element-relations";
 
 type Tier = components["schemas"]["Tier"];
 
@@ -103,3 +103,53 @@ export const TIER_CODES_IN_RANK_ORDER = [
   "jiao_cha",
   "bu_li",
 ] as const satisfies readonly TierCode[];
+
+function relationText(
+  tierCode: TierCode,
+  dayElement: FiveElement,
+  tierElement: FiveElement,
+): string {
+  const dayLabel = FIVE_ELEMENT_PRESENTATION[dayElement].label;
+  const tierLabel = FIVE_ELEMENT_PRESENTATION[tierElement].label;
+  const relations: Readonly<Record<TierCode, string>> = {
+    bu_li: `${dayLabel}克${tierLabel}`,
+    ci_ji: `${dayLabel}与${tierLabel}同类`,
+    da_ji: `${dayLabel}生${tierLabel}`,
+    jiao_cha: `${tierLabel}生${dayLabel}`,
+    ping: `${tierLabel}克${dayLabel}`,
+  };
+  return relations[tierCode];
+}
+
+function explanation(
+  tierCode: TierCode,
+  dayElement: FiveElement,
+  tierElement: FiveElement,
+): string {
+  const dayLabel = FIVE_ELEMENT_PRESENTATION[dayElement].label;
+  const tierLabel = FIVE_ELEMENT_PRESENTATION[tierElement].label;
+  const relation = relationText(tierCode, dayElement, tierElement);
+  const explanations: Readonly<Record<TierCode, string>> = {
+    bu_li: "今日建议减少使用；已经穿了可用大吉色小配饰做平衡。",
+    ci_ji: "与今日五行相同，作为稳妥选择。",
+    da_ji: `今日${dayLabel}日，${relation}，${tierLabel}为大吉。`,
+    jiao_cha: "今日建议降低大面积使用比例；已经穿了可用大吉色小配饰做平衡。",
+    ping: "适合作为日常穿搭参考。",
+  };
+  return explanations[tierCode];
+}
+
+export function createFiveElementTiers(dayElement: FiveElement): Tier[] {
+  return resolveFiveElementTiers(dayElement).map((tier) => {
+    const element = FIVE_ELEMENT_PRESENTATION[tier.element];
+    return {
+      ...TIER_PRESENTATION[tier.tierCode],
+      colors: element.colors.map((color) => ({ ...color })),
+      element: tier.element,
+      elementLabel: element.label,
+      explanation: explanation(tier.tierCode, dayElement, tier.element),
+      relationText: relationText(tier.tierCode, dayElement, tier.element),
+      tierCode: tier.tierCode,
+    };
+  });
+}

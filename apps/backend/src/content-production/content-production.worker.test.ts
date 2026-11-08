@@ -31,7 +31,15 @@ describe("content production worker", () => {
 
     expect(result).toEqual({ accepted: 0, existing: 30, failed: 0 });
     expect(ensureDay).toHaveBeenCalledTimes(30);
-    expect(ensureDay.mock.calls[0]?.[0]).toMatchObject({ fortuneDate: "2026-08-03" });
+    expect(ensureDay.mock.calls[0]?.[0]).toMatchObject({
+      fortuneDate: "2026-08-03",
+      imagePreparationMode: "library_reuse",
+      audiences: [
+        { code: "adult_women", label: "成年女性" },
+        { code: "adult_men", label: "成年男性" },
+      ],
+      idempotencyKey: "automatic-library-production:2026-08-03:v1",
+    });
     expect(ensureDay.mock.calls[29]?.[0]).toMatchObject({ fortuneDate: "2026-09-01" });
   });
 });

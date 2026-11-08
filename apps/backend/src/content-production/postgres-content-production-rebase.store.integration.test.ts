@@ -112,19 +112,7 @@ async function createFixture(pool: Pool, input: ContentProductionRebaseApplyInpu
       WHERE draft_id = $1`,
     [input.draftId, JSON.stringify(legacyModules(input.fortuneDate))],
   );
-  await pool.query(
-    `INSERT INTO daily_content_image_jobs (
-       job_id, fortune_date, image_slot, prompt_version, status, attempts,
-       available_at, attempt_limit, generation_revision
-     ) VALUES ($1, $2::date, 'optional', 'five-look-v1', 'queued', 0, $3::timestamptz, 3, 1)`,
-    [`job-${input.draftId}-optional`, input.fortuneDate, OCCURRED_AT],
-  );
-  await pool.query(
-    `UPDATE daily_content_image_slot_currents
-        SET current_job_id = $2, generation_revision = 1, updated_at = $3::timestamptz
-      WHERE fortune_date = $1::date AND image_slot = 'optional'`,
-    [input.fortuneDate, `job-${input.draftId}-optional`, OCCURRED_AT],
-  );
+  // Current production also creates three jobs; only the legacy aggregate counter differs.
   await pool.query(
     `UPDATE daily_content_productions
         SET pending_image_slots = 3
@@ -563,9 +551,12 @@ describeDatabase("PostgresContentProductionRebaseStore", () => {
       "content_draft_rebase_events is append-only",
     );
     const { runner } = await import("node-pg-migrate");
+    const applied = await pool.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM pgmigrations WHERE name >= '000019_'",
+    );
     await expect(
       runner({
-        count: 1,
+        count: Number(applied.rows[0]?.count ?? "0"),
         databaseUrl: databaseUrl!,
         dir: "migrations",
         direction: "down",

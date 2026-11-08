@@ -10,6 +10,8 @@ const { headersMock, loadTodayMock } = vi.hoisted(() => ({
   loadTodayMock: vi.fn(),
 }));
 
+vi.mock("../../lib/daily", () => ({ loadDaily: loadTodayMock }));
+
 vi.mock("next/headers", () => ({ headers: headersMock }));
 vi.mock("../../components/public-content-boundary-guard", () => ({
   PublicContentBoundaryGuard: ({ children }: { children: ReactNode }) => children,
@@ -153,7 +155,10 @@ describe("PosterPage", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("这份海报配置已经更新");
     expect(screen.queryByRole("button", { name: "生成日签海报" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
+      "href",
+      "/daily/2026-07-15?channelId=wechat_group",
+    );
   });
 
   it("keeps the user-safe fallback and return path after automatic generation fails", async () => {

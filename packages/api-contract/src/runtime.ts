@@ -19,6 +19,8 @@ const ERROR_CODE_RECORD = {
   ANALYTICS_UNAVAILABLE: true,
   ALGORITHM_FIELD_READ_ONLY: true,
   AUTHENTICATION_FAILED: true,
+  FAVORITES_LIMIT_REACHED: true,
+  WECHAT_AUTH_UNAVAILABLE: true,
   CONTENT_NOT_FOUND: true,
   CONTENT_NOT_READY: true,
   CONTENT_VERSION_CHANGED: true,
@@ -41,6 +43,7 @@ const ERROR_CODE_RECORD = {
   INVALID_STATE_TRANSITION: true,
   LOOK_NOT_FOUND: true,
   MASTER_REVIEW_EVIDENCE_MISSING: true,
+  OUTFIT_NOT_ELIGIBLE: true,
   POSTER_GENERATION_UNAVAILABLE: true,
   PRECONDITION_REQUIRED: true,
   PUBLIC_ACCESS_STOPPED: true,
@@ -50,6 +53,11 @@ const ERROR_CODE_RECORD = {
   RESOURCE_NOT_FOUND: true,
   REVISION_MISMATCH: true,
   SCHEDULE_TIME_INVALID: true,
+  USER_ACCOUNT_RESTRICTED: true,
+  USER_REVISION_CONFLICT: true,
+  USER_OPERATION_CONFLICT: true,
+  USER_PREFERENCE_UNAVAILABLE: true,
+  USER_NOT_FOUND: true,
   UNAUTHENTICATED: true,
   VERSION_WITHDRAWN: true,
 } as const satisfies Record<ErrorCode, true>;
@@ -151,12 +159,37 @@ const RIGHTS_KIND_SET = new Set([
 ]);
 const IMAGE_MANUAL_CHECK_STATUS_SET = new Set(["passed", "failed"]);
 const IMAGE_SLOT_SET = new Set(["required_primary", "required_alternative", "optional"]);
+
+/** Minimum real outfit coverage; the optional slot keeps its identity when filling a missing alternative. */
+export function hasDailyImageCoverage(slots: readonly unknown[]): boolean {
+  return (
+    slots.length >= 2 &&
+    slots.length <= 3 &&
+    slots.includes("required_primary") &&
+    new Set(slots).size === slots.length &&
+    slots.every((slot) => typeof slot === "string" && IMAGE_SLOT_SET.has(slot))
+  );
+}
+
+export function minimumDailyImageSlots(
+  slots: readonly unknown[],
+): readonly components["schemas"]["DailyImageSlot"][] {
+  return slots.includes("required_alternative")
+    ? ["required_primary", "required_alternative"]
+    : ["required_primary", "optional"];
+}
 const IMAGE_DELIVERY_STATUS_SET = new Set(["active", "fallback", "omitted", "unavailable"]);
 const IMAGE_WITHDRAWAL_ACTION_SET = new Set([
   "fallback_activated",
   "optional_omitted",
   "detail_omitted",
   "no_public_change",
+]);
+const IMAGE_CHANNEL_AUDIENCE_CODE_SET = new Set([
+  "adult_women",
+  "adult_men",
+  "adult_unisex",
+  "adult_general",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -314,16 +347,25 @@ function isAdminPreviewUriReference(value: unknown): value is string {
 }
 
 function isCalendarInfo(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const baseKeys = [
+    "branch",
+    "dayElement",
+    "dayElementLabel",
+    "ganzhiDay",
+    "lunarDateText",
+    "weekdayText",
+  ];
+  const yearMonthPattern = /^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/u;
+  const hasLegacyCalendar = hasExactKeys(value, baseKeys);
+  const hasYearMonthCalendar =
+    hasExactKeys(value, [...baseKeys, "ganzhiYear", "ganzhiMonth"]) &&
+    typeof value.ganzhiYear === "string" &&
+    yearMonthPattern.test(value.ganzhiYear) &&
+    typeof value.ganzhiMonth === "string" &&
+    yearMonthPattern.test(value.ganzhiMonth);
   return (
-    isRecord(value) &&
-    hasExactKeys(value, [
-      "branch",
-      "dayElement",
-      "dayElementLabel",
-      "ganzhiDay",
-      "lunarDateText",
-      "weekdayText",
-    ]) &&
+    (hasLegacyCalendar || hasYearMonthCalendar) &&
     isBoundedString(value.weekdayText, 1, 16) &&
     isBoundedString(value.lunarDateText, 1, 32) &&
     isBoundedString(value.ganzhiDay, 2, 8) &&
@@ -700,17 +742,21 @@ export function isImageAssetReviewRequest(value: unknown): value is ImageAssetRe
 
 export function isDraftImageAssetResult(value: unknown): value is DraftImageAssetResult {
   if (!isRecord(value) || !isAdminImageAsset(value.asset)) return false;
+  const expectedKeys = [
+    "asset",
+    "draftId",
+    "draftRevision",
+    "fortuneDate",
+    "imageSlot",
+    "previewUrl",
+    "reviewLocked",
+    "selectedForSlot",
+    ...(Object.prototype.hasOwnProperty.call(value, "audience") ? ["audience"] : []),
+  ];
   return (
-    hasExactKeys(value, [
-      "asset",
-      "draftId",
-      "draftRevision",
-      "fortuneDate",
-      "imageSlot",
-      "previewUrl",
-      "reviewLocked",
-      "selectedForSlot",
-    ]) &&
+    hasExactKeys(value, expectedKeys) &&
+    (!Object.prototype.hasOwnProperty.call(value, "audience") ||
+      isImageSetAudience(value.audience)) &&
     isOpaqueId(value.draftId) &&
     isFortuneDate(value.fortuneDate) &&
     isSafeInteger(value.draftRevision, 1) &&
@@ -726,8 +772,18 @@ export function isDraftImageAssetResult(value: unknown): value is DraftImageAsse
 
 function isDraftImageCandidate(value: unknown): boolean {
   if (!isRecord(value) || !isAdminImageAsset(value.asset)) return false;
+  const expectedKeys = [
+    "asset",
+    "imageSlot",
+    "previewUrl",
+    "reviewLocked",
+    "selectedForSlot",
+    ...(Object.prototype.hasOwnProperty.call(value, "audience") ? ["audience"] : []),
+  ];
   return (
-    hasExactKeys(value, ["asset", "imageSlot", "previewUrl", "reviewLocked", "selectedForSlot"]) &&
+    hasExactKeys(value, expectedKeys) &&
+    (!Object.prototype.hasOwnProperty.call(value, "audience") ||
+      isImageSetAudience(value.audience)) &&
     (value.imageSlot === null ||
       (typeof value.imageSlot === "string" && IMAGE_SLOT_SET.has(value.imageSlot))) &&
     isAdminPreviewUriReference(value.previewUrl) &&
@@ -749,19 +805,33 @@ export function isDraftImageAssetList(value: unknown): value is DraftImageAssetL
   );
 }
 
-function isImageSetSlotDelivery(value: unknown): boolean {
+function isImageSetAudience(value: unknown): value is components["schemas"]["Audience"] {
   return (
     isRecord(value) &&
-    hasExactKeys(value, [
-      "coverAssetId",
-      "deliveryStatus",
-      "detailAssetIds",
-      "fallbackAssetId",
-      "imageSlot",
-      "lookId",
-      "servedCoverAssetId",
-      "servedDetailAssetIds",
-    ]) &&
+    hasExactKeys(value, ["code", "label"]) &&
+    typeof value.code === "string" &&
+    IMAGE_CHANNEL_AUDIENCE_CODE_SET.has(value.code) &&
+    isBoundedString(value.label, 1, 32)
+  );
+}
+
+function isImageSetSlotDelivery(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const expectedKeys = [
+    "coverAssetId",
+    "deliveryStatus",
+    "detailAssetIds",
+    "fallbackAssetId",
+    "imageSlot",
+    "lookId",
+    "servedCoverAssetId",
+    "servedDetailAssetIds",
+    ...(Object.prototype.hasOwnProperty.call(value, "audience") ? ["audience"] : []),
+  ];
+  return (
+    hasExactKeys(value, expectedKeys) &&
+    (!Object.prototype.hasOwnProperty.call(value, "audience") ||
+      isImageSetAudience(value.audience)) &&
     typeof value.imageSlot === "string" &&
     IMAGE_SLOT_SET.has(value.imageSlot) &&
     isOpaqueId(value.lookId) &&
@@ -794,7 +864,9 @@ function isImageAssetWithdrawalEvent(value: unknown): boolean {
 }
 
 export function isDeliverableAdminImageAsset(value: unknown): boolean {
-  return isAdminImageAsset(value) && value.fileUrl !== null && value.reviewStatus === "approved";
+  // Approved local assets use the existing public asset route once a published
+  // delivery references them. A separate object-store URL is not required.
+  return isAdminImageAsset(value) && value.reviewStatus === "approved";
 }
 
 export function isPublicationCandidateAdminImageAsset(value: unknown): value is AdminImageAsset {
@@ -815,7 +887,7 @@ export function isAdminDailyImageSet(value: unknown): value is AdminDailyImageSe
     !isFortuneDate(value.fortuneDate) ||
     !isOpaqueId(value.contentVersion) ||
     !isSafeInteger(value.lifecycleRevision, 1) ||
-    !isArrayOf(value.slots, 2, 3, isImageSetSlotDelivery) ||
+    !isArrayOf(value.slots, 2, 6, isImageSetSlotDelivery) ||
     !isArrayOf(value.assets, 2, Number.MAX_SAFE_INTEGER, isAdminImageAsset) ||
     !isArrayOf(value.withdrawalEvents, 0, Number.MAX_SAFE_INTEGER, isImageAssetWithdrawalEvent)
   ) {
@@ -825,8 +897,6 @@ export function isAdminDailyImageSet(value: unknown): value is AdminDailyImageSe
   const slots = value.slots as Array<Record<string, unknown>>;
   const withdrawalEvents = value.withdrawalEvents as Array<Record<string, unknown>>;
   const assetIds = assets.map((asset) => asset.assetId as string);
-  const lookIds = slots.map((slot) => slot.lookId as string);
-  const coverAssetIds = slots.map((slot) => slot.coverAssetId as string);
   const withdrawalEventIds = withdrawalEvents.map((event) => event.withdrawalEventId as string);
   const auditEventIds = withdrawalEvents.map((event) => event.auditEventId as string);
   const assetsById = new Map(assets.map((asset) => [asset.assetId as string, asset]));
@@ -834,8 +904,6 @@ export function isAdminDailyImageSet(value: unknown): value is AdminDailyImageSe
 
   if (
     new Set(assetIds).size !== assetIds.length ||
-    new Set(lookIds).size !== lookIds.length ||
-    new Set(coverAssetIds).size !== coverAssetIds.length ||
     new Set(withdrawalEventIds).size !== withdrawalEventIds.length ||
     new Set(auditEventIds).size !== auditEventIds.length ||
     withdrawnAssetIds.size !== withdrawalEvents.length ||
@@ -844,13 +912,52 @@ export function isAdminDailyImageSet(value: unknown): value is AdminDailyImageSe
     return false;
   }
 
-  const slotCodes = slots.map((slot) => slot.imageSlot);
+  const withdrawnFiles = new Set(
+    withdrawalEvents.map((event) => assetsById.get(event.assetId as string)?.sha256),
+  );
+  for (const asset of assets) {
+    if (withdrawnFiles.has(asset.sha256)) withdrawnAssetIds.add(asset.assetId as string);
+  }
+
+  const channelized = slots.some((slot) => Object.prototype.hasOwnProperty.call(slot, "audience"));
   if (
-    slotCodes.filter((slot) => slot === "required_primary").length !== 1 ||
-    slotCodes.filter((slot) => slot === "required_alternative").length !== 1 ||
-    slotCodes.filter((slot) => slot === "optional").length > 1
+    channelized &&
+    slots.some((slot) => !Object.prototype.hasOwnProperty.call(slot, "audience"))
   ) {
     return false;
+  }
+  if (!channelized) {
+    const slotCodes = slots.map((slot) => slot.imageSlot);
+    const lookIds = slots.map((slot) => slot.lookId as string);
+    const coverAssetIds = slots.map((slot) => slot.coverAssetId as string);
+    if (
+      !hasDailyImageCoverage(slotCodes) ||
+      new Set(lookIds).size !== lookIds.length ||
+      new Set(coverAssetIds).size !== coverAssetIds.length
+    ) {
+      return false;
+    }
+  } else {
+    const slotsByAudience = new Map<string, Array<Record<string, unknown>>>();
+    for (const slot of slots) {
+      const audience = slot.audience as Record<string, unknown>;
+      const code = audience.code as string;
+      const group = slotsByAudience.get(code) ?? [];
+      group.push(slot);
+      slotsByAudience.set(code, group);
+    }
+    for (const group of slotsByAudience.values()) {
+      const slotCodes = group.map((slot) => slot.imageSlot);
+      const lookIds = group.map((slot) => slot.lookId as string);
+      const coverAssetIds = group.map((slot) => slot.coverAssetId as string);
+      if (
+        !hasDailyImageCoverage(slotCodes) ||
+        new Set(lookIds).size !== lookIds.length ||
+        new Set(coverAssetIds).size !== coverAssetIds.length
+      ) {
+        return false;
+      }
+    }
   }
 
   return slots.every((slot) => {
@@ -933,6 +1040,7 @@ export function isWithdrawImageAssetRequest(value: unknown): value is WithdrawIm
 }
 
 export function isImageAssetWithdrawalResult(value: unknown): value is ImageAssetWithdrawalResult {
+  const imageSet = isRecord(value) ? value.dailyImageSet : null;
   return (
     isRecord(value) &&
     hasExactKeys(value, [
@@ -947,11 +1055,14 @@ export function isImageAssetWithdrawalResult(value: unknown): value is ImageAsse
     IMAGE_WITHDRAWAL_ACTION_SET.has(value.deliveryAction) &&
     isSafeInteger(value.lifecycleRevision, 1) &&
     isOpaqueId(value.auditEventId) &&
-    isAdminDailyImageSet(value.dailyImageSet) &&
-    value.lifecycleRevision === value.dailyImageSet.lifecycleRevision &&
-    value.dailyImageSet.assets.some((asset) => asset.assetId === value.assetId) &&
-    value.dailyImageSet.withdrawalEvents.some(
-      (event) => event.assetId === value.assetId && event.auditEventId === value.auditEventId,
+    isAdminDailyImageSet(imageSet) &&
+    value.lifecycleRevision === imageSet.lifecycleRevision &&
+    imageSet.assets.some((asset) => asset.assetId === value.assetId) &&
+    imageSet.withdrawalEvents.some(
+      (event) =>
+        event.auditEventId === value.auditEventId &&
+        imageSet.assets.find((asset) => asset.assetId === event.assetId)?.sha256 ===
+          imageSet.assets.find((asset) => asset.assetId === value.assetId)?.sha256,
     )
   );
 }
@@ -1004,10 +1115,45 @@ function isRightsRecord(value: unknown): boolean {
   );
 }
 
+export function isDayColorBasisDecision(
+  value: unknown,
+): value is components["schemas"]["DayColorBasisDecision"] {
+  return (
+    isRecord(value) &&
+    hasExactKeys(value, [
+      "decisionId",
+      "fortuneDate",
+      "mode",
+      "element",
+      "originalElement",
+      "actorId",
+      "reason",
+      "changedAt",
+    ]) &&
+    isOpaqueId(value.decisionId) &&
+    isFortuneDate(value.fortuneDate) &&
+    (value.mode === "automatic" || value.mode === "manual") &&
+    typeof value.element === "string" &&
+    ELEMENT_CODE_SET.has(value.element) &&
+    typeof value.originalElement === "string" &&
+    ELEMENT_CODE_SET.has(value.originalElement) &&
+    (value.mode !== "automatic" || value.element === value.originalElement) &&
+    isOpaqueId(value.actorId) &&
+    isNonBlankBoundedString(value.reason, 500) &&
+    isStrictRfc3339DateTime(value.changedAt)
+  );
+}
+
+export { isPublicColorBasis } from "@five/api-contract/color-basis";
+
 function isCalendarAlgorithmModule(value: unknown): boolean {
   return (
     isRecord(value) &&
-    hasExactKeys(value, DRAFT_MODULE_REQUIRED_KEYS.calendar_algorithm) &&
+    hasExactKeys(value, [
+      ...DRAFT_MODULE_REQUIRED_KEYS.calendar_algorithm,
+      ...("colorBasis" in value ? ["colorBasis"] : []),
+    ]) &&
+    (!("colorBasis" in value) || isDayColorBasisDecision(value.colorBasis)) &&
     isCalendarInfo(value.calendar) &&
     isArrayOf(value.tiers, 5, 5, isTier) &&
     isVersionLabel(value.calendarDataVersion) &&
@@ -1062,9 +1208,7 @@ function isVisualAndRightsModule(value: unknown): boolean {
         knownRightsRecordIds.has(rightsRecordId),
       ),
     ) &&
-    slots.filter((slot) => slot === "required_primary").length === 1 &&
-    slots.filter((slot) => slot === "required_alternative").length === 1 &&
-    slots.filter((slot) => slot === "optional").length <= 1 &&
+    hasDailyImageCoverage(slots) &&
     looks.every((look) => {
       const required = look.imageSlot !== "optional";
       const coverAssetId = look.coverAssetId as string;

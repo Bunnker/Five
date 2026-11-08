@@ -1,3 +1,4 @@
+import { initialImageSlotProduction } from "./content-production.status";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ContentLifecycleService } from "../content-lifecycle/content-lifecycle.service";
@@ -92,7 +93,7 @@ function dependencies(fortuneDate: string, effectiveFrom: string, effectiveTo: s
   };
   const production = {
     list: vi.fn().mockResolvedValue({
-      items: [{ draftId: "draft-auto", fortuneDate }],
+      items: [{ draftId: "draft-auto", fortuneDate, optionalImageStatus: "not_requested" }],
     }),
   };
   return { lifecycle, production, release, releaseStore, store };
@@ -123,6 +124,68 @@ function openCorrection(updatedAt: string): StoredDayCorrection {
 }
 
 describe("ContentAutoPublicationWorker", () => {
+  it("waits for the requested third image before the preparation deadline, then allows the safe pair", async () => {
+    const deps = dependencies("2026-08-03", "2026-08-02T10:00:00.000Z", "2026-08-03T10:00:00.000Z");
+    deps.production.list.mockResolvedValue({
+      items: [{ draftId: "draft-auto", fortuneDate: "2026-08-03", optionalImageStatus: "pending" }],
+    });
+    let now = new Date("2026-08-02T04:59:00.000Z");
+    const worker = new ContentAutoPublicationWorker(
+      deps.store,
+      deps.lifecycle,
+      deps.release,
+      deps.releaseStore,
+      deps.production,
+      { now: () => now },
+    );
+    expect(await worker.runWindow()).toMatchObject({ waiting: 1, scheduled: 0 });
+    expect(deps.lifecycle.submitAutomaticProductionDraft).not.toHaveBeenCalled();
+    now = new Date("2026-08-02T05:00:00.000Z");
+    expect(await worker.runWindow()).toMatchObject({ waiting: 0, scheduled: 1 });
+  });
+  it("waits for missing library thirds before the preparation deadline, then allows the safe pair", async () => {
+    const deps = dependencies("2026-08-03", "2026-08-02T10:00:00.000Z", "2026-08-03T10:00:00.000Z");
+    deps.production.list.mockResolvedValue({
+      items: [
+        {
+          draftId: "draft-auto",
+          fortuneDate: "2026-08-03",
+          optionalImageStatus: "failed",
+          imagePreparationMode: "library_reuse",
+          imageSlots: [
+            ...initialImageSlotProduction("2026-08-02T04:59:00.000Z", {
+              code: "adult_women",
+              label: "成年女性",
+            }),
+            ...initialImageSlotProduction("2026-08-02T04:59:00.000Z", {
+              code: "adult_men",
+              label: "成年男性",
+            }),
+          ].map((slot) => ({
+            ...slot,
+            attemptLimit: 0,
+            nextAttemptAt: null,
+            deliveryReady: slot.imageSlot !== "optional",
+            status: slot.imageSlot === "optional" ? "failed" : "ready",
+          })),
+        },
+      ],
+    });
+    let now = new Date("2026-08-02T04:59:00.000Z");
+    const worker = new ContentAutoPublicationWorker(
+      deps.store,
+      deps.lifecycle,
+      deps.release,
+      deps.releaseStore,
+      deps.production,
+      { now: () => now },
+    );
+    expect(await worker.runWindow()).toMatchObject({ waiting: 1, scheduled: 0 });
+    expect(deps.lifecycle.submitAutomaticProductionDraft).not.toHaveBeenCalled();
+    now = new Date("2026-08-02T05:00:00.000Z");
+    expect(await worker.runWindow()).toMatchObject({ waiting: 0, scheduled: 1 });
+  });
+
   it("does not reopen the previous served day after the 18:00 switch", async () => {
     const deps = dependencies("2026-08-03", "2026-08-02T10:00:00.000Z", "2026-08-03T10:00:00.000Z");
     const workerNow = new Date("2026-08-03T10:00:00.000Z");

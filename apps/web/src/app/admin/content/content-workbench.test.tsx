@@ -225,7 +225,7 @@ describe("ContentWorkbench", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "查看内容版本" }));
 
-    expect(await screen.findByText("待大师核对")).toBeInTheDocument();
+    expect(await screen.findByText("已保存")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /fd-20260801-r1/ })).toHaveAttribute(
       "href",
       "/admin/content/versions/fd-20260801-r1",

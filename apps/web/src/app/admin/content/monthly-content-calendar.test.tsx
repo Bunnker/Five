@@ -186,30 +186,30 @@ describe("MonthlyContentCalendar", () => {
         onUnauthorized={vi.fn()}
         productions={[
           {
-            completedImageSlots: 2,
+            completedImageSlots: 0,
             draftId: "generated-draft",
             draftRevision: 4,
             fortuneDate: today,
             imageSlots: [
               {
                 attemptLimit: 3,
-                attempts: 1,
+                attempts: 0,
                 canRetry: false,
                 deliveryReady: true,
                 imageSlot: "required_primary",
                 lastError: null,
                 nextAttemptAt: null,
-                status: "ready",
+                status: "pending",
               },
               {
                 attemptLimit: 3,
-                attempts: 1,
+                attempts: 0,
                 canRetry: false,
                 deliveryReady: true,
                 imageSlot: "required_alternative",
                 lastError: null,
                 nextAttemptAt: null,
-                status: "ready",
+                status: "pending",
               },
               {
                 attemptLimit: 3,
@@ -224,8 +224,8 @@ describe("MonthlyContentCalendar", () => {
             ],
             lastError: null,
             optionalImageStatus: "ready",
-            pendingImageSlots: 0,
-            requiredGenerationComplete: true,
+            pendingImageSlots: 2,
+            requiredGenerationComplete: false,
             requiredImagesReady: true,
             status: "awaiting_review",
             updatedAt: "2026-08-03T08:01:00.000Z",
@@ -236,6 +236,10 @@ describe("MonthlyContentCalendar", () => {
     );
 
     expect(await screen.findByText("不可变版本")).toBeVisible();
+    const dayCell = screen.getByRole("button", { name: `${today}，内容已就绪` });
+    expect(dayCell).toHaveTextContent("必备图已选齐");
+    expect(dayCell).toHaveAttribute("data-images-ready", "true");
+    expect(dayCell).not.toHaveTextContent("0/3");
     expect(screen.getByRole("link", { name: /content-calendar-p/ })).toHaveAttribute(
       "href",
       `/admin/content/versions/${contentVersion}`,

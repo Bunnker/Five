@@ -193,8 +193,14 @@ export function AdminDailyImageSetPanel({
     if (imageSet !== null) onImageSetChange(imageSet);
   }, [imageSet, onImageSetChange]);
 
-  const withdrawalEventsByAssetId = useMemo(
-    () => new Map(imageSet?.withdrawalEvents.map((event) => [event.assetId, event]) ?? []),
+  const withdrawalEventsByFile = useMemo(
+    () =>
+      new Map(
+        imageSet?.withdrawalEvents.map((event) => [
+          imageSet.assets.find((asset) => asset.assetId === event.assetId)?.sha256,
+          event,
+        ]) ?? [],
+      ),
     [imageSet],
   );
 
@@ -431,7 +437,7 @@ export function AdminDailyImageSetPanel({
         </header>
         <div className="admin-image-asset-ledger__list">
           {imageSet.assets.map((asset) => {
-            const withdrawalEvent = withdrawalEventsByAssetId.get(asset.assetId);
+            const withdrawalEvent = withdrawalEventsByFile.get(asset.sha256);
             const canWithdraw = withdrawalEvent === undefined;
             const reason = reasons[asset.assetId] ?? "";
             const targetUncertain =
@@ -466,7 +472,11 @@ export function AdminDailyImageSetPanel({
 
                 {withdrawalEvent === undefined ? null : (
                   <div className="admin-image-asset-withdrawn">
-                    <strong>已追加单图下线事件</strong>
+                    <strong>
+                      {withdrawalEvent.assetId === asset.assetId
+                        ? "已追加单图下线事件"
+                        : "同一文件已全局停用"}
+                    </strong>
                     <time dateTime={withdrawalEvent.withdrawnAt}>
                       {formatAdminDateTimeWithYear(withdrawalEvent.withdrawnAt)}
                     </time>

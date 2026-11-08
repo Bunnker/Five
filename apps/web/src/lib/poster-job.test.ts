@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { parsePosterJob, type PosterIntent } from "./poster-job";
+import {
+  parsePosterJob,
+  buildDailyLandingPath,
+  buildPosterPagePath,
+  buildSharePagePath,
+  type PosterIntent,
+} from "./poster-job";
 
 const intent = {
   channelId: "organic",
@@ -25,6 +31,32 @@ function readyPosterJob(landingUrl: string) {
 }
 
 describe("parsePosterJob", () => {
+  it("binds men's job responses, QR entrances and every share path to the requested channel", () => {
+    const men = { ...intent, audience: "men" as const };
+    const job = {
+      ...readyPosterJob(
+        "https://five.example/daily/2026-07-15?channelId=organic&expectedContentVersion=fd-20260715-r3&referralId=poster-job-01&referralKind=poster&audience=men",
+      ),
+      audience: "men",
+    };
+    expect(parsePosterJob(job, men)).toEqual(job);
+    expect(parsePosterJob(job, intent)).toBeNull();
+    expect(parsePosterJob({ ...job, audience: "women" }, men)).toBeNull();
+    expect(
+      parsePosterJob(
+        {
+          ...job,
+          entry: {
+            ...job.entry,
+            landingUrl: job.entry.landingUrl.replace("audience=men", "audience=women"),
+          },
+        },
+        men,
+      ),
+    ).toBeNull();
+    for (const build of [buildDailyLandingPath, buildPosterPagePath, buildSharePagePath])
+      expect(new URL(build(men), "https://five.example").searchParams.get("audience")).toBe("men");
+  });
   it("accepts the four-parameter poster landing URL returned by a ready worker job", () => {
     const job = readyPosterJob(
       "https://five.example/daily/2026-07-15?channelId=organic&expectedContentVersion=fd-20260715-r3&referralId=poster-job-01&referralKind=poster",

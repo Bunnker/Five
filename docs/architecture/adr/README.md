@@ -47,3 +47,55 @@
 - [ADR-0028：公开用户内容在北京时间 18:00 切换](0028-public-content-switches-at-18h.md)
 - [ADR-0029：第一方匿名产品统计与可观测边界（报表放置与导航结论由 ADR-0030 调整）](0029-first-party-anonymous-product-analytics.md)
 - [ADR-0030：后台提供可发现的匿名数据报表](0030-discoverable-anonymous-analytics-report.md)
+- [ADR-0031：微信原生小程序复用公共内容域](0031-native-wechat-mini-program.md)
+- [ADR-0032：小程序使用独立的集中视觉主题](0032-mini-program-independent-visual-theme.md)
+- [ADR-0033：方案驱动的图库复用与每日轮换](0033-outfit-library-and-reusable-image-selection.md)
+- [ADR-0034：固定搭配生图保存可恢复的生成结果](0034-durable-outfit-generation-checkpoints.md)
+- [ADR-0035：后台编辑结果与应用模块接口（Proposed）](0035-admin-editing-workspace-and-module-interfaces.md)
+- [ADR-0036：本日人工配色依据与原始历法结果分离（Proposed）](0036-date-scoped-manual-color-basis.md)
+- [ADR-0037：按所展示日期派生年月干支](0037-date-level-ganzhi-year-month-display.md)
+
+- [ADR-0038：小程序可选微信登录与独立用户会话](0038-optional-wechat-user-session.md)（Accepted，Issue #51）。
+
+- [ADR-0039：后台布局与搭配、图库一级入口](0039-admin-shell-and-library-navigation.md)
+- [ADR-0040：小程序优先运营与两端展示同步](0040-mini-program-led-client-ui-and-admin-preview.md)
+- [ADR-0043：图片独立入库与日期选用分离](0043-independent-library-image-intake.md)
+- [ADR-0042：素材追加检查与当前复用资格](0042-append-only-image-inspections.md)
+
+- [ADR-0041：微信账号穿搭收藏与简洁个人中心](0041-account-outfit-favorites.md)
+
+- [ADR-0044：按文件身份应用素材全局停用](0044-file-identity-image-withdrawal.md)
+
+- [ADR-0045：待检查图片可先绑定日期草稿](0045-pending-inspection-outfit-drafts.md)
+
+- [ADR-0046：每日三套运营目标与草稿配图进度](0046-three-outfit-planning-progress.md)
+
+- [ADR-0047：公开日期入口读取真实每日内容](0047-public-date-navigation.md)
+
+- [ADR-0048：日期编辑保存即生效](0048-save-date-content-live.md)
+
+- [ADR-0049：公共日历摘要与日期标签](0049-public-calendar-summary.md)
+
+- [ADR-0050：混色备选缺失时先展示现有两套](0050-available-outfit-pair.md)
+
+- [ADR-0051：用户运营与独立穿搭偏好](0051-user-operations-and-preferences.md)
+
+- [ADR-0052：三套运营目标与按日期连续访问](0052-daily-three-outfits-and-date-continuity.md)
+
+- [ADR-0053：微信云托管部署准备与 COS 文件适配](0053-cloudrun-deployment-preparation.md)
+
+- [ADR-0054：未来穿搭只提前开放至明天（已被 ADR-0060 取代）](0054-public-outfit-date-window.md)
+
+- [ADR-0055：明日穿搭在北京时间当天 12:00 开放（已被 ADR-0060 取代）](0055-tomorrow-outfit-opens-at-noon.md)
+
+- [ADR-0056：已确认 B 版分享封面与后台派生缓存](0056-selected-share-cover-derivatives.md)
+
+- [ADR-0057：穿搭原图与预生成轻量图分离](0057-precomputed-outfit-image-previews.md)
+
+- [ADR-0058：无配色答案的日签分享与首次使用引导](0058-share-conversion-and-first-use-guidance.md)
+
+- [ADR-0059：保留分享设计，接入原生渠道与竞品式定位引导](0059-native-sharing-and-contextual-onboarding.md)
+- [ADR-0060：公开穿搭提前开放未来三十日](0060-public-outfit-window-thirty-days.md)
+- [ADR-0061：按人群频道投影每日穿搭并兼容旧三套内容（Proposed）](0061-audience-channel-content.md)
+- [ADR-0062：按频道保存每日图片集合（Proposed）](0062-channel-image-set-storage.md)
+- [ADR-0063：男女频道的生产任务与图片选择使用同一频道键](./0063-audience-aware-production-persistence.md)

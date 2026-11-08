@@ -9,3 +9,14 @@ AGENTS.md
 README.md
 pnpm-lock.yaml
 packages/api-contract/src/generated.ts
+packages/api-contract/src/outfit-library-schema.ts
+
+# Generated design previews; native implementation lives in apps/miniprogram.
+output/playwright/five-gemini-rethink/
+output/playwright/five-homepage-purpose/
+output/playwright/five-landscape-inscription/
+output/playwright/five-single-glyph-a/
+
+# Bundled from the actual color-basis components; keep their sources formatted.
+output/playwright/five-day-color-basis/preview.js
+output/playwright/five-day-color-basis/preview.css

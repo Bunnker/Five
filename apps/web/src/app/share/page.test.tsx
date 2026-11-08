@@ -13,6 +13,8 @@ const { generateAnalyticsReferralIdMock, headersMock, loadTodayMock, trackAnalyt
     trackAnalyticsEventMock: vi.fn(),
   }));
 
+vi.mock("../../lib/daily", () => ({ loadDaily: loadTodayMock }));
+
 vi.mock("next/headers", () => ({
   headers: headersMock,
 }));
@@ -120,7 +122,11 @@ describe("SharePage", () => {
       }),
     );
 
-    expect(loadTodayMock).toHaveBeenCalledWith({ requestId: "request-share-page" });
+    expect(loadTodayMock).toHaveBeenCalledWith({
+      fortuneDate: "2026-07-15",
+      expectedContentVersion: contentVersion,
+      requestId: "request-share-page",
+    });
     expect(screen.getByRole("heading", { level: 1, name: "分享当天五行页面" })).toBeVisible();
     expect(screen.queryByText("今日木日，优先参考红、橙、紫、粉色系。")).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "可选择的今日分享文字" })).not.toBeInTheDocument();
@@ -159,9 +165,9 @@ describe("SharePage", () => {
       "data-channel-id",
       "wechat_group",
     );
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
       "href",
-      "/?channelId=wechat_group",
+      "/daily/2026-07-15?channelId=wechat_group",
     );
     const posterUrl = new URL(
       screen.getByRole("link", { name: "生成并分享海报" }).getAttribute("href") ?? "",
@@ -301,7 +307,7 @@ describe("SharePage", () => {
         fortuneDate: "2026-07-15",
       },
       "暂时找不到这份分享内容",
-      "/",
+      "/daily/2026-07-15",
     ],
     [
       "stale",
@@ -311,14 +317,14 @@ describe("SharePage", () => {
         fortuneDate: "2026-07-15",
       },
       "这份分享内容已经更新",
-      "/?channelId=wechat_group",
+      "/daily/2026-07-15?channelId=wechat_group",
     ],
   ])("shows an understandable %s state", async (_status, searchParams, title, homeHref) => {
     render(await SharePage({ searchParams: Promise.resolve(searchParams) }));
 
     expect(screen.getByRole("status")).toHaveTextContent(title);
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute("href", homeHref);
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute("href", homeHref);
   });
 
   it("shows unavailable when the versioned share text is missing", async () => {
@@ -328,9 +334,9 @@ describe("SharePage", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("分享内容暂时无法打开");
     expect(screen.getByRole("status")).toHaveTextContent("当日页面还没有加载完整");
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
       "href",
-      "/?channelId=wechat_group",
+      "/daily/2026-07-15?channelId=wechat_group",
     );
   });
 });

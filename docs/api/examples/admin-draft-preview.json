@@ -1,0 +1,997 @@
+{
+  "description": "Synthetic contract fixture; no real publication, image provider or rights assertion.",
+  "draft": {
+    "draftId": "draft-correction-20260806-0001",
+    "fortuneDate": "2026-08-06",
+    "draftRevision": 9,
+    "modules": {
+      "calendar_algorithm": {
+        "algorithmVersion": "gbt-33661-2017-anchor-1949-10-01-jiazi",
+        "calendar": {
+          "branch": "子",
+          "dayElement": "water",
+          "dayElementLabel": "水",
+          "ganzhiDay": "壬子",
+          "lunarDateText": "六月廿四",
+          "weekdayText": "星期四",
+          "ganzhiYear": "丙午",
+          "ganzhiMonth": "乙未"
+        },
+        "calendarDataVersion": "calendar-golden-fortune-date-23h-v1",
+        "calendarRuleVersion": "fortune-date-23h-v1",
+        "tiers": [
+          {
+            "algorithmLabel": "大吉",
+            "displayLabel": "今日优先",
+            "displaySection": "primary",
+            "rank": 1,
+            "colors": [
+              {
+                "colorCode": "green",
+                "name": "绿色"
+              },
+              {
+                "colorCode": "cyan",
+                "name": "青色"
+              },
+              {
+                "colorCode": "emerald",
+                "name": "翠色"
+              },
+              {
+                "colorCode": "lake_blue",
+                "name": "湖蓝"
+              },
+              {
+                "colorCode": "light_green_family",
+                "name": "浅绿系"
+              }
+            ],
+            "element": "wood",
+            "elementLabel": "木",
+            "explanation": "保留新写的颜色说明",
+            "relationText": "水生木",
+            "tierCode": "da_ji"
+          },
+          {
+            "algorithmLabel": "次吉",
+            "displayLabel": "稳妥选择",
+            "displaySection": "primary",
+            "rank": 2,
+            "colors": [
+              {
+                "colorCode": "black",
+                "name": "黑色"
+              },
+              {
+                "colorCode": "navy",
+                "name": "藏青"
+              },
+              {
+                "colorCode": "royal_blue",
+                "name": "宝蓝"
+              },
+              {
+                "colorCode": "dark_green",
+                "name": "墨绿"
+              },
+              {
+                "colorCode": "dark_gray_family",
+                "name": "深灰系"
+              }
+            ],
+            "element": "water",
+            "elementLabel": "水",
+            "explanation": "与今日五行相同，作为稳妥选择。",
+            "relationText": "水与水同类",
+            "tierCode": "ci_ji"
+          },
+          {
+            "algorithmLabel": "平",
+            "displayLabel": "日常可穿",
+            "displaySection": "primary",
+            "rank": 3,
+            "colors": [
+              {
+                "colorCode": "yellow",
+                "name": "黄色"
+              },
+              {
+                "colorCode": "coffee",
+                "name": "咖色"
+              },
+              {
+                "colorCode": "brown",
+                "name": "棕色"
+              },
+              {
+                "colorCode": "khaki",
+                "name": "卡其"
+              },
+              {
+                "colorCode": "dark_brown_family",
+                "name": "褐色系"
+              }
+            ],
+            "element": "earth",
+            "elementLabel": "土",
+            "explanation": "适合作为日常穿搭参考。",
+            "relationText": "土克水",
+            "tierCode": "ping"
+          },
+          {
+            "algorithmLabel": "较差",
+            "displayLabel": "注意",
+            "displaySection": "attention",
+            "rank": 4,
+            "colors": [
+              {
+                "colorCode": "white",
+                "name": "白色"
+              },
+              {
+                "colorCode": "ivory",
+                "name": "乳白"
+              },
+              {
+                "colorCode": "silver",
+                "name": "银色"
+              },
+              {
+                "colorCode": "gold",
+                "name": "金色"
+              },
+              {
+                "colorCode": "light_family",
+                "name": "浅色系"
+              }
+            ],
+            "element": "metal",
+            "elementLabel": "金",
+            "explanation": "今日建议降低大面积使用比例；已经穿了可用大吉色小配饰做平衡。",
+            "relationText": "金生水",
+            "tierCode": "jiao_cha"
+          },
+          {
+            "algorithmLabel": "不利",
+            "displayLabel": "注意",
+            "displaySection": "attention",
+            "rank": 5,
+            "colors": [
+              {
+                "colorCode": "red",
+                "name": "红色"
+              },
+              {
+                "colorCode": "orange",
+                "name": "橙色"
+              },
+              {
+                "colorCode": "purple",
+                "name": "紫色"
+              },
+              {
+                "colorCode": "pink_family",
+                "name": "粉色系"
+              }
+            ],
+            "element": "fire",
+            "elementLabel": "火",
+            "explanation": "今日建议减少使用；已经穿了可用大吉色小配饰做平衡。",
+            "relationText": "水克火",
+            "tierCode": "bu_li"
+          }
+        ]
+      },
+      "copy_and_formula": {
+        "balanceSuggestion": {
+          "accessoryExamples": [
+            "丝巾",
+            "包",
+            "鞋",
+            "耳饰"
+          ],
+          "description": "可以用当日大吉色的普通配饰做小面积补充，不需要整套换衣。",
+          "preferredTierCode": "da_ji",
+          "title": "已经穿了注意色"
+        },
+        "basis": {
+          "disclaimer": "内容基于传统文化规则整理，仅供穿搭参考。",
+          "steps": [
+            "今日干支为壬子",
+            "日柱地支取子",
+            "子属水，因此今日为水日"
+          ]
+        },
+        "copyVersion": "structured-copy-template-v1",
+        "outfitFormulas": [
+          {
+            "audience": {
+              "code": "adult_women",
+              "label": "成年女性"
+            },
+            "disclaimer": "同色系深浅变化属于穿搭参考。",
+            "formulaId": "formula-mono-01",
+            "kind": "mono",
+            "lookIds": [],
+            "scenario": {
+              "code": "daily",
+              "label": "日常"
+            },
+            "slots": [
+              {
+                "colorCodes": [
+                  "green",
+                  "light_green_family"
+                ],
+                "garmentParts": [
+                  "上衣",
+                  "下装"
+                ],
+                "ratioPercent": 100,
+                "role": "primary",
+                "roleLabel": "主色",
+                "tierCode": "da_ji"
+              }
+            ],
+            "title": "大吉色同色系"
+          },
+          {
+            "audience": {
+              "code": "adult_women",
+              "label": "成年女性"
+            },
+            "disclaimer": "双色比例可按场景灵活调整，不必固定百分比。",
+            "formulaId": "formula-dual-01",
+            "kind": "dual",
+            "lookIds": [
+              "look-alt-02"
+            ],
+            "scenario": {
+              "code": "daily",
+              "label": "日常"
+            },
+            "slots": [
+              {
+                "colorCodes": [
+                  "green"
+                ],
+                "garmentParts": [
+                  "上衣"
+                ],
+                "ratioPercent": null,
+                "role": "primary",
+                "roleLabel": "主色",
+                "tierCode": "da_ji"
+              },
+              {
+                "colorCodes": [
+                  "black"
+                ],
+                "garmentParts": [
+                  "下装"
+                ],
+                "ratioPercent": null,
+                "role": "secondary",
+                "roleLabel": "辅助色",
+                "tierCode": "ci_ji"
+              }
+            ],
+            "title": "大吉 × 次吉"
+          },
+          {
+            "audience": {
+              "code": "adult_women",
+              "label": "成年女性"
+            },
+            "disclaimer": "60/30/10 为穿搭参考，不是五行推算规则。",
+            "formulaId": "formula-triple-01",
+            "kind": "triple",
+            "lookIds": [
+              "look-main-01"
+            ],
+            "scenario": {
+              "code": "commute",
+              "label": "通勤"
+            },
+            "slots": [
+              {
+                "colorCodes": [
+                  "green"
+                ],
+                "garmentParts": [
+                  "上衣"
+                ],
+                "ratioPercent": 60,
+                "role": "primary",
+                "roleLabel": "主色",
+                "tierCode": "da_ji"
+              },
+              {
+                "colorCodes": [
+                  "black"
+                ],
+                "garmentParts": [
+                  "下装"
+                ],
+                "ratioPercent": 30,
+                "role": "secondary",
+                "roleLabel": "辅助色",
+                "tierCode": "ci_ji"
+              },
+              {
+                "colorCodes": [
+                  "yellow"
+                ],
+                "garmentParts": [
+                  "鞋包",
+                  "配饰"
+                ],
+                "ratioPercent": 10,
+                "role": "accent",
+                "roleLabel": "点缀色",
+                "tierCode": "ping"
+              }
+            ],
+            "title": "60/30/10 通勤搭配"
+          },
+          {
+            "audience": {
+              "code": "adult_women",
+              "label": "成年女性"
+            },
+            "disclaimer": "同色系深浅变化属于穿搭参考。",
+            "formulaId": "formula-picked",
+            "kind": "mono",
+            "lookIds": [
+              "look-alt-01"
+            ],
+            "scenario": {
+              "code": "daily",
+              "label": "日常"
+            },
+            "slots": [
+              {
+                "colorCodes": [
+                  "green",
+                  "light_green_family"
+                ],
+                "garmentParts": [
+                  "上衣",
+                  "下装"
+                ],
+                "ratioPercent": 100,
+                "role": "primary",
+                "roleLabel": "主色",
+                "tierCode": "da_ji"
+              }
+            ],
+            "title": "新选通勤方案"
+          }
+        ],
+        "outfitVersion": "structured-outfit-template-v1",
+        "share": {
+          "copyText": "2026年8月6日 · 水日\n大吉：绿色、青色、翠色、湖蓝、浅绿系\n次吉：黑色、藏青、宝蓝、墨绿、深灰系\n平：黄色、咖色、棕色、卡其、褐色系\n较差：白色、乳白、银色、金色、浅色系\n不利：红色、橙色、紫色、粉色系\n内容基于传统文化规则整理，仅供穿搭参考。",
+          "posterJobEndpoint": "/api/v1/poster-jobs",
+          "posterTemplateVersion": "poster-template-v3",
+          "summaryText": "今日水日，优先参考绿色、青色、翠色、湖蓝、浅绿系；黑色、藏青、宝蓝、墨绿、深灰系可作为稳妥选择。"
+        }
+      },
+      "poster_consistency": {
+        "posterTemplateVersion": "poster-template-v3",
+        "sampleAssetId": "example-required_primary",
+        "templateId": "automatic-poster-template"
+      },
+      "visual_and_rights": {
+        "assetManifestVersion": "automatic-first-publication-v1",
+        "assets": [
+          {
+            "aiLabelStatus": "pending",
+            "altText": "契约示例穿搭图",
+            "assetId": "example-required_primary",
+            "declaredModel": "fixture-image-provider",
+            "fileUrl": null,
+            "generatedAt": "2026-08-06T09:00:00Z",
+            "generationMethod": "external_tool",
+            "height": 1200,
+            "manualReview": null,
+            "mediaType": "image/png",
+            "promptVersion": "fixture-v1",
+            "reproductionReference": "fixture:required_primary",
+            "reviewStatus": "pending",
+            "rightsRecordIds": [
+              "fixture-rights-required_primary"
+            ],
+            "rightsStatus": "pending",
+            "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+            "sourceMaterialReferences": [
+              "fixture-only:required_primary"
+            ],
+            "sourceType": "ai_generated",
+            "width": 800
+          },
+          {
+            "aiLabelStatus": "pending",
+            "altText": "契约示例穿搭图",
+            "assetId": "example-required_alternative",
+            "declaredModel": "fixture-image-provider",
+            "fileUrl": null,
+            "generatedAt": "2026-08-06T09:00:00Z",
+            "generationMethod": "external_tool",
+            "height": 1200,
+            "manualReview": null,
+            "mediaType": "image/png",
+            "promptVersion": "fixture-v1",
+            "reproductionReference": "fixture:required_alternative",
+            "reviewStatus": "pending",
+            "rightsRecordIds": [
+              "fixture-rights-required_alternative"
+            ],
+            "rightsStatus": "pending",
+            "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+            "sourceMaterialReferences": [
+              "fixture-only:required_alternative"
+            ],
+            "sourceType": "ai_generated",
+            "width": 800
+          }
+        ],
+        "looks": [
+          {
+            "alternatives": [],
+            "audience": {
+              "code": "adult_women",
+              "label": "成年女性"
+            },
+            "coverAssetId": "example-required_primary",
+            "detailAssetIds": [],
+            "fallbackAssetId": "example-required_alternative",
+            "formulaId": "formula-picked",
+            "imageSlot": "required_primary",
+            "items": [
+              {
+                "category": "top",
+                "categoryLabel": "上衣",
+                "colorCode": "green",
+                "description": "主色：上衣、下装"
+              }
+            ],
+            "lookId": "look-alt-01",
+            "requiredForPublish": true,
+            "scenario": {
+              "code": "daily",
+              "label": "日常"
+            },
+            "sortOrder": 1,
+            "title": "新选通勤方案"
+          },
+          {
+            "alternatives": [],
+            "audience": {
+              "code": "adult_women",
+              "label": "成年女性"
+            },
+            "coverAssetId": "example-required_alternative",
+            "detailAssetIds": [],
+            "fallbackAssetId": "example-required_primary",
+            "formulaId": "formula-dual-01",
+            "imageSlot": "required_alternative",
+            "items": [
+              {
+                "category": "top",
+                "categoryLabel": "上衣",
+                "colorCode": "green",
+                "description": "主色：上衣"
+              },
+              {
+                "category": "bottom",
+                "categoryLabel": "下装",
+                "colorCode": "black",
+                "description": "辅助色：下装"
+              }
+            ],
+            "lookId": "look-alt-02",
+            "requiredForPublish": true,
+            "scenario": {
+              "code": "daily",
+              "label": "日常"
+            },
+            "sortOrder": 2,
+            "title": "大吉 × 次吉"
+          }
+        ],
+        "rightsRecords": [
+          {
+            "kind": "internal_record",
+            "recordedAt": "2026-08-06T09:00:00Z",
+            "reference": "发布后补充：example-required_primary",
+            "rightsRecordId": "fixture-rights-required_primary"
+          },
+          {
+            "kind": "internal_record",
+            "recordedAt": "2026-08-06T09:00:00Z",
+            "reference": "发布后补充：example-required_alternative",
+            "rightsRecordId": "fixture-rights-required_alternative"
+          }
+        ]
+      }
+    },
+    "state": "draft",
+    "createdAt": "2026-08-06T09:00:00Z",
+    "updatedAt": "2026-08-06T09:15:00Z"
+  },
+  "preview": {
+    "draftId": "draft-correction-20260806-0001",
+    "draftRevision": 9,
+    "content": {
+      "balanceSuggestion": {
+        "accessoryExamples": [
+          "丝巾",
+          "包",
+          "鞋",
+          "耳饰"
+        ],
+        "description": "可以用当日大吉色的普通配饰做小面积补充，不需要整套换衣。",
+        "preferredTierCode": "da_ji",
+        "title": "已经穿了注意色"
+      },
+      "basis": {
+        "disclaimer": "内容基于传统文化规则整理，仅供穿搭参考。",
+        "steps": [
+          "今日干支为壬子",
+          "日柱地支取子",
+          "子属水，因此今日为水日"
+        ]
+      },
+      "calendar": {
+        "branch": "子",
+        "dayElement": "water",
+        "dayElementLabel": "水",
+        "ganzhiDay": "壬子",
+        "lunarDateText": "六月廿四",
+        "weekdayText": "星期四",
+        "ganzhiYear": "丙午",
+        "ganzhiMonth": "乙未"
+      },
+      "effectiveFrom": "2026-08-05T18:00:00+08:00",
+      "effectiveTo": "2026-08-06T18:00:00+08:00",
+      "fortuneDate": "2026-08-06",
+      "looks": [
+        {
+          "alternatives": [],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "coverImage": {
+            "aiDisclosure": "AI 生成穿搭示意图",
+            "aiGenerated": true,
+            "altText": "契约示例穿搭图",
+            "assetId": "example-required_primary",
+            "height": 1200,
+            "mediaType": "image/png",
+            "url": "/admin/api/v1/image-assets/example-required_primary/preview",
+            "width": 800
+          },
+          "detailImages": [],
+          "formulaId": "formula-picked",
+          "items": [
+            {
+              "category": "top",
+              "categoryLabel": "上衣",
+              "colorCode": "green",
+              "description": "主色：上衣、下装"
+            }
+          ],
+          "lookId": "look-alt-01",
+          "requiredForPublish": true,
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "sortOrder": 1,
+          "title": "新选通勤方案"
+        },
+        {
+          "alternatives": [],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "coverImage": {
+            "aiDisclosure": "AI 生成穿搭示意图",
+            "aiGenerated": true,
+            "altText": "契约示例穿搭图",
+            "assetId": "example-required_alternative",
+            "height": 1200,
+            "mediaType": "image/png",
+            "url": "/admin/api/v1/image-assets/example-required_alternative/preview",
+            "width": 800
+          },
+          "detailImages": [],
+          "formulaId": "formula-dual-01",
+          "items": [
+            {
+              "category": "top",
+              "categoryLabel": "上衣",
+              "colorCode": "green",
+              "description": "主色：上衣"
+            },
+            {
+              "category": "bottom",
+              "categoryLabel": "下装",
+              "colorCode": "black",
+              "description": "辅助色：下装"
+            }
+          ],
+          "lookId": "look-alt-02",
+          "requiredForPublish": true,
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "sortOrder": 2,
+          "title": "大吉 × 次吉"
+        }
+      ],
+      "outfitFormulas": [
+        {
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "disclaimer": "同色系深浅变化属于穿搭参考。",
+          "formulaId": "formula-mono-01",
+          "kind": "mono",
+          "lookIds": [],
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "slots": [
+            {
+              "colorCodes": [
+                "green",
+                "light_green_family"
+              ],
+              "garmentParts": [
+                "上衣",
+                "下装"
+              ],
+              "ratioPercent": 100,
+              "role": "primary",
+              "roleLabel": "主色",
+              "tierCode": "da_ji"
+            }
+          ],
+          "title": "大吉色同色系"
+        },
+        {
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "disclaimer": "双色比例可按场景灵活调整，不必固定百分比。",
+          "formulaId": "formula-dual-01",
+          "kind": "dual",
+          "lookIds": [
+            "look-alt-02"
+          ],
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "slots": [
+            {
+              "colorCodes": [
+                "green"
+              ],
+              "garmentParts": [
+                "上衣"
+              ],
+              "ratioPercent": null,
+              "role": "primary",
+              "roleLabel": "主色",
+              "tierCode": "da_ji"
+            },
+            {
+              "colorCodes": [
+                "black"
+              ],
+              "garmentParts": [
+                "下装"
+              ],
+              "ratioPercent": null,
+              "role": "secondary",
+              "roleLabel": "辅助色",
+              "tierCode": "ci_ji"
+            }
+          ],
+          "title": "大吉 × 次吉"
+        },
+        {
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "disclaimer": "60/30/10 为穿搭参考，不是五行推算规则。",
+          "formulaId": "formula-triple-01",
+          "kind": "triple",
+          "lookIds": [
+            "look-main-01"
+          ],
+          "scenario": {
+            "code": "commute",
+            "label": "通勤"
+          },
+          "slots": [
+            {
+              "colorCodes": [
+                "green"
+              ],
+              "garmentParts": [
+                "上衣"
+              ],
+              "ratioPercent": 60,
+              "role": "primary",
+              "roleLabel": "主色",
+              "tierCode": "da_ji"
+            },
+            {
+              "colorCodes": [
+                "black"
+              ],
+              "garmentParts": [
+                "下装"
+              ],
+              "ratioPercent": 30,
+              "role": "secondary",
+              "roleLabel": "辅助色",
+              "tierCode": "ci_ji"
+            },
+            {
+              "colorCodes": [
+                "yellow"
+              ],
+              "garmentParts": [
+                "鞋包",
+                "配饰"
+              ],
+              "ratioPercent": 10,
+              "role": "accent",
+              "roleLabel": "点缀色",
+              "tierCode": "ping"
+            }
+          ],
+          "title": "60/30/10 通勤搭配"
+        },
+        {
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "disclaimer": "同色系深浅变化属于穿搭参考。",
+          "formulaId": "formula-picked",
+          "kind": "mono",
+          "lookIds": [
+            "look-alt-01"
+          ],
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "slots": [
+            {
+              "colorCodes": [
+                "green",
+                "light_green_family"
+              ],
+              "garmentParts": [
+                "上衣",
+                "下装"
+              ],
+              "ratioPercent": 100,
+              "role": "primary",
+              "roleLabel": "主色",
+              "tierCode": "da_ji"
+            }
+          ],
+          "title": "新选通勤方案"
+        }
+      ],
+      "share": {
+        "copyText": "2026年8月6日 · 水日\n大吉：绿色、青色、翠色、湖蓝、浅绿系\n次吉：黑色、藏青、宝蓝、墨绿、深灰系\n平：黄色、咖色、棕色、卡其、褐色系\n较差：白色、乳白、银色、金色、浅色系\n不利：红色、橙色、紫色、粉色系\n内容基于传统文化规则整理，仅供穿搭参考。",
+        "posterJobEndpoint": "/api/v1/poster-jobs",
+        "posterTemplateVersion": "poster-template-v3",
+        "summaryText": "今日水日，优先参考绿色、青色、翠色、湖蓝、浅绿系；黑色、藏青、宝蓝、墨绿、深灰系可作为稳妥选择。"
+      },
+      "tiers": [
+        {
+          "algorithmLabel": "大吉",
+          "displayLabel": "今日优先",
+          "displaySection": "primary",
+          "rank": 1,
+          "colors": [
+            {
+              "colorCode": "green",
+              "name": "绿色"
+            },
+            {
+              "colorCode": "cyan",
+              "name": "青色"
+            },
+            {
+              "colorCode": "emerald",
+              "name": "翠色"
+            },
+            {
+              "colorCode": "lake_blue",
+              "name": "湖蓝"
+            },
+            {
+              "colorCode": "light_green_family",
+              "name": "浅绿系"
+            }
+          ],
+          "element": "wood",
+          "elementLabel": "木",
+          "explanation": "保留新写的颜色说明",
+          "relationText": "水生木",
+          "tierCode": "da_ji"
+        },
+        {
+          "algorithmLabel": "次吉",
+          "displayLabel": "稳妥选择",
+          "displaySection": "primary",
+          "rank": 2,
+          "colors": [
+            {
+              "colorCode": "black",
+              "name": "黑色"
+            },
+            {
+              "colorCode": "navy",
+              "name": "藏青"
+            },
+            {
+              "colorCode": "royal_blue",
+              "name": "宝蓝"
+            },
+            {
+              "colorCode": "dark_green",
+              "name": "墨绿"
+            },
+            {
+              "colorCode": "dark_gray_family",
+              "name": "深灰系"
+            }
+          ],
+          "element": "water",
+          "elementLabel": "水",
+          "explanation": "与今日五行相同，作为稳妥选择。",
+          "relationText": "水与水同类",
+          "tierCode": "ci_ji"
+        },
+        {
+          "algorithmLabel": "平",
+          "displayLabel": "日常可穿",
+          "displaySection": "primary",
+          "rank": 3,
+          "colors": [
+            {
+              "colorCode": "yellow",
+              "name": "黄色"
+            },
+            {
+              "colorCode": "coffee",
+              "name": "咖色"
+            },
+            {
+              "colorCode": "brown",
+              "name": "棕色"
+            },
+            {
+              "colorCode": "khaki",
+              "name": "卡其"
+            },
+            {
+              "colorCode": "dark_brown_family",
+              "name": "褐色系"
+            }
+          ],
+          "element": "earth",
+          "elementLabel": "土",
+          "explanation": "适合作为日常穿搭参考。",
+          "relationText": "土克水",
+          "tierCode": "ping"
+        },
+        {
+          "algorithmLabel": "较差",
+          "displayLabel": "注意",
+          "displaySection": "attention",
+          "rank": 4,
+          "colors": [
+            {
+              "colorCode": "white",
+              "name": "白色"
+            },
+            {
+              "colorCode": "ivory",
+              "name": "乳白"
+            },
+            {
+              "colorCode": "silver",
+              "name": "银色"
+            },
+            {
+              "colorCode": "gold",
+              "name": "金色"
+            },
+            {
+              "colorCode": "light_family",
+              "name": "浅色系"
+            }
+          ],
+          "element": "metal",
+          "elementLabel": "金",
+          "explanation": "今日建议降低大面积使用比例；已经穿了可用大吉色小配饰做平衡。",
+          "relationText": "金生水",
+          "tierCode": "jiao_cha"
+        },
+        {
+          "algorithmLabel": "不利",
+          "displayLabel": "注意",
+          "displaySection": "attention",
+          "rank": 5,
+          "colors": [
+            {
+              "colorCode": "red",
+              "name": "红色"
+            },
+            {
+              "colorCode": "orange",
+              "name": "橙色"
+            },
+            {
+              "colorCode": "purple",
+              "name": "紫色"
+            },
+            {
+              "colorCode": "pink_family",
+              "name": "粉色系"
+            }
+          ],
+          "element": "fire",
+          "elementLabel": "火",
+          "explanation": "今日建议减少使用；已经穿了可用大吉色小配饰做平衡。",
+          "relationText": "水克火",
+          "tierCode": "bu_li"
+        }
+      ],
+      "versions": {
+        "algorithmVersion": "gbt-33661-2017-anchor-1949-10-01-jiazi",
+        "assetManifestVersion": "automatic-first-publication-v1",
+        "calendarDataVersion": "calendar-golden-fortune-date-23h-v1",
+        "calendarRuleVersion": "fortune-date-23h-v1",
+        "contentVersion": "working-copy-c0ae6b0b94380d39978efbea3f81809e5a2ac573060001ba25307b5b92500418-r9",
+        "copyVersion": "structured-copy-template-v1",
+        "outfitVersion": "structured-outfit-template-v1",
+        "posterTemplateVersion": "poster-template-v3"
+      }
+    },
+    "requestContext": {
+      "civilDate": "2026-08-06",
+      "crossedDayBoundary": false,
+      "dayBoundary": "23:00",
+      "fortuneDate": "2026-08-06",
+      "responseGeneratedAt": "2026-08-06T12:00:00+08:00",
+      "shichen": "午",
+      "timezone": "Asia/Shanghai"
+    },
+    "publicContentContext": {
+      "advancedFromCivilDate": false,
+      "servedFortuneDate": "2026-08-06",
+      "switchBoundary": "18:00"
+    }
+  }
+}

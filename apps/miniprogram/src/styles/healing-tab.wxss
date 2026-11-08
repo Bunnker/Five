@@ -1,0 +1,135 @@
+.fh-healing {
+  padding: 32rpx 24rpx 16rpx;
+  color: var(--ink, #231f1a);
+}
+.fh-healing-intro {
+  padding: 16rpx 0 32rpx;
+  text-align: center;
+}
+.fh-healing-eyebrow,
+.fh-healing-copy,
+.fh-healing-signature {
+  display: block;
+  color: #786e5c;
+  font-size: 28rpx;
+  line-height: 40rpx;
+}
+.fh-healing-eyebrow {
+  letter-spacing: 4rpx;
+  color: #267a64;
+}
+.fh-healing-title {
+  display: block;
+  margin-top: 32rpx;
+  font-family: var(--font-display);
+  font-size: 60rpx;
+  line-height: 80rpx;
+}
+.fh-healing-copy {
+  margin-top: 24rpx;
+  white-space: pre-line;
+  line-height: 48rpx;
+}
+.fh-healing-light {
+  position: relative;
+  width: 128rpx;
+  height: 128rpx;
+  margin: 32rpx auto 0;
+  border: 1rpx solid #ddcfb3;
+  border-radius: 50%;
+  background: #ede3cc;
+}
+.fh-healing-flame {
+  position: absolute;
+  top: 32rpx;
+  left: 56rpx;
+  width: 16rpx;
+  height: 32rpx;
+  border-radius: 50% 50% 35% 35%;
+  background: #ac7133;
+}
+.fh-healing-lamp {
+  position: absolute;
+  top: 72rpx;
+  left: 40rpx;
+  width: 48rpx;
+  height: 16rpx;
+  border: 2rpx solid #8b795c;
+  border-radius: 0 0 16rpx 16rpx;
+}
+.fh-healing-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+.fh-healing-entry {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 144rpx;
+  padding: 24rpx;
+  margin: 0;
+  border: 1rpx solid #d8ccb4;
+  border-radius: 16rpx;
+  background: #faf7ee;
+  color: inherit;
+  text-align: left;
+  line-height: 1.5;
+}
+.fh-healing-mark {
+  margin-right: 24rpx;
+  color: #267a64;
+  font-family: var(--font-display);
+  font-size: 32rpx;
+}
+.fh-healing-entry-body {
+  flex: 1;
+  min-width: 0;
+}
+.fh-healing-entry-title {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 40rpx;
+  line-height: 56rpx;
+}
+.fh-healing-entry-copy {
+  display: block;
+  margin-top: 8rpx;
+  color: #786e5c;
+  font-size: 24rpx;
+  line-height: 32rpx;
+}
+.fh-healing-arrow {
+  margin-left: 16rpx;
+  color: #267a64;
+  font-size: 40rpx;
+}
+.fh-healing-pressed {
+  background: #ede6d6;
+}
+.fh-healing-signature {
+  margin-top: 32rpx;
+  text-align: center;
+  font-size: 24rpx;
+  line-height: 32rpx;
+}
+.fh-healing-icon,
+.mine-tab-healing {
+  width: 32rpx;
+  height: 32rpx;
+  box-sizing: border-box;
+  border: 3rpx solid currentColor;
+  border-radius: 60% 10% 60% 40%;
+  transform: rotate(-30deg);
+  position: relative;
+}
+.fh-healing-icon::after,
+.mine-tab-healing::after {
+  content: "";
+  position: absolute;
+  top: 12rpx;
+  left: 3rpx;
+  width: 20rpx;
+  border-top: 2rpx solid currentColor;
+  transform: rotate(-35deg);
+}

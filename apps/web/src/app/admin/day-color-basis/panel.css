@@ -1,0 +1,92 @@
+.admin-ops-calendar-day__basis {
+  display: block;
+  color: var(--admin-ink);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.admin-pending-correction {
+  display: block;
+  padding: 5px 7px;
+  background: var(--admin-paper, #fbfaf6);
+  border-left: 3px solid var(--admin-sand, #b48a4a);
+  color: var(--admin-ink, #232824);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.admin-ops-calendar-day .admin-pending-correction {
+  padding: 2px 1px;
+  border-left-width: 2px;
+  font-size: 10px;
+}
+.admin-existing-correction {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 18px;
+  border: 1px solid var(--admin-line);
+  background: var(--admin-paper);
+}
+.admin-existing-correction p {
+  margin: 6px 0 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.admin-color-basis-panel .admin-editor-section__header h2 {
+  font-size: 18px;
+}
+.admin-color-basis-panel .admin-algorithm-facts dt {
+  font-size: 12px;
+}
+.admin-color-basis-panel .admin-algorithm-tiers li em {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.admin-color-basis-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+.admin-color-basis-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--admin-ink);
+  font-size: 14px;
+}
+.admin-color-basis-form select,
+.admin-color-basis-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: 4px;
+  background: var(--admin-card, #fffefa);
+  color: var(--admin-ink);
+  font: inherit;
+}
+.admin-color-basis-form textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+.admin-color-basis-form p {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.admin-color-basis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.admin-color-basis-form :is(select, textarea):focus-visible {
+  outline: 2px solid var(--admin-safe, #497261);
+  outline-offset: 3px;
+}

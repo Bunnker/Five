@@ -8,6 +8,7 @@ import { isFortuneDate, isOpaquePublicValue } from "./public-route-params";
 type DailyContentResponse = components["schemas"]["DailyContentResponse"];
 type ErrorCode = components["schemas"]["ErrorCode"];
 type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
+type UserAudience = components["schemas"]["UserAudience"];
 
 export const DAILY_CONTENT_READER = Symbol("DAILY_CONTENT_READER");
 
@@ -38,6 +39,11 @@ function errorEnvelope(
   };
 }
 
+function parseAudience(value: unknown): UserAudience | undefined | null {
+  if (value === undefined) return undefined;
+  return value === "all" || value === "women" || value === "men" ? value : null;
+}
+
 @Controller("api/v1")
 export class DailyContentController {
   private readonly logger = new Logger(DailyContentController.name);
@@ -51,6 +57,7 @@ export class DailyContentController {
   async getDailyContent(
     @Param("fortuneDate") fortuneDate: string,
     @Query("expectedContentVersion") expectedContentVersion: unknown,
+    @Query("audience") audienceInput: unknown,
     @Headers("x-request-id") incomingRequestId: string | undefined,
     @Res({ passthrough: true }) reply: DailyContentHttpReply,
   ): Promise<DailyContentResponse | ErrorEnvelope> {
@@ -76,11 +83,20 @@ export class DailyContentController {
       });
     }
 
+    const audience = parseAudience(audienceInput);
+    if (audience === null) {
+      reply.status(400);
+      return errorEnvelope("INVALID_ARGUMENT", "穿搭频道无效。", requestId, false, {
+        field: "audience",
+      });
+    }
+
     let result: DailyContentResult;
     try {
       result = await this.dailyContentReader.read({
         expectedContentVersion: expectedContentVersion ?? null,
         fortuneDate,
+        ...(audience === undefined ? {} : { audience }),
       });
     } catch (error) {
       this.logger.error({
@@ -99,6 +115,17 @@ export class DailyContentController {
         requestId,
         false,
         { fortuneDate },
+      );
+    }
+
+    if (result.kind === "not_open") {
+      reply.status(404);
+      return errorEnvelope(
+        "CONTENT_NOT_FOUND",
+        "该日期暂未开放穿搭，请选择未来30日内的日期。",
+        requestId,
+        false,
+        { fortuneDate, availability: "future" },
       );
     }
 

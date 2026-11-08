@@ -1,0 +1,12 @@
+{
+  "menPosterJob": {
+    "fortuneDate": "2026-11-07",
+    "expectedContentVersion": "content-version-example",
+    "channelId": "organic",
+    "audience": "men"
+  },
+  "menShareCover": "/api/v1/share-covers/2026-11-07/content-version-example/friend?audience=men",
+  "womenMiniPoster": "/api/v1/mini-program-posters/2026-11-07/content-version-example?audience=women",
+  "menPosterScene": "20261107.0123456789abcdef0123m",
+  "legacyPosterScene": "20261107.0123456789abcdef0123"
+}

@@ -272,6 +272,19 @@ describe("GET /api/v1/today", () => {
     expect(response.json()).toEqual(readyResult.body);
   });
 
+  it("validates the optional audience query on the public today route", async () => {
+    const response = await readyApp.inject({
+      method: "GET",
+      url: "/api/v1/today?audience=children",
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.json()).toMatchObject({
+      error: { code: "INVALID_ARGUMENT", details: { field: "audience" } },
+    });
+  });
+
   it("supports weak If-None-Match comparison and returns no 304 body", async () => {
     const response = await readyApp.inject({
       headers: {

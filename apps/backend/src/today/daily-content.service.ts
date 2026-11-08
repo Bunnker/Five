@@ -8,12 +8,45 @@ import type {
   DailyContentResolutionReader,
   ResolveDailyContentInput,
 } from "./daily-content-resolution.reader";
+import { isPublicOutfitDate } from "./public-outfit-visibility";
 import { TodayCachePolicy } from "./today-cache-policy";
 
 type DailyContent = components["schemas"]["DailyContent"];
 type DailyContentResponse = components["schemas"]["DailyContentResponse"];
+type UserAudience = components["schemas"]["UserAudience"];
 
-export type ReadDailyContentInput = ResolveDailyContentInput;
+export type ReadDailyContentInput = ResolveDailyContentInput & {
+  audience?: UserAudience;
+};
+
+/**
+ * Apply an explicit audience projection while keeping the shared date, calendar,
+ * tier and version facts intact. The current legacy snapshot has one looks array;
+ * future channel snapshots can provide the channel-specific looks before this
+ * seam is expanded. Omitting audience preserves the old response exactly.
+ */
+export function projectDailyContentAudience(
+  content: DailyContent,
+  audience: UserAudience | undefined,
+): DailyContent {
+  if (audience === undefined || audience === "all") {
+    return audience === undefined ? content : { ...content, audience };
+  }
+  const target = audience === "women" ? "adult_women" : "adult_men";
+  const looks = content.looks.filter((look) =>
+    ["adult_unisex", "adult_general", target].includes(look.audience.code),
+  );
+  const visibleLookIds = new Set(looks.map((look) => look.lookId));
+  return {
+    ...content,
+    audience,
+    looks,
+    outfitFormulas: content.outfitFormulas.flatMap((formula) => {
+      const lookIds = formula.lookIds.filter((lookId) => visibleLookIds.has(lookId));
+      return lookIds.length === 0 ? [] : [{ ...formula, lookIds }];
+    }),
+  };
+}
 
 export interface ReadyDailyContent {
   body: DailyContentResponse;
@@ -29,6 +62,9 @@ export type DailyContentResult =
       kind: "expired";
     }
   | {
+      kind: "not_open";
+    }
+  | {
       kind: "missing";
     };
 
@@ -39,7 +75,7 @@ function toUtcMidnight(fortuneDate: string): number {
   return Date.parse(`${fortuneDate}T00:00:00.000Z`);
 }
 
-function isOutsidePublicRetention(
+export function isOutsidePublicRetention(
   requestedFortuneDate: string,
   currentFortuneDate: string,
 ): boolean {
@@ -86,8 +122,12 @@ export class DailyContentService {
   async read({
     expectedContentVersion,
     fortuneDate,
+    audience,
   }: ReadDailyContentInput): Promise<DailyContentResult> {
     const requestContext = this.requestContextResolver.resolve();
+    if (!isPublicOutfitDate(fortuneDate, requestContext)) {
+      return { kind: "not_open" };
+    }
     const publicContentContext = this.publicContentContextResolver.resolve(requestContext);
     if (isOutsidePublicRetention(fortuneDate, publicContentContext.servedFortuneDate)) {
       return { kind: "expired" };
@@ -98,11 +138,12 @@ export class DailyContentService {
     const resolved = await this.dailyContentResolutionReader.resolve({
       expectedContentVersion,
       fortuneDate,
+      audience,
     });
     if (resolved.kind === "missing" || resolved.content.fortuneDate !== fortuneDate) {
       return { kind: "missing" };
     }
-    const { content } = resolved;
+    const content = projectDailyContentAudience(resolved.content, audience);
 
     const body: DailyContentResponse = {
       content,

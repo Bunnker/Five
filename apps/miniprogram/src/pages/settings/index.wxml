@@ -1,0 +1,56 @@
+<view class="account-page"
+  ><button class="account-back" bindtap="back">← 返回我的</button>
+  <view class="account-panel"
+    ><button class="account-row" id="settings-profile" bindtap="profile">
+      <view>个人资料与穿搭偏好</view><text class="account-arrow">›</text></button
+    ><button class="account-row" id="settings-privacy" bindtap="privacy">
+      <view>隐私说明</view><text class="account-arrow">›</text>
+    </button></view
+  >
+  <view wx:if="{{message}}" class="account-message"
+    >{{message}}<button wx:if="{{phase === 'authenticated'}}" class="account-link" bindtap="load">
+      重新读取账号状态
+    </button></view
+  >
+  <view wx:if="{{loading}}" class="account-note">正在读取账号状态…</view>
+  <block wx:if="{{phase === 'authenticated'}}"
+    ><view class="account-panel"
+      ><view class="account-section-title">账号管理</view
+      ><view class="account-note" wx:if="{{deletionRequested}}"
+        >注销申请处理中，处理前可以撤回。</view
+      ><view class="account-note" wx:else
+        >如不再使用，可申请注销账号。管理员处理后清除个人资料与关联内容。</view
+      ><input
+        wx:if="{{!deletionRequested}}"
+        value="{{reason}}"
+        bindinput="reasonInput"
+        placeholder="注销原因（选填）"
+        maxlength="500"
+      /><button
+        class="account-link account-danger"
+        bindtap="deletion"
+        disabled="{{working || loading || !ready}}"
+      >
+        {{deletionRequested ? '撤回注销申请' : '申请注销账号'}}
+      </button></view
+    ><button class="account-secondary settings-logout" bindtap="logout" disabled="{{working}}">
+      {{working ? '正在处理…' : '退出登录'}}
+    </button></block
+  >
+  <button
+    wx:elif="{{phase === 'logout-failed'}}"
+    class="account-secondary"
+    bindtap="logout"
+    disabled="{{working}}"
+  >
+    重试退出</button
+  ><button
+    wx:elif="{{phase === 'anonymous' || phase === 'unverified' || phase === 'unavailable'}}"
+    class="account-primary"
+    bindtap="login"
+    disabled="{{working}}"
+  >
+    微信登录
+  </button>
+  <view class="account-footer">顺应五行 · 日有所宜</view></view
+>

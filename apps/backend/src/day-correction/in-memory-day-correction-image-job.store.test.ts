@@ -63,6 +63,15 @@ describe("InMemoryDayCorrectionImageJobStore", () => {
     await expect(
       store.getCurrent("correction-images-1", "required_primary"),
     ).resolves.toMatchObject({ revision: { correctionRevision: 3, draftRevision: 7 } });
+    await expect(
+      store.getCurrent("correction-images-1", "required_primary", {
+        code: "adult_men",
+        label: "成年男性",
+      }),
+    ).resolves.toMatchObject({ job: null });
+    await expect(
+      store.getCurrent("correction-images-1", "required_primary"),
+    ).resolves.toMatchObject({ job: { jobId: "correction-image-job-1" } });
   });
 
   it("replays the same idempotency key before checking a now-stale working revision", async () => {

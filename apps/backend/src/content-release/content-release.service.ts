@@ -371,11 +371,9 @@ export class ContentReleaseService {
       }
       const window = releaseWindow(version.fortuneDate);
       const nowDate = this.clock.now();
-      if (
-        !hasFixedReleaseWindow(version, window) ||
-        nowDate.getTime() < window.effectiveFromMs ||
-        nowDate.getTime() >= window.effectiveToMs
-      ) {
+      // Saved date content is immediately readable from the calendar. These
+      // fixed windows still select /today; they no longer delay operator saves.
+      if (!hasFixedReleaseWindow(version, window)) {
         return { kind: "schedule_time_invalid" } as const;
       }
       const preflight = await this.currentPreflight(transaction, version);

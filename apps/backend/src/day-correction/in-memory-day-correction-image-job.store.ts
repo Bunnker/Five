@@ -126,13 +126,17 @@ export class InMemoryDayCorrectionImageJobStore implements DayCorrectionImageJob
   getCurrent(
     correctionId: string,
     imageSlot: DayCorrectionImageSlot,
+    audience?: StoredDayCorrectionImageJob["audience"],
   ): Promise<DayCorrectionImageJobView | null> {
     const workingCopy = this.workingCopies.get(correctionId);
     if (workingCopy === undefined) return Promise.resolve(null);
     const jobId = this.currents.get(currentKey(correctionId, imageSlot));
     const job = jobId === undefined ? undefined : this.jobs.get(jobId);
     return Promise.resolve({
-      job: job === undefined ? null : cloneJob(job),
+      job:
+        job === undefined || (job.audience?.code ?? "legacy") !== (audience?.code ?? "legacy")
+          ? null
+          : cloneJob(job),
       revision: {
         correctionRevision: workingCopy.correctionRevision,
         draftRevision: workingCopy.draftRevision,
@@ -162,7 +166,7 @@ export class InMemoryDayCorrectionImageJobStore implements DayCorrectionImageJob
       job.status = "failed";
       return Promise.resolve("stale");
     }
-    if (job.attempts >= job.attemptLimit) {
+    if (input.terminal === true || job.attempts >= job.attemptLimit) {
       job.status = "failed";
       return Promise.resolve("exhausted");
     }

@@ -1,4 +1,6 @@
 import type { Pool, PoolClient } from "pg";
+import type { components } from "@five/api-contract";
+import { completeGeneratedOutfit } from "../outfit-library/postgres-outfit-generation-completion";
 
 import type {
   ClaimedDayCorrectionImageJob,
@@ -11,6 +13,7 @@ import type {
 } from "./day-correction-image-job.store";
 
 interface JobRow {
+  audience_code: string;
   actor_id: string;
   attempts: number | string;
   attempt_limit: number | string;
@@ -41,6 +44,7 @@ interface WorkingCopyRow {
 }
 
 interface CurrentViewRow extends WorkingCopyRow {
+  audience_code: string | null;
   actor_id: string | null;
   attempts: number | string | null;
   attempt_limit: number | string | null;
@@ -58,11 +62,13 @@ interface CurrentViewRow extends WorkingCopyRow {
 }
 
 interface ClaimedRow extends JobRow {
+  outfit_use_id: string | null;
   draft_revision: number | string;
   modules: unknown;
 }
 
 interface MutableClaimRow {
+  audience_code: string;
   attempts: number | string;
   attempt_limit: number | string;
   attempt_token: string | null;
@@ -74,6 +80,7 @@ interface MutableClaimRow {
 
 const JOB_COLUMNS = `
   job.job_id,
+  job.audience_code,
   job.correction_id,
   job.draft_id,
   job.fortune_date::text,
@@ -100,8 +107,23 @@ function asFortuneDate(value: Date | string): string {
   return typeof value === "string" ? value.slice(0, 10) : value.toISOString().slice(0, 10);
 }
 
+function mapAudience(code: string): components["schemas"]["Audience"] | undefined {
+  if (code === "legacy") return undefined;
+  const labels: Readonly<Record<string, string>> = {
+    adult_men: "成年男性",
+    adult_women: "成年女性",
+    adult_unisex: "成人通用",
+    adult_general: "成年通用",
+  };
+  const label = labels[code];
+  if (label === undefined) throw new Error("Stored correction image audience is invalid");
+  return { code, label };
+}
+
 function mapJob(row: JobRow): StoredDayCorrectionImageJob {
+  const audience = mapAudience(row.audience_code);
   return {
+    ...(audience === undefined ? {} : { audience }),
     actorId: row.actor_id,
     attempts: Number(row.attempts),
     attemptLimit: Number(row.attempt_limit),
@@ -175,6 +197,7 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
             AND current.draft_id = job.draft_id
             AND current.fortune_date = job.fortune_date
             AND current.image_slot = job.image_slot
+            AND current.audience_code = job.audience_code
             AND current.generation_revision = job.generation_revision
             AND job.status = 'claimed'
             AND job.lease_expires_at <= $1::timestamptz
@@ -191,6 +214,7 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
               AND current.draft_id = job.draft_id
               AND current.fortune_date = job.fortune_date
               AND current.image_slot = job.image_slot
+              AND current.audience_code = job.audience_code
               AND current.generation_revision = job.generation_revision
              JOIN day_corrections AS correction
                ON correction.correction_id = job.correction_id
@@ -224,7 +248,8 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
          SELECT
            ${JOB_COLUMNS.replaceAll("job.", "claimed.")},
            draft.draft_revision,
-           draft.modules
+           draft.modules,
+           to_jsonb(claimed) ->> 'outfit_use_id' AS outfit_use_id
            FROM claimed
            JOIN content_drafts AS draft ON draft.draft_id = claimed.draft_id`,
         [input.claimedAt, input.leaseExpiresAt, input.workerId, input.attemptToken],
@@ -234,6 +259,7 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
         ? null
         : {
             ...mapJob(row),
+            ...(row.outfit_use_id === null ? {} : { outfitUseId: row.outfit_use_id }),
             draftRevision: Number(row.draft_revision),
             modules: structuredClone(row.modules as ClaimedDayCorrectionImageJob["modules"]),
           };
@@ -244,8 +270,38 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
     input: Parameters<DayCorrectionImageJobStore["complete"]>[0],
   ): Promise<"completed" | "stale"> {
     return this.transaction(async (client) => {
+      const bound = (
+        await client.query<{
+          outfit_use_id: string | null;
+          outfit_selection_snapshot: unknown;
+          draft_id: string;
+          correction_id: string;
+          image_slot: DayCorrectionImageSlot;
+          audience_code: string;
+          actor_id: string;
+          request_id: string;
+        }>(
+          `SELECT to_jsonb(job)->>'outfit_use_id' AS outfit_use_id,
+          to_jsonb(job)->'outfit_selection_snapshot' AS outfit_selection_snapshot,draft_id,correction_id,image_slot,audience_code,actor_id,request_id
+          FROM day_correction_image_jobs job WHERE job_id=$1`,
+          [input.jobId],
+        )
+      ).rows[0];
+      if (bound?.outfit_use_id) {
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+          "five:outfit-selection",
+        ]);
+        const owner = await client.query(
+          `SELECT correction.correction_id FROM day_corrections correction
+          JOIN content_drafts draft ON draft.draft_id=correction.draft_id WHERE correction.correction_id=$1
+          AND correction.draft_id=$2 AND correction.status='open' AND draft.submitted_content_version IS NULL
+          FOR UPDATE OF correction,draft`,
+          [bound.correction_id, bound.draft_id],
+        );
+        if (owner.rowCount === 0) return "stale";
+      }
       const current = await client.query<MutableClaimRow>(
-        `SELECT attempts, attempt_limit, attempt_token, correction_id, image_slot, status, worker_id
+        `SELECT attempts, attempt_limit, attempt_token, correction_id, image_slot, audience_code, status, worker_id
            FROM day_correction_image_jobs
           WHERE job_id = $1
           FOR UPDATE`,
@@ -280,16 +336,37 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
             WHERE correction_id = $1
               AND image_slot = $2
               AND current_job_id = $3
+              AND audience_code = $4
          ) AS is_current`,
-        [row.correction_id, row.image_slot, input.jobId],
+        [row.correction_id, row.image_slot, input.jobId, row.audience_code],
       );
-      return active.rows[0]?.is_current === true ? "completed" : "stale";
+      if (active.rows[0]?.is_current !== true) return "stale";
+      if (bound?.outfit_use_id) {
+        const attached = await completeGeneratedOutfit(client, {
+          ...(bound.audience_code === "legacy"
+            ? {}
+            : { audience: mapAudience(bound.audience_code) }),
+          useId: bound.outfit_use_id,
+          jobId: input.jobId,
+          assetId: input.assetId,
+          draftId: bound.draft_id,
+          imageSlot: bound.image_slot,
+          correctionId: bound.correction_id,
+          snapshot: bound.outfit_selection_snapshot,
+          actorId: bound.actor_id,
+          requestId: bound.request_id,
+          completedAt: input.completedAt,
+        });
+        return attached ? "completed" : "stale";
+      }
+      return "completed";
     });
   }
 
   async getCurrent(
     correctionId: string,
     imageSlot: DayCorrectionImageSlot,
+    audience?: components["schemas"]["Audience"],
   ): Promise<DayCorrectionImageJobView | null> {
     const result = await this.pool.query<CurrentViewRow>(
       `SELECT
@@ -301,6 +378,7 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
          draft.modules,
          draft.submitted_content_version,
          job.job_id,
+         job.audience_code,
          job.image_slot,
          job.generation_revision,
 	         job.prompt_version,
@@ -319,20 +397,23 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
          LEFT JOIN day_correction_image_slot_currents AS current
            ON current.correction_id = correction.correction_id
           AND current.image_slot = $2
+          AND current.audience_code = $3
          LEFT JOIN day_correction_image_jobs AS job
            ON job.job_id = current.current_job_id
 	          AND job.correction_id = current.correction_id
 	          AND job.draft_id = current.draft_id
 	          AND job.fortune_date = current.fortune_date
           AND job.image_slot = current.image_slot
+          AND job.audience_code = current.audience_code
           AND job.generation_revision = current.generation_revision
         WHERE correction.correction_id = $1`,
-      [correctionId, imageSlot],
+      [correctionId, imageSlot, audience?.code ?? "legacy"],
     );
     const row = result.rows[0];
     if (row === undefined) return null;
     const job =
       row.job_id === null ||
+      row.audience_code === null ||
       row.image_slot === null ||
       row.generation_revision === null ||
       row.prompt_version === null ||
@@ -346,6 +427,7 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
       row.available_at === null
         ? null
         : mapJob({
+            audience_code: row.audience_code,
             attempts: row.attempts,
             actor_id: row.actor_id,
             attempt_limit: row.attempt_limit,
@@ -378,7 +460,7 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
   ): Promise<DayCorrectionImageJobFailureResult> {
     return this.transaction(async (client) => {
       const current = await client.query<MutableClaimRow>(
-        `SELECT attempts, attempt_limit, attempt_token, correction_id, image_slot, status, worker_id
+        `SELECT attempts, attempt_limit, attempt_token, correction_id, image_slot, audience_code, status, worker_id
            FROM day_correction_image_jobs
           WHERE job_id = $1
           FOR UPDATE`,
@@ -400,11 +482,13 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
             WHERE correction_id = $1
               AND image_slot = $2
               AND current_job_id = $3
+              AND audience_code = $4
          ) AS is_current`,
-        [row.correction_id, row.image_slot, input.jobId],
+        [row.correction_id, row.image_slot, input.jobId, row.audience_code],
       );
       const isCurrent = active.rows[0]?.is_current === true;
-      const exhausted = Number(row.attempts) >= Number(row.attempt_limit);
+      const exhausted =
+        input.terminal === true || Number(row.attempts) >= Number(row.attempt_limit);
       const status = isCurrent && !exhausted ? "retryable" : "failed";
       await client.query(
         `UPDATE day_correction_image_jobs
@@ -479,13 +563,28 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
         return { currentRevision, kind: "revision_mismatch" };
       }
 
+      const librarySchema = await client.query<{ table_name: string | null }>(
+        "SELECT to_regclass('daily_outfit_uses') AS table_name",
+      );
+      if (librarySchema.rows[0]?.table_name !== null) {
+        const bound = await client.query(
+          `SELECT 1 FROM daily_outfit_uses WHERE draft_id=$1 AND image_slot=$2
+          AND audience_code='legacy'
+          AND plan_version IS NOT NULL AND status IN ('reserved','replacement_required')`,
+          [workingRow.draft_id, input.imageSlot],
+        );
+        // A generic regenerate command has no immutable plan binding and cannot
+        // replace a plan-owned slot. The outfit selection endpoint owns this case.
+        if (bound.rowCount !== 0) return { kind: "invalid_state" };
+      }
+
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
         `five:day-correction-image-current:${input.correctionId}:${input.imageSlot}`,
       ]);
       const current = await client.query<{ generation_revision: number | string }>(
         `SELECT generation_revision
            FROM day_correction_image_slot_currents
-          WHERE correction_id = $1 AND image_slot = $2
+          WHERE correction_id = $1 AND image_slot = $2 AND audience_code='legacy'
           FOR UPDATE`,
         [input.correctionId, input.imageSlot],
       );
@@ -521,7 +620,7 @@ export class PostgresDayCorrectionImageJobStore implements DayCorrectionImageJob
            correction_id, draft_id, fortune_date, image_slot, current_job_id,
            generation_revision, updated_at
          ) VALUES ($1, $2, $3::date, $4, $5, $6, $7::timestamptz)
-         ON CONFLICT (correction_id, image_slot) DO UPDATE
+         ON CONFLICT (correction_id, image_slot, audience_code) DO UPDATE
            SET draft_id = EXCLUDED.draft_id,
                fortune_date = EXCLUDED.fortune_date,
                current_job_id = EXCLUDED.current_job_id,

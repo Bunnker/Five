@@ -13,6 +13,8 @@ import { ContentProductionWorker } from "./content-production/content-production
 import { ContentImageProductionWorker } from "./content-production/content-image-production.worker";
 import { ContentAutoPublicationWorker } from "./content-production/content-auto-publication.worker";
 import { DayCorrectionImageWorker } from "./day-correction/day-correction-image.worker";
+import { ShareCoverWorker } from "./share-cover/share-cover.worker";
+import { ImagePreviewWorker } from "./daily-images/image-preview.worker";
 import { PosterWorker } from "./poster/poster-worker";
 import { AnalyticsRetentionWorker } from "./product-analytics/analytics-retention.worker";
 import { WorkerModule } from "./worker/worker.module";
@@ -35,6 +37,8 @@ async function bootstrap(): Promise<void> {
   const publicCachePurgeWorker = app.get(PublicCachePurgeWorker);
   const imageCachePurgeWorker = app.get(ImageCachePurgeWorker);
   const posterWorker = app.get(PosterWorker);
+  const shareCoverWorker = app.get(ShareCoverWorker);
+  const imagePreviewWorker = app.get(ImagePreviewWorker);
   const contentProductionWorker = app.get(ContentProductionWorker);
   const contentImageProductionWorker = app.get(ContentImageProductionWorker);
   const contentAutoPublicationWorker = app.get(ContentAutoPublicationWorker);
@@ -59,6 +63,8 @@ async function bootstrap(): Promise<void> {
     { name: "contentReleaseWorker", run: () => contentReleaseWorker.runOne() },
     { name: "publicCachePurgeWorker", run: () => publicCachePurgeWorker.runOne() },
     { name: "imageCachePurgeWorker", run: () => imageCachePurgeWorker.runOne() },
+    { name: "shareCoverWorker", run: () => shareCoverWorker.runOne() },
+    { name: "imagePreviewWorker", run: () => imagePreviewWorker.runOne() },
     { name: "posterWorker", run: () => posterWorker.runOne() },
     { name: "contentProductionWorker", run: () => contentProductionWorker.runWindow() },
     {

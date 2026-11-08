@@ -1,0 +1,21 @@
+@import "../../styles.wxss";
+.emotions { display: flex; flex-wrap: wrap; gap: 20rpx; margin-top: 56rpx; }
+.emotion { min-height: 44px; min-width: 140rpx; padding: 20rpx 28rpx; border: 1rpx solid rgba(180,191,197,.25); border-radius: 12rpx; font-size: 15px; color: #c4cccf; }
+.emotion.selected { color: #dfc28e; border-color: #bca988; background: rgba(214,187,141,.08); }
+.input-panel { border: 1rpx solid rgba(188,169,136,.34); border-radius: 16rpx; background: rgba(23,40,59,.92); padding: 28rpx; }
+.input { width: 100%; height: 160rpx; color: #e9e3d7; font-family: "Songti SC", serif; font-weight: 400; font-size: 17px; line-height: 1.9; }
+.input-placeholder { color: #a6b3bb; }
+.input-bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 12rpx; }
+.send { min-height: 44px; min-width: 152rpx; padding: 20rpx 28rpx; color: #e9e3d7; background: #304254; border-radius: 12rpx; font-size: 15px; }
+.preview-note { display: block; font-size: 11px; text-align: center; color: #aebac2; margin-top: 20rpx; }
+.keyboard-open { padding-top: 12rpx; }.keyboard-open .input { height: 88rpx; }.keyboard-open .preview-note { display: none; }
+
+.voice-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 12rpx; }
+.voice-button { min-height: 44px; padding: 16rpx 0; color: #dfc28e; font-size: 14px; text-align: left; }
+.page button.voice-button[disabled] { color: #a6b3bb; background: transparent; }
+.page button.send[disabled] { color: #91a1ad; background: #263747; }
+.voice-status { color: #cdd1d0; font-size: 13px; line-height: 1.8; }
+.voice-error { padding-bottom: 0; font-size: 13px; }
+.recording { color: #e9e3d7; }
+/* 键盘弹起时优先给文字输入留空间，语音入口与提示在收起后恢复。 */
+.keyboard-open .voice-row, .keyboard-open .voice-error { display: none; }

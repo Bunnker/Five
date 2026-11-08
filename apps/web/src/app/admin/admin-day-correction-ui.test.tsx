@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { isOutfitSchema } from "@five/api-contract/outfit-library";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   adminApi,
@@ -11,9 +14,17 @@ import {
   type DayCorrectionPatchResult,
   type DayCorrectionWorkingCopy,
 } from "./admin-api";
-import type { AdminDayImageAdapter } from "./admin-day-image-adapter";
+import { createAdminDayImageAdapter, type AdminDayImageAdapter } from "./admin-day-image-adapter";
 import { AdminDayDetailView, AdminOperationsDay } from "./admin-operations-ui";
 import { AdminSessionProvider } from "./admin-session-context";
+import { outfitLibraryApi, type DaySelection } from "./library/outfit-library-api";
+
+function imageSourceButton(slot: string, name: string): HTMLElement {
+  const card = within(screen.getByRole("article", { name: slot }));
+  const toggle = card.getByRole("button", { name: "更换图片" });
+  if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
+  return card.getByRole("button", { name });
+}
 
 const mockToday = vi.hoisted(() => ({
   attentionSection: {
@@ -79,27 +90,36 @@ const mockAuthoritativePreview = vi.hoisted(() => ({
   primaryTitle: "主方案图片",
 }));
 
-vi.mock("../../lib/today", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../lib/today")>()),
-  parseDailyExperienceViewData: () => ({
-    ...mockToday,
-    daJiCard: {
-      ...mockToday.daJiCard,
-      explanation: mockAuthoritativePreview.daJiExplanation,
+vi.mock("../../lib/today", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/today")>();
+  return {
+    ...actual,
+    parseDailyExperienceViewData: (
+      ...args: Parameters<typeof actual.parseDailyExperienceViewData>
+    ) => {
+      if (args[0] !== null && typeof args[0] === "object" && "looks" in args[0])
+        return actual.parseDailyExperienceViewData(...args);
+      return {
+        ...mockToday,
+        daJiCard: {
+          ...mockToday.daJiCard,
+          explanation: mockAuthoritativePreview.daJiExplanation,
+        },
+        imagePreviewSection: {
+          cards: mockToday.imagePreviewSection.cards.map((card) =>
+            card.placement === "primary"
+              ? {
+                  ...card,
+                  assetId: mockAuthoritativePreview.primaryAssetId,
+                  title: mockAuthoritativePreview.primaryTitle,
+                }
+              : card,
+          ),
+        },
+      };
     },
-    imagePreviewSection: {
-      cards: mockToday.imagePreviewSection.cards.map((card) =>
-        card.placement === "primary"
-          ? {
-              ...card,
-              assetId: mockAuthoritativePreview.primaryAssetId,
-              title: mockAuthoritativePreview.primaryTitle,
-            }
-          : card,
-      ),
-    },
-  }),
-}));
+  };
+});
 
 vi.mock("../../components/daily-experience-view", () => ({
   DailyExperienceView: ({
@@ -147,6 +167,13 @@ const session: AdminSession = {
   issuedAt: "2026-08-06T17:00:00+08:00",
   username: "maintainer",
 };
+
+// These scenarios use a historical server response and session. Keep the
+// browser clock inside that session so expiry revalidation is not a second,
+// unrelated source of reloads during correction-race assertions.
+beforeEach(() => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-08-06T17:05:00+08:00"));
+});
 
 function reviewedAsset(assetId: string, index: number): AdminImageAsset {
   return {
@@ -488,6 +515,59 @@ const applyResult: DayCorrectionApplyResult = {
 };
 
 describe("visual day correction", () => {
+  it("continues a known unsubmitted edit by reading it without opening or creating another correction", async () => {
+    const data = detail();
+    data.summary.colorBasis = { mode: "manual", element: "wood", elementLabel: "木" };
+    data.summary.pendingCorrection = {
+      correctionId: workingCopy.correctionId,
+      draftId: workingCopy.draftId,
+      correctionRevision: workingCopy.correctionRevision,
+      draftRevision: workingCopy.draftRevision,
+      status: "open",
+      canContinueEditing: true,
+      updatedAt: workingCopy.updatedAt,
+      colorBasis: { mode: "automatic", element: "metal", elementLabel: "金" },
+    };
+    const open = vi.spyOn(adminApi, "openDayCorrection");
+    const read = vi
+      .spyOn(adminApi, "getDayCorrection")
+      .mockResolvedValue(success(workingCopy, '"day-correction:1:1"'));
+    vi.spyOn(outfitLibraryApi, "daySelection").mockResolvedValue({
+      ok: false,
+      error: { kind: "api-error", status: 503, requestId: null, retryAfterSeconds: null },
+    });
+    render(<AdminDayDetailView detail={data} session={session} />);
+    expect(screen.getByRole("region", { name: "未生效编辑" })).toHaveTextContent(
+      "展示版本：木 · 人工配色",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "继续未生效编辑" }));
+    await screen.findByText("已恢复此前保存的编辑；当前用户展示不会在确认生效前改变。");
+    expect(read).toHaveBeenCalledWith(workingCopy.correctionId);
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "重新读取已保存编辑" })).toBeInTheDocument();
+  });
+
+  it("shows a pending application without allowing another edit over it", () => {
+    const data = detail();
+    data.summary.pendingCorrection = {
+      correctionId: workingCopy.correctionId,
+      draftId: workingCopy.draftId,
+      correctionRevision: 2,
+      draftRevision: 3,
+      status: "submitted",
+      canContinueEditing: false,
+      updatedAt: workingCopy.updatedAt,
+    };
+    render(<AdminDayDetailView detail={data} session={session} />);
+    expect(screen.getByRole("region", { name: "未生效编辑" })).toHaveTextContent("修改待完成生效");
+    fireEvent.click(screen.getByRole("tab", { name: "配色依据" }));
+    expect(screen.getByRole("button", { name: "调整本日配色" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "继续未生效编辑" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "刷新日期状态" })).toHaveAttribute(
+      "href",
+      "/admin/calendar/2026-08-06",
+    );
+  });
   afterEach(() => {
     mockAuthoritativePreview.daJiExplanation = "旧大吉说明";
     mockAuthoritativePreview.primaryAssetId = "asset-primary";
@@ -495,21 +575,322 @@ describe("visual day correction", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows direct structured editors and three independent image cards without exposing algorithm controls", () => {
+  function outfitFixture(generation: boolean) {
+    const fixtures = JSON.parse(
+      readFileSync(resolve(process.cwd(), "../../docs/api/examples/outfit-library.json"), "utf8"),
+    ) as Record<string, { example: { value: unknown } }>;
+    const data = fixtures.selection?.example.value;
+    const result =
+      fixtures[generation ? "generationSelectionResult" : "selectionResult"]?.example.value;
+    if (
+      !isOutfitSchema("DayOutfitSelection", data) ||
+      !isOutfitSchema("DayOutfitSelectionResult", result)
+    )
+      throw new Error("Invalid outfit fixtures");
+    Object.assign(data, {
+      correctionId: workingCopy.correctionId,
+      draftId: workingCopy.draftId,
+      fortuneDate: workingCopy.fortuneDate,
+      imageSlot: "required_primary",
+      currentUse: null,
+      nextCursor: null,
+    });
+    data.candidates = [data.candidates[0]!];
+    Object.assign(data.candidates[0]!, {
+      hardEligible: true,
+      reasons: [],
+      requiresGeneration: generation,
+      assetId: result.use.assetId,
+      previewUrl: generation ? null : "/test-outfit.png",
+    });
+    Object.assign(result, { correctionId: data.correctionId, draftId: data.draftId });
+    Object.assign(result.use, {
+      fortuneDate: data.fortuneDate,
+      imageSlot: data.imageSlot,
+      draftId: data.draftId,
+    });
+    return { data, result };
+  }
+
+  it("automatically reads three saved pending outfits and counts them without allowing publication", async () => {
+    const current = structuredClone(workingCopy);
+    const third = reviewedAsset("asset-third", 3);
+    const visual = current.modules.visual_and_rights!;
+    visual.assets.push(third);
+    for (const asset of visual.assets) {
+      asset.reviewStatus = "pending";
+      asset.manualReview = null;
+    }
+    visual.looks.push({
+      ...structuredClone(visual.looks[0]!),
+      imageSlot: "optional",
+      coverAssetId: third.assetId,
+      fallbackAssetId: null,
+      requiredForPublish: false,
+      formulaId: "formula-triple",
+      lookId: "look-third",
+      title: "第三套搭配",
+      sortOrder: 3,
+    });
+    const page = detail("future");
+    page.summary.requiredImages = { requiredCount: 2, modelReadyCount: 0, deliverySafeCount: 0 };
+    page.summary.outfitProgress = {
+      source: "editing",
+      targetCount: 3,
+      selectedCount: 3,
+      pendingReviewCount: 3,
+      missingSlots: [],
+    };
+    page.summary.pendingCorrection = {
+      correctionId: current.correctionId,
+      draftId: current.draftId,
+      correctionRevision: current.correctionRevision,
+      draftRevision: current.draftRevision,
+      status: "open",
+      canContinueEditing: true,
+      updatedAt: current.updatedAt,
+    };
+    const open = vi.spyOn(adminApi, "openDayCorrection");
+    const apply = vi.spyOn(adminApi, "applyDayCorrection");
+    vi.spyOn(adminApi, "getDayCorrection").mockResolvedValue(
+      success(current, '"correction:3|draft:7"'),
+    );
+    const { data, result } = outfitFixture(false);
+    vi.spyOn(outfitLibraryApi, "daySelection").mockImplementation(async (_id, slot) =>
+      success(
+        {
+          ...data,
+          imageSlot: slot,
+          candidates: [],
+          currentUse: {
+            ...result.use,
+            imageSlot: slot,
+            assetId: visual.looks.find((look) => look.imageSlot === slot)!.coverAssetId,
+            status: "replacement_required",
+          },
+        },
+        '"correction:3|draft:7"',
+      ),
+    );
+    render(<AdminDayDetailView detail={page} session={session} />);
+    await waitFor(() =>
+      expect(screen.getAllByText(/本次已选配图 3\/3/u).length).toBeGreaterThan(0),
+    );
+    expect(screen.getByRole("article", { name: "第三套穿搭" })).toHaveTextContent(
+      "图片已配 · 待检查",
+    );
+    expect(screen.getByText("3套待检查")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "保存修改" })).toBeDisabled());
+    expect(open).not.toHaveBeenCalled();
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("loads selected pictures independently when an incomplete historical draft has no full visual module", async () => {
+    const current = structuredClone(workingCopy);
+    current.modules.visual_and_rights = null;
+    const page = detail("past");
+    page.summary.outfitProgress = {
+      source: "editing",
+      targetCount: 3,
+      selectedCount: 2,
+      pendingReviewCount: 2,
+      missingSlots: ["required_alternative"],
+    };
+    page.summary.pendingCorrection = {
+      correctionId: current.correctionId,
+      draftId: current.draftId,
+      correctionRevision: 3,
+      draftRevision: 7,
+      status: "open",
+      canContinueEditing: true,
+      updatedAt: current.updatedAt,
+    };
+    const primary = { ...primaryAsset, reviewStatus: "pending" as const, manualReview: null };
+    const third = {
+      ...reviewedAsset("asset-third", 3),
+      reviewStatus: "pending" as const,
+      manualReview: null,
+    };
+    const listExisting = vi.fn<AdminDayImageAdapter["listExisting"]>(
+      async ({ correction, imageSlot }) => ({
+        correction,
+        choices:
+          imageSlot === "required_alternative"
+            ? []
+            : [
+                {
+                  imageSlot,
+                  asset: imageSlot === "required_primary" ? primary : third,
+                  previewUrl: `/preview/${imageSlot}`,
+                  selectedForSlot: true,
+                },
+              ],
+      }),
+    );
+    const open = vi.spyOn(adminApi, "openDayCorrection");
+    vi.spyOn(adminApi, "getDayCorrection").mockResolvedValue(
+      success(current, '"correction:3|draft:7"'),
+    );
+    render(
+      <AdminDayDetailView
+        detail={page}
+        session={session}
+        imageAdapter={{ ...createAdminDayImageAdapter(), listExisting }}
+      />,
+    );
+    expect(
+      await screen.findByRole("link", { name: "查看第三套穿搭原图（新窗口）" }),
+    ).toHaveAttribute("href", "/preview/optional");
+    expect(screen.getAllByText(/本次已选配图 2\/3/u).length).toBeGreaterThan(0);
+    expect(screen.getByRole("article", { name: "备选方案" })).toHaveTextContent("待补充");
+    expect(listExisting).toHaveBeenCalledTimes(3);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("saves edited text before choosing an outfit and previews its new image and formula without publishing", async () => {
+    const { data, result } = outfitFixture(false);
+    let current = structuredClone(workingCopy);
+    let use: DaySelection["currentUse"] = null;
+    const etag = () => `"correction:3|draft:${current.draftRevision}"`;
+    vi.spyOn(adminApi, "openDayCorrection").mockImplementation(async () =>
+      success(current, etag()),
+    );
+    const patch = vi.spyOn(adminApi, "patchDayCorrection").mockImplementation(async () => {
+      current = workingCopyWithEditableCopy({
+        daJiExplanation: "保留新写的颜色说明",
+        formulaTitle: "旧穿搭标题",
+        draftRevision: 8,
+      });
+      return success(patchResult, etag());
+    });
+    vi.spyOn(adminApi, "getDayCorrection").mockImplementation(async () => success(current, etag()));
+    vi.spyOn(outfitLibraryApi, "daySelection").mockImplementation(async (_id, slot) =>
+      success(
+        {
+          ...data,
+          imageSlot: slot,
+          currentUse: slot === "required_primary" ? use : null,
+          candidates: slot === "required_primary" ? data.candidates : [],
+        },
+        etag(),
+      ),
+    );
+    const fixture = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), "../../docs/api/examples/admin-draft-preview.json"),
+        "utf8",
+      ),
+    ) as {
+      draft: { modules: DayCorrectionWorkingCopy["modules"] };
+      preview: NonNullable<DayCorrectionWorkingCopy["preview"]>;
+    };
+    result.use.assetId = fixture.draft.modules.visual_and_rights!.looks[0]!.coverAssetId;
+    data.candidates[0]!.assetId = result.use.assetId;
+    const write = vi.spyOn(outfitLibraryApi, "selectDay").mockImplementation(async () => {
+      use = result.use;
+      current = {
+        ...current,
+        draftRevision: 9,
+        modules: structuredClone(fixture.draft.modules),
+        preview: structuredClone(fixture.preview),
+      };
+      return success(result, etag());
+    });
+    const publish = vi.spyOn(adminApi, "applyDayCorrection");
+    render(<AdminDayDetailView detail={detail()} session={session} />);
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "大吉颜色说明" }), {
+      target: { value: "保留新写的颜色说明" },
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "穿搭配图" }));
+    fireEvent.click(
+      within(screen.getByRole("article", { name: "主方案" })).getByRole("button", {
+        name: "换搭配",
+      }),
+    );
+    await screen.findByRole("button", { name: "采用这套图文" });
+    expect(patch).toHaveBeenCalledOnce();
+    expect(publish).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "采用这套图文" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "选择预览图片 primary" })).toHaveTextContent(
+        "新选通勤方案",
+      ),
+    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "收起" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "收起" }));
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
+    expect(screen.getByRole("textbox", { name: "大吉颜色说明" })).toHaveValue("保留新写的颜色说明");
+    expect(screen.getByRole("textbox", { name: "“新选通勤方案”标题" })).toHaveValue("新选通勤方案");
+    expect(screen.getByRole("button", { name: "保存修改" })).toBeEnabled();
+    expect(write).toHaveBeenCalledOnce();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("keeps publication disabled after closing a pending outfit generation", async () => {
+    const { data, result } = outfitFixture(true);
+    let use: DaySelection["currentUse"] = null;
+    vi.spyOn(adminApi, "openDayCorrection").mockResolvedValue(success(workingCopy, '"draft:7"'));
+    vi.spyOn(adminApi, "getDayCorrection").mockResolvedValue(success(workingCopy, '"draft:7"'));
+    vi.spyOn(adminApi, "getDayCorrectionImageStatus").mockResolvedValue(
+      success(
+        {
+          correctionRevision: 3,
+          draftRevision: 7,
+          job: null,
+          candidate: null,
+        },
+        '"draft:7"',
+      ),
+    );
+    vi.spyOn(outfitLibraryApi, "daySelection").mockImplementation(async (_id, slot) =>
+      success(
+        {
+          ...data,
+          imageSlot: slot,
+          currentUse: slot === "required_primary" ? use : null,
+          candidates: slot === "required_primary" ? data.candidates : [],
+        },
+        '"draft:7"',
+      ),
+    );
+    const write = vi.spyOn(outfitLibraryApi, "selectDay").mockImplementation(async () => {
+      use = result.use;
+      return success(result, '"draft:7"');
+    });
+    const publish = vi.spyOn(adminApi, "applyDayCorrection");
+    render(<AdminDayDetailView detail={detail()} session={session} />);
+    fireEvent.click(
+      within(screen.getByRole("article", { name: "主方案" })).getByRole("button", {
+        name: "换搭配",
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "按这套生成" }));
+    await screen.findByRole("button", { name: "已选，等待图片" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "收起" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "收起" }));
+    expect(screen.getByRole("button", { name: "保存修改" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "刷新搭配状态" })).toBeInTheDocument();
+    expect(write).toHaveBeenCalledOnce();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("shows structured editors and date-scoped basis controls without exposing arbitrary algorithm input", () => {
     render(<AdminDayDetailView detail={detail()} session={session} />);
 
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     expect(screen.getByRole("textbox", { name: "大吉颜色说明" })).toHaveValue("旧大吉说明");
     expect(screen.getByRole("textbox", { name: "“旧穿搭标题”标题" })).toHaveValue("旧穿搭标题");
-    expect(screen.getByRole("region", { name: "算法结果 · 只读" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "配色依据" }));
+    expect(screen.getByRole("region", { name: "本日配色依据" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /算法/u })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "穿搭配图" }));
     expect(screen.getByRole("article", { name: "主方案" })).toBeInTheDocument();
     expect(screen.getByRole("article", { name: "备选方案" })).toBeInTheDocument();
-    expect(screen.getByRole("article", { name: "可选图" })).toBeInTheDocument();
-    expect(
-      within(screen.getByRole("article", { name: "主方案" })).getByRole("button", {
-        name: "手动上传",
-      }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "第三套穿搭" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "手动上传" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "单图下线" })).not.toBeInTheDocument();
+    expect(imageSourceButton("主方案", "手动上传")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/工作副本|图片槽位|草稿 ID|JSON/u);
   });
 
@@ -549,13 +930,14 @@ describe("visual day correction", () => {
     render(<AdminDayDetailView detail={detail()} session={session} />);
 
     expect(
-      screen.getByText(/当前公开日期会创建新版本并立即替换 · 必备图片 2\/2/u),
+      screen.getByText(/保存后即可从小程序和网页查看；后续修改会保留历史记录 · 已配穿搭 2\/3/u),
     ).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     fireEvent.change(screen.getByRole("textbox", { name: "大吉颜色说明" }), {
       target: { value: "新的大吉说明" },
     });
-    const primary = screen.getByRole("button", { name: "保存并立即替换" });
+    const primary = screen.getByRole("button", { name: "保存修改" });
     expect(primary).toBeEnabled();
     fireEvent.click(primary);
     expect(await screen.findByText(/内容已安全保存，但发布暂不可用/u)).toBeInTheDocument();
@@ -572,7 +954,7 @@ describe("visual day correction", () => {
     );
     expect(screen.getByRole("button", { name: "新的大吉说明" })).toBeInTheDocument();
     fireEvent.click(primary);
-    expect(await screen.findByText("新版本已立即替换，用户端会读取这次修改。")).toBeInTheDocument();
+    expect(await screen.findByText("已保存，小程序和网页将显示这次修改。")).toBeInTheDocument();
 
     expect(apply).toHaveBeenCalledTimes(2);
     expect(apply.mock.calls[0]?.[0].etag).toBe('"correction:3|draft:8"');
@@ -605,11 +987,12 @@ describe("visual day correction", () => {
 
     const initialDetail = detail();
     const { rerender } = render(<AdminDayDetailView detail={initialDetail} session={session} />);
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     const editor = screen.getByRole("textbox", { name: "大吉颜色说明" });
     fireEvent.change(editor, { target: { value: "第一次已经生效的说明" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存并立即替换" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
 
-    expect(await screen.findByText("新版本已立即替换，用户端会读取这次修改。")).toBeInTheDocument();
+    expect(await screen.findByText("已保存，小程序和网页将显示这次修改。")).toBeInTheDocument();
     expect(editor).toBeDisabled();
     expect(editor).toHaveValue("第一次已经生效的说明");
 
@@ -617,7 +1000,7 @@ describe("visual day correction", () => {
 
     expect(editor).toBeDisabled();
     expect(editor).toHaveValue("第一次已经生效的说明");
-    expect(screen.getByText("新版本已立即替换，用户端会读取这次修改。")).toBeInTheDocument();
+    expect(screen.getByText("已保存，小程序和网页将显示这次修改。")).toBeInTheDocument();
 
     const confirmedDetail = detail();
     confirmedDetail.summary.lifecycleRevision = applyResult.action.lifecycleRevision;
@@ -629,9 +1012,9 @@ describe("visual day correction", () => {
     rerender(<AdminDayDetailView detail={confirmedDetail} session={session} />);
 
     await waitFor(() => expect(editor).toBeEnabled());
-    expect(screen.queryByText("新版本已立即替换，用户端会读取这次修改。")).not.toBeInTheDocument();
+    expect(screen.queryByText("已保存，小程序和网页将显示这次修改。")).not.toBeInTheDocument();
     fireEvent.change(editor, { target: { value: "第二次订正的说明" } });
-    expect(screen.getByRole("button", { name: "保存并立即替换" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "保存修改" })).toBeEnabled();
   });
 
   it("reopens immediately when refreshed authority arrives before the apply response", async () => {
@@ -656,9 +1039,10 @@ describe("visual day correction", () => {
 
     const initialDetail = detail();
     const { rerender } = render(<AdminDayDetailView detail={initialDetail} session={session} />);
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     const editor = screen.getByRole("textbox", { name: "大吉颜色说明" });
     fireEvent.change(editor, { target: { value: "已经生效的反向竞态说明" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存并立即替换" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
 
     await waitFor(() => expect(adminApi.applyDayCorrection).toHaveBeenCalledTimes(1));
     expect(editor).toBeDisabled();
@@ -686,9 +1070,9 @@ describe("visual day correction", () => {
     expect(screen.getByRole("button", { name: "选择预览图片 primary" })).toHaveTextContent(
       "更高权威版本主图",
     );
-    expect(screen.queryByText("新版本已立即替换，用户端会读取这次修改。")).not.toBeInTheDocument();
+    expect(screen.queryByText("已保存，小程序和网页将显示这次修改。")).not.toBeInTheDocument();
     fireEvent.change(editor, { target: { value: "无需额外刷新即可再次订正" } });
-    expect(screen.getByRole("button", { name: "保存并立即替换" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "保存修改" })).toBeEnabled();
   });
 
   it("asks the day loader for fresh authority immediately after apply succeeds", async () => {
@@ -731,11 +1115,12 @@ describe("visual day correction", () => {
         <AdminOperationsDay fortuneDate="2026-08-06" />
       </AdminSessionProvider>,
     );
+    fireEvent.click(await screen.findByRole("tab", { name: "文案编辑" }));
     const editor = await screen.findByRole("textbox", { name: "大吉颜色说明" });
     const callsBeforeApply = getDay.mock.calls.length;
     expect(callsBeforeApply).toBeGreaterThanOrEqual(1);
     fireEvent.change(editor, { target: { value: "等待主动刷新确认的说明" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存并立即替换" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
 
     await waitFor(() => expect(getDay).toHaveBeenCalledTimes(callsBeforeApply + 1));
     await waitFor(() => expect(editor).toBeEnabled());
@@ -764,15 +1149,16 @@ describe("visual day correction", () => {
       .mockResolvedValue(success(applyResult, '"correction:4|draft:9"'));
 
     render(<AdminDayDetailView detail={detail()} session={session} />);
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     fireEvent.change(screen.getByRole("textbox", { name: "大吉颜色说明" }), {
       target: { value: "批量保存的大吉说明" },
     });
     fireEvent.change(screen.getByRole("textbox", { name: "“旧穿搭标题”标题" }), {
       target: { value: "批量保存的穿搭标题" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "保存并立即替换" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
 
-    expect(await screen.findByText("新版本已立即替换，用户端会读取这次修改。")).toBeInTheDocument();
+    expect(await screen.findByText("已保存，小程序和网页将显示这次修改。")).toBeInTheDocument();
     expect(patch).toHaveBeenCalledTimes(2);
     expect(patch.mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({ etag: '"correction:3|draft:7"' }),
@@ -820,11 +1206,12 @@ describe("visual day correction", () => {
       .mockResolvedValue(success(applyResult, '"correction:4|draft:9"'));
 
     render(<AdminDayDetailView detail={detail()} session={session} />);
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     const tierEditor = screen.getByRole("textbox", { name: "大吉颜色说明" });
     const outfitEditor = screen.getByRole("textbox", { name: "“旧穿搭标题”标题" });
     fireEvent.change(tierEditor, { target: { value: "锁定保存的大吉说明" } });
     fireEvent.change(outfitEditor, { target: { value: "锁定保存的穿搭标题" } });
-    fireEvent.click(screen.getByRole("button", { name: "保存并立即替换" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
 
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     expect(tierEditor).toBeDisabled();
@@ -837,11 +1224,12 @@ describe("visual day correction", () => {
 
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
-    expect(screen.getByText("新版本已立即替换，用户端会读取这次修改。")).toBeInTheDocument();
+    expect(screen.getByText("已保存，小程序和网页将显示这次修改。")).toBeInTheDocument();
   });
 
   it("keeps multiple unsaved inputs while the responsive preview opens, switches targets, and closes", () => {
     const { container } = render(<AdminDayDetailView detail={detail()} session={session} />);
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     const tierEditor = screen.getByRole("textbox", { name: "大吉颜色说明" });
     const outfitEditor = screen.getByRole("textbox", { name: "“旧穿搭标题”标题" });
     fireEvent.change(tierEditor, { target: { value: "还没保存的大吉说明" } });
@@ -870,6 +1258,7 @@ describe("visual day correction", () => {
     const patch = vi.spyOn(adminApi, "patchDayCorrection");
 
     render(<AdminDayDetailView detail={detail()} session={session} />);
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     fireEvent.change(screen.getByRole("textbox", { name: "大吉颜色说明" }), {
       target: { value: "尚未保存的大吉组合" },
     });
@@ -907,9 +1296,10 @@ describe("visual day correction", () => {
       .mockResolvedValue(success(applyResult, '"correction:4|draft:8"'));
 
     render(<AdminDayDetailView detail={detail()} session={session} />);
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     const localEditor = screen.getByRole("textbox", { name: "大吉颜色说明" });
     fireEvent.change(localEditor, { target: { value: "本地尚未保存的大吉说明" } });
-    const primary = screen.getByRole("button", { name: "保存并立即替换" });
+    const primary = screen.getByRole("button", { name: "保存修改" });
     fireEvent.click(primary);
 
     expect(await screen.findByText(/发现此前已保存的订正/u)).toBeInTheDocument();
@@ -949,14 +1339,15 @@ describe("visual day correction", () => {
     withOptionalFailure.summary.optionalImageStatus = "failed";
 
     render(<AdminDayDetailView detail={withOptionalFailure} session={session} />);
-    expect(screen.getAllByText("生成未完成 · 不影响发布").length).toBeGreaterThan(0);
+    expect(screen.getByRole("article", { name: "第三套穿搭" })).toHaveTextContent("待补充");
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     fireEvent.change(screen.getByRole("textbox", { name: "大吉颜色说明" }), {
       target: { value: "只改必备内容" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "保存并立即替换" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
 
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
-    expect(screen.getByText("新版本已立即替换，用户端会读取这次修改。")).toBeInTheDocument();
+    expect(screen.getByText("已保存，小程序和网页将显示这次修改。")).toBeInTheDocument();
   });
 
   it("hydrates concurrent server copy after 412 while keeping the user's dirty field for a safe retry", async () => {
@@ -1000,9 +1391,10 @@ describe("visual day correction", () => {
     );
 
     render(<AdminDayDetailView detail={detail("future")} session={session} />);
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     const editor = screen.getByRole("textbox", { name: "大吉颜色说明" });
     fireEvent.change(editor, { target: { value: "保留的输入" } });
-    const primary = screen.getByRole("button", { name: "保存并在 8月5日 18:00 生效" });
+    const primary = screen.getByRole("button", { name: "保存修改" });
     fireEvent.click(primary);
 
     expect(await screen.findByText(/已读取最新修订/u)).toBeInTheDocument();
@@ -1017,21 +1409,16 @@ describe("visual day correction", () => {
 
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
     expect(patch.mock.calls[1]?.[0].etag).toBe('"correction:4|draft:9"');
-    expect(await screen.findByText(/新版本已安排/u)).toBeInTheDocument();
+    expect(await screen.findByText(/已保存，将在/u)).toBeInTheDocument();
   });
 
-  it("keeps every preview object inert for a past date", () => {
+  it("allows past-date corrections while keeping the old snapshot visible until save", () => {
     const open = vi.spyOn(adminApi, "openDayCorrection");
-
     render(<AdminDayDetailView detail={detail("past")} session={session} />);
-    fireEvent.click(screen.getByRole("button", { name: "旧大吉说明" }));
-
-    expect(screen.getAllByText("过去日期只读").length).toBeGreaterThan(0);
-    expect(
-      screen.getByText(/历史公开内容不会在这里被改写；当前页面只用于核对。 · 必备图片 2\/2/u),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "大吉颜色说明" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /保存并/u })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
+    expect(screen.getByRole("textbox", { name: "大吉颜色说明" })).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "保存修改" })).toHaveLength(1);
+    expect(screen.queryByText("过去日期只读")).not.toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
   });
 
@@ -1052,19 +1439,23 @@ describe("visual day correction", () => {
     render(<AdminDayDetailView detail={detail()} session={session} />);
     fireEvent.click(screen.getByRole("button", { name: "大吉算法" }));
     expect(
-      screen.getByText("这档算法结果是算法生成结果，当前页面只读；如有错误请进入规则修正流程。"),
+      screen.getByText(
+        "日期与时辰保持系统计算；五档颜色不能分别手填，可通过本日配色依据统一调整。",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /算法/u })).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     fireEvent.change(screen.getByRole("textbox", { name: "大吉颜色说明" }), {
       target: { value: "用户输入仍保留" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "保存并立即替换" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
     expect(await screen.findByText(/内容状态已经变化/u)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "大吉颜色说明" })).toHaveValue("用户输入仍保留");
   });
 
   it("shows regenerated candidates before an explicit asset selection and keeps apply blocked without 2/2 visual data", async () => {
+    const apply = vi.spyOn(adminApi, "applyDayCorrection");
     const incompleteWorkingCopy: DayCorrectionWorkingCopy = {
       ...workingCopy,
       modules: { ...workingCopy.modules, visual_and_rights: null },
@@ -1131,6 +1522,7 @@ describe("visual day correction", () => {
 
     render(<AdminDayDetailView detail={detail()} imageAdapter={imageAdapter} session={session} />);
     const primaryImage = within(screen.getByRole("article", { name: "主方案" }));
+    fireEvent.click(primaryImage.getByRole("button", { name: "更换图片" }));
     fireEvent.click(primaryImage.getByRole("button", { name: "重新生成" }));
 
     expect(await screen.findByAltText("重新生成的黑色通勤模特穿搭")).toBeInTheDocument();
@@ -1143,7 +1535,8 @@ describe("visual day correction", () => {
       ),
     );
     expect(patch).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "先补齐必备图" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "保存修改" })).toBeEnabled();
+    expect(apply).not.toHaveBeenCalled();
   });
 
   it("clears image picker state and focuses the matching card when preview switches image slots", async () => {
@@ -1198,6 +1591,7 @@ describe("visual day correction", () => {
 
     render(<AdminDayDetailView detail={detail()} imageAdapter={imageAdapter} session={session} />);
     const primaryCard = within(screen.getByRole("article", { name: "主方案" }));
+    fireEvent.click(primaryCard.getByRole("button", { name: "更换图片" }));
     fireEvent.click(primaryCard.getByRole("button", { name: "重新生成" }));
     expect(await screen.findByAltText("asset-new-primary 模特穿搭")).toBeInTheDocument();
 
@@ -1273,19 +1667,11 @@ describe("visual day correction", () => {
     render(
       <AdminDayDetailView detail={editableDetail} imageAdapter={imageAdapter} session={session} />,
     );
-    fireEvent.click(
-      within(screen.getByRole("article", { name: "主方案" })).getByRole("button", {
-        name: "选择已有候选",
-      }),
-    );
+    fireEvent.click(imageSourceButton("主方案", "选择已有候选"));
     await waitFor(() => expect(listExisting).toHaveBeenCalledTimes(1));
 
     fireEvent.click(screen.getByRole("button", { name: "选择预览图片 alternate" }));
-    fireEvent.click(
-      within(screen.getByRole("article", { name: "备选方案" })).getByRole("button", {
-        name: "手动上传",
-      }),
-    );
+    fireEvent.click(imageSourceButton("备选方案", "手动上传"));
     fireEvent.change(screen.getByLabelText("选择图片"), {
       target: { files: [new File(["image"], "alternative.webp", { type: "image/webp" })] },
     });
@@ -1294,17 +1680,20 @@ describe("visual day correction", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "上传并使用" }));
     await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText("图片修改已保存，等待统一生效。")).toBeInTheDocument();
+    expect(
+      await screen.findByText("图片已选好，点击保存修改即可更新用户展示。"),
+    ).toBeInTheDocument();
 
     await act(async () => {
       pendingCandidates.resolve({ choices: [], correction: oldCorrection });
       await pendingCandidates.promise;
     });
     await waitFor(() => expect(listExisting).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     fireEvent.change(screen.getByRole("textbox", { name: "大吉颜色说明" }), {
       target: { value: "图片竞态后的安全文案" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "保存并立即替换" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
 
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     expect(patch).toHaveBeenCalledWith(expect.objectContaining({ etag: '"correction:3|draft:9"' }));
@@ -1363,11 +1752,7 @@ describe("visual day correction", () => {
     render(
       <AdminDayDetailView detail={editableDetail} imageAdapter={imageAdapter} session={session} />,
     );
-    fireEvent.click(
-      within(screen.getByRole("article", { name: "主方案" })).getByRole("button", {
-        name: "选择已有候选",
-      }),
-    );
+    fireEvent.click(imageSourceButton("主方案", "选择已有候选"));
 
     await waitFor(() =>
       expect(
@@ -1378,11 +1763,7 @@ describe("visual day correction", () => {
       within(screen.getByRole("article", { name: "备选方案" })).getByText("当前未显示图片"),
     ).toBeInTheDocument();
 
-    fireEvent.click(
-      within(screen.getByRole("article", { name: "备选方案" })).getByRole("button", {
-        name: "选择已有候选",
-      }),
-    );
+    fireEvent.click(imageSourceButton("备选方案", "选择已有候选"));
     expect(await screen.findByAltText("asset-unselected-alternative 模特穿搭")).toBeInTheDocument();
   });
 
@@ -1404,13 +1785,16 @@ describe("visual day correction", () => {
     expect(
       within(screen.getByRole("article", { name: "备选方案" })).getByText("必备 · 备选图"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/必备图片 1\/2/u)).toBeInTheDocument();
-    expect(screen.getByText(/先补齐主图和备选图/u)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "保存并生效" })).getByText(/已配穿搭 1\/3/u),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/请准备主方案及另一套不同图片/u)).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     fireEvent.change(screen.getByRole("textbox", { name: "大吉颜色说明" }), {
       target: { value: "缺图时仍在本地的文案" },
     });
-    expect(screen.getByRole("button", { name: "先补齐必备图" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "保存修改" })).toBeEnabled();
     expect(open).not.toHaveBeenCalled();
     expect(patch).not.toHaveBeenCalled();
   });
@@ -1421,7 +1805,7 @@ describe("visual day correction", () => {
     expect(screen.queryByRole("button", { name: "单图下线" })).not.toBeInTheDocument();
   });
 
-  it("does not open editing or invent blank text fields while preview is missing", async () => {
+  it("does not invent text before opening and reads saved modules even when preview is missing", async () => {
     const open = vi
       .spyOn(adminApi, "openDayCorrection")
       .mockResolvedValue(success(workingCopy, '"correction:3|draft:7"'));
@@ -1457,21 +1841,20 @@ describe("visual day correction", () => {
 
     const realSummary = within(screen.getByRole("region", { name: "当日真实摘要" }));
     expect(realSummary.getByText("2026-08-06")).toBeInTheDocument();
-    expect(realSummary.getByRole("heading", { name: "当日金日" })).toBeInTheDocument();
+    expect(realSummary.getByRole("heading", { name: "历法金" })).toBeInTheDocument();
     expect(realSummary.getByText("主要颜色：乳白")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /颜色说明|穿搭/u })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "先补齐必备图" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "保存修改" })).toBeDisabled();
     expect(open).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /主模特图待补充/u }));
     expect(open).not.toHaveBeenCalled();
 
-    fireEvent.click(
-      within(screen.getByRole("article", { name: "主方案" })).getByRole("button", {
-        name: "选择已有候选",
-      }),
-    );
+    fireEvent.click(imageSourceButton("主方案", "选择已有候选"));
     await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole("textbox", { name: /颜色说明|穿搭/u })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("tab", { name: "文案编辑" }));
+    expect(await screen.findByRole("textbox", { name: "大吉颜色说明" })).toHaveValue(
+      workingCopy.modules.calendar_algorithm!.tiers[0]!.explanation,
+    );
     expect(open).toHaveBeenCalledTimes(1);
   });
 });

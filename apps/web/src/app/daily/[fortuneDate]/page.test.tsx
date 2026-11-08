@@ -1,6 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { dailyContentFixture } from "../../../test-fixtures/daily-content";
+import { parsePublicDailyContent } from "../../../lib/today";
 import type { DailyLandingData } from "../../../lib/daily";
 import DailyPage from "./page";
 
@@ -26,66 +28,30 @@ vi.mock("./daily-analytics-reporter", () => ({
 }));
 
 const contentVersion = "fd-20260715-r4";
-const daily = {
-  attentionSection: null,
-  basis: {
-    contentVersion,
-    disclaimer: "内容基于传统文化规则整理，仅供穿搭参考。",
-    steps: ["今日干支为庚寅", "日柱地支取寅", "寅属木，因此今日为木日"],
-  },
-  ciJiCard: {
-    algorithmLabel: "次吉",
-    colors: [{ colorCode: "green", name: "绿色" }],
-    contentVersion,
-    displayLabel: "稳妥选择",
-    element: "wood",
-    elementLabel: "木",
-    explanation: "与当日五行相同，作为稳妥选择。",
-    rank: 2,
-    relationText: "木与木同类",
-    tierCode: "ci_ji",
-  },
-  content: {
-    calendar: {
-      branch: "寅",
-      dayElement: "wood",
-      dayElementLabel: "木",
-      ganzhiDay: "庚寅",
-      lunarDateText: "六月初二",
-      weekdayText: "星期三",
-    },
-    fortuneDate: "2026-07-15",
-  },
-  daJiCard: {
-    algorithmLabel: "大吉",
-    colors: [{ colorCode: "red", name: "红色" }],
-    contentVersion,
-    displayLabel: "今日优先",
-    element: "fire",
-    elementLabel: "火",
-    explanation: "当日木日，木生火，火为大吉。",
-    rank: 1,
-    relationText: "木生火",
-    tierCode: "da_ji",
-  },
-  imagePreviewSection: null,
-  outfitPreviewSection: null,
-  pingCard: {
-    algorithmLabel: "平",
-    colors: [{ colorCode: "white", name: "白色" }],
-    contentVersion,
-    displayLabel: "日常可穿",
-    element: "metal",
-    elementLabel: "金",
-    explanation: "适合作为日常穿搭参考。",
-    rank: 3,
-    relationText: "金克木",
-    tierCode: "ping",
-  },
-  versionChanged: true,
-} as DailyLandingData;
+const parsed = parsePublicDailyContent(
+  dailyContentFixture("2026-07-15", contentVersion),
+  contentVersion,
+);
+if (!parsed) throw new Error("Invalid daily test fixture");
+const daily: DailyLandingData = { ...parsed, versionChanged: true };
 
 describe("DailyPage", () => {
+  it("reads the QR-requested men's channel and keeps its share and poster entrance", async () => {
+    loadDailyResultMock.mockResolvedValue({ daily: { ...daily, audience: "men" }, kind: "ready" });
+    render(
+      await DailyPage({
+        params: Promise.resolve({ fortuneDate: "2026-07-15" }),
+        searchParams: Promise.resolve({ expectedContentVersion: contentVersion, audience: "men" }),
+      }),
+    );
+    expect(loadDailyResultMock).toHaveBeenCalledWith(
+      expect.objectContaining({ fortuneDate: "2026-07-15", audience: "men" }),
+    );
+    expect(screen.getByRole("link", { name: "分享与海报" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("audience=men"),
+    );
+  });
   beforeEach(() => {
     headersMock.mockReset();
     loadDailyResultMock.mockReset();
@@ -112,13 +78,16 @@ describe("DailyPage", () => {
       requestId: "request-daily-page",
     });
     expect(screen.getByText("2026年7月15日")).toBeVisible();
-    expect(screen.getByRole("heading", { level: 1, name: "当日木日" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 2, name: "当日金日" })).toBeVisible();
     expect(screen.getByText("这份日期内容已更新")).toBeVisible();
-    expect(screen.getByText("红色")).toBeVisible();
-    expect(screen.getByText("绿色")).toBeVisible();
-    expect(screen.getByText("白色")).toBeVisible();
+    expect(screen.getAllByText("红色")[0]).toBeVisible();
+    expect(screen.getAllByText("绿色")[0]).toBeVisible();
+    expect(screen.getAllByText("白色")[0]).toBeVisible();
     expect(screen.queryByText("当前时辰")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "查看今日参考" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "查看2026-07-15穿搭" })).toHaveAttribute(
+      "href",
+      "/daily/2026-07-15?channelId=user_share",
+    );
     expect(analyticsReporterMock).toHaveBeenNthCalledWith(1, {
       channelId: "user_share",
       contentVersion: "fd-20260715-r4",
@@ -138,20 +107,25 @@ describe("DailyPage", () => {
     expect(analyticsReporterMock).toHaveBeenCalledTimes(2);
   });
 
-  it("does not add history, date browsing, or previous and next date entry points", async () => {
+  it("日历链接按日期读取内容，切月份不会伪造已发布状态", async () => {
     render(
       await DailyPage({
         params: Promise.resolve({ fortuneDate: "2026-07-15" }),
         searchParams: Promise.resolve({}),
       }),
     );
-
-    const forbidden = /历史|日历|上一日|下一日|选择日期/u;
-    for (const link of screen.getAllByRole("link")) {
-      expect(link).not.toHaveAccessibleName(forbidden);
-      expect(link.getAttribute("href") ?? "").not.toMatch(/history|calendar|date-picker/iu);
-    }
-    expect(screen.queryByRole("button", { name: forbidden })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "查看2026-07-14穿搭" })).toHaveAttribute(
+      "href",
+      "/daily/2026-07-14",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "日历" }));
+    expect(screen.getByRole("link", { name: "查看2026-07-01穿搭" })).toHaveAttribute(
+      "href",
+      "/daily/2026-07-01",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "下个月" }));
+    expect(screen.getByRole("link", { name: "查看2026-08-01穿搭" })).toBeVisible();
+    expect(screen.getByText(/后天起穿搭暂不开放/)).toBeVisible();
   });
 
   it("does not count a crafted referral when its channel attribution is ambiguous", async () => {
@@ -223,7 +197,10 @@ describe("DailyPage", () => {
     expect(status).toHaveTextContent("该日期内容暂时无法查看");
     expect(status).not.toHaveTextContent(/old-private-version|draft|withdrawn|草稿|下线/iu);
     expect(screen.queryByText("红色")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "查看今日参考" })).toHaveAttribute("href", "/");
+    expect(screen.getAllByRole("link", { name: /查看当前内容|查看今日参考/ })[0]).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/(?:\?channelId=\w+)?$/),
+    );
   });
 
   it("shows an explicit safe landing when the historical share has expired", async () => {
@@ -240,7 +217,8 @@ describe("DailyPage", () => {
 
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent("历史内容已下线");
-    expect(status).not.toHaveTextContent(/2026-04-01|fd-20260401-r1/iu);
+    expect(status).toHaveTextContent("2026-04-01");
+    expect(status).not.toHaveTextContent("fd-20260401-r1");
     expect(screen.queryByText("红色")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "回到今日参考" })).toHaveAttribute("href", "/");
   });

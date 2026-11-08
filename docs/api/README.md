@@ -2,7 +2,23 @@
 
 本目录回答一个很实际的问题：网页、后台和后端之间到底传什么，谁可以改什么，内容变化后客户端应该怎么办。
 
+Issue #64已接入[用户资料、偏好和后台运营接口](user-management.md)：本人资料与反馈使用微信会话，后台用户查看和账号处理使用维护者会话；匿名内容与五行算法保持。
+
+Issue #42 起，微信小程序 M1 也是现有公共接口的调用方，类型来自相同 OpenAPI；不新增端类型字段。小程序好友分享路径绑定日期与预期版本，海报 `web_qr` 仍只表示网页入口。范围见 [M1 规格](../product/mini-program-m1.md)。
+
+Issue #59起，日常日期编辑调用既有保存生效操作，一次完成固定版本及更新用户展示；匹配素材的待补检查不阻止选用，未来日期保存后可从日历读取。内部修订、幂等、审计与原始素材状态保持，见[ADR-0048](../architecture/adr/0048-save-date-content-live.md)。
+
+2026-10-19的[ADR-0060](../architecture/adr/0060-public-outfit-window-thirty-days.md)将未来日期公开读取扩大为服务端当前民用日之后30日（含边界日）；超过窗口的日期仍可返回基础日五行，但 `contentAvailable=false`，指定日期、详情和海报不可读取。过去已发布内容按原90日保留期继续可读。
+
+此前Issue #71／[ADR-0055](../architecture/adr/0055-tomorrow-outfit-opens-at-noon.md)的中午门槛已由ADR-0060取代；未来30日内的穿搭、人工配色依据、详情、推荐、收藏和海报均按同一安全公开版本读取。
+
+Issue #62允许主方案与已有第三套组成最低两套，保留原1/3顺序及槽位身份，混色备选待补；三套运营目标不变。固定版本至少两张不同原图，公共交付允许第三套下线后仅剩安全主图，`DailyContent.looks`为1至3套。日期穿搭详情读取所选日期接口，不依赖`/today`或首页换日边界，见[ADR-0050](../architecture/adr/0050-available-outfit-pair.md)。
+
+Issue #58起，普通小程序与网页的主动日期选择同样使用`GET /api/v1/daily/{fortuneDate}`，返回当前内容使用`GET /api/v1/today`。无需新接口或权限；只能读取保存生效的版本，不能直接读取编辑中的工作副本。未查询日期不代表已有内容。
+
 ## 唯一事实源
+
+Issue #48：CalendarInfo新增成对可选的 `ganzhiYear`/`ganzhiMonth`，兼容旧快照与响应，当前服务按内容fortuneDate派生二者，不改旧快照。年/月字段不带后缀，客户端组合完整年月日；口径见[ADR-0037](../architecture/adr/0037-date-level-ganzhi-year-month-display.md)。日算法、18:00交付与23:00换日保持。
 
 [openapi.yaml](openapi.yaml) 是 P0 接口的唯一事实源。后续工程建立后：
 
@@ -14,6 +30,12 @@
 如果 PRD 示例与 OpenAPI 不一致，以 OpenAPI 为准，并在同一个修改中修正 PRD。不能只改前端类型或后端代码。
 
 ## 普通用户会用到的接口
+
+Issue #60增加`GET /api/v1/calendar?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`，一次最多42天。返回基础日五行、今天/明天/星期标签、当前安全内容可用性与已有公共人工配色依据；无穿搭时仍有基础日历，不返回草稿、图片或内部材料。两端按服务端缓存期限刷新摘要，完整图文仍通过每日接口读取。
+
+Issue #53增加小程序账号[收藏接口](outfit-favorites.md)，复用微信会话；私有列表no-store，不改变匿名公共内容与安全规则。
+
+Issue #45 的[搭配库、图库与每日候选](outfit-library.md)已提供全部 15 项管理操作，后台有搭配与图片管理页面。日期选用支持图库复用、固定方案生成、完成后选入、冻结等待和发布使用记录；素材追加检查、自动规划及日期页面入口仍待完成。公共端继续消费同一不可变每日内容，原公共契约不变。
 
 | 用户行为 | 接口 | 用人话解释 |
 |---|---|---|
@@ -34,6 +56,8 @@
 
 ## 维护者会用到的接口
 
+Issue #46 新增[本日人工配色依据契约](day-color-basis.md)：独立命令保留原始历法、生成配色决定、重验图片并记录恢复历史。当前已接通 HTTP、日期编辑、候选/生成、预览和发布检查，公开端通过 `PublicColorBasis` 说明人工来源；范围和验证边界见[联动记录](../reviews/2026-09-10-day-color-basis-flow.md)。尚未部署或完成整套后台验收。
+
 后台流程固定为：
 
 1. 从服务端按命理日找回未完成草稿，或创建新草稿；
@@ -49,6 +73,8 @@
 待审核图片通过 `GET /admin/api/v1/image-assets/{assetId}/preview` 在后台预览。这个地址要求当前后台会话并固定 `no-store`，不会写入公开内容；公开 `fileUrl` 只有在内容已发布且当前图片交付投影仍允许时才能由公共素材入口提供。
 
 本地验证在 `fileUrl` 尚未冻结时通过公共只读图片入口 `/api/v1/image-assets/{assetId}` 交付内容版本引用的不可变文件；人工检查不再阻止首次发布。公网仍应配置合法 HTTPS `FIVE_PUBLIC_ASSET_BASE_URL` 和内容加速，具体对象存储实现由部署任务决定。
+
+Issue #72新增该入口的可选 `variant=thumbnail|display`，分别读取预生成的320px／768px JPEG；不传参数返回原图，派生图未就绪时回退原图。请求仍检查当前公共资格，HTTP不现场转码，缓存仍受60秒上限约束。先部署后台并运行 `pnpm images:prepare`，再更新客户端；见[ADR-0057](../architecture/adr/0057-precomputed-outfit-image-previews.md)。
 
 未完成草稿通过 `GET /admin/api/v1/daily-content-drafts` 从 PostgreSQL 读取，并可用
 `fortuneDate` 筛选；浏览器本地存储不保存草稿编号、大师凭证或并发修订号。
@@ -126,3 +152,23 @@
 3. 运行 OpenAPI 校验；
 4. 同步 PRD、领域词汇和受影响 ADR；
 5. 接口已经对外使用后，破坏兼容性的修改必须增加接口版本，不能静默改写 `/api/v1`。
+
+## 小程序微信登录（Issue #51）
+
+[可选微信登录接口](wechat-login.md)新增独立用户Bearer会话，公开内容保持匿名且缓存策略不变；不复用管理员Cookie，不包含支付或会员权限。
+
+## 原生分享封面（Issue #73）
+
+`GET /api/v1/share-covers/{fortuneDate}/{contentVersion}/{format}` 返回后台提前生成的留白日签PNG（Issue #74 / ADR-0058，替代展示颜色答案的B版）；format为friend或timeline。无可用同版本制品时404，故障/紧急停止503，不在请求中生成。复用公共日期读取规则，每次检查版本与开放窗口，固定no-store。客户端预取失败使用包内品牌图；不使用旧日期或内容截图兜底。
+
+
+## 小程序海报与扫码回流（Issue #74）
+
+- `GET /api/v1/mini-program-posters/{fortuneDate}/{contentVersion}`：960×1280 PNG，带真实微信小程序码。只读取后台预生成缓存，校验所选日期、当前安全版本及公开窗口；未就绪/版本不符返回404，异常和紧急停止返回503。固定 `Cache-Control: no-store`。
+- `GET /api/v1/mini-program-poster-entries/{scene}`：`MiniProgramPosterLandingResponse`，包含日期、`sourceVersionMatches` 和当前安全公开内容。scene为8位日期加点号及20位SHA-256摘要，共29字符；不含完整版本，也不是权限凭证。无有效公开内容返回404，异常或紧急停止503，固定no-store。
+- 扫码进入已有 `pages/today/index`；客户端解析入口后再次走普通日期读取，使用该响应的展示期限并重新核验撤回。版本替换时提示“内容已更新”；不按截图或旧本地海报恢复内容。
+- Worker复用私有分享缓存。配置 `FIVE_WECHAT_APP_ID` / `FIVE_WECHAT_APP_SECRET` 后调用微信稳定token与无限码接口；`FIVE_WECHAT_CODE_ENV_VERSION` 默认为 `release`，亦可明确设为 `trial` / `develop`。固定 `check_path: true`，首页必须存在于已发布小程序。码与海报身份包含应用和版本环境摘要。
+- 无凭证或微信码失败时不生成伪码，分享页提示稍后重试，好友分享仍可使用不含配色答案的封面。HTTP请求不调用微信生码接口；自动测试使用替身。
+- 上线顺序：部署接口和Worker、确认正式码可扫描、更新小程序，再用iOS/Android验证好友/群、朋友圈单页、保存相册和添加菜单。此文档不代表本次已部署。
+
+官方协议见[获取不限制的小程序码](https://developers.weixin.qq.com/miniprogram/dev/server/API/qrcode-link/qr-code/api_getunlimitedqrcode.html)。

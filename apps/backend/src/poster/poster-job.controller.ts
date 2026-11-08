@@ -33,12 +33,12 @@ function isCreatePosterJobRequest(value: unknown): value is CreatePosterJobReque
   }
 
   const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  const keys = Object.keys(record);
   return (
-    keys.length === 3 &&
-    keys[0] === "channelId" &&
-    keys[1] === "expectedContentVersion" &&
-    keys[2] === "fortuneDate" &&
+    keys.every((key) =>
+      ["channelId", "expectedContentVersion", "fortuneDate", "audience"].includes(key),
+    ) &&
+    (record.audience === undefined || record.audience === "women" || record.audience === "men") &&
     typeof record.fortuneDate === "string" &&
     isFortuneDate(record.fortuneDate) &&
     isOpaquePublicValue(record.expectedContentVersion) &&
@@ -77,6 +77,12 @@ export class PosterJobController {
     }
 
     const result = await this.service.create(body, idempotencyKey);
+    if (result.kind === "not_open") {
+      reply.status(404);
+      return errorEnvelope("CONTENT_NOT_FOUND", "该日期的穿搭尚未开放。", requestId, false, {
+        fortuneDate: body.fortuneDate,
+      });
+    }
     if (result.kind === "version_changed") {
       reply.status(409);
       return errorEnvelope(

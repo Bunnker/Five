@@ -22,10 +22,17 @@ function colorsForSlot(
 }
 
 export function buildDailyOutfitImagePrompt(input: {
+  readonly audience?: components["schemas"]["Audience"];
   readonly imageSlot: ImageProductionSlot;
   readonly modules: components["schemas"]["DraftModules"];
 }): string {
   const colors = colorsForSlot(input.modules, input.imageSlot);
   const scene = input.imageSlot === "required_primary" ? "通勤城市街景" : "简洁摄影棚";
-  return `写实时尚摄影，成年东亚模特，全身站姿，${scene}，穿着以${colors}为核心的日常服装，服装结构自然、可模仿，手脚完整，无文字、无品牌标志、无水印，竖版构图。`;
+  const model =
+    input.audience?.code === "adult_men"
+      ? "成年中国男性模特"
+      : input.audience?.code === "adult_women"
+        ? "成年中国女性模特"
+        : "成年东亚模特";
+  return `写实时尚摄影，${model}，全身站姿，${scene}，穿着以${colors}为核心的日常服装，服装结构自然、可模仿，手脚完整，无文字、无品牌标志、无水印，竖版构图。`;
 }

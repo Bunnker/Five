@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { components } from "@five/api-contract";
 import type { Pool, PoolClient, QueryResult } from "pg";
 import { describe, expect, it, vi } from "vitest";
@@ -45,7 +46,7 @@ function asset(assetId: string): AdminImageAsset {
     reviewStatus: "approved",
     rightsRecordIds: [`rights-${assetId}`],
     rightsStatus: "cleared",
-    sha256: "a".repeat(64),
+    sha256: createHash("sha256").update(assetId).digest("hex"),
     sourceMaterialReferences: [`source-${assetId}`],
     sourceType: "licensed",
     width: 1200,
@@ -229,7 +230,7 @@ function publishedDatabase({
           ]),
         );
       }
-      if (normalized.includes("FROM image_asset_withdrawal_events")) {
+      if (normalized.includes("JOIN image_asset_withdrawal_events")) {
         return Promise.resolve(
           result([
             {

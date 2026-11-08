@@ -1,8 +1,7 @@
 import { headers } from "next/headers";
 
-import { loadToday, type TodayPageData } from "../../lib/today";
-import { parsePublicChannelId, withPublicChannelId } from "../../lib/channel-links";
-import { PublicContentBoundaryGuard } from "../../components/public-content-boundary-guard";
+import type { PublicDailyContentData } from "../../lib/today";
+import { loadEntryContent, resolveTodayEntry, entryReturnHref } from "../../lib/today-entry";
 import { FeedbackForm, type FeedbackCategory, type FeedbackContext } from "./feedback-form";
 import { LocalDataControls } from "./local-data-controls";
 
@@ -10,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 type SearchParamValue = string | string[] | undefined;
 
-interface HelpSearchParams {
+interface HelpSearchParams extends Record<string, SearchParamValue> {
   category?: SearchParamValue;
   channelId?: SearchParamValue;
   expectedContentVersion?: SearchParamValue;
@@ -35,15 +34,10 @@ function isBoundedString(value: unknown, maxLength: number): value is string {
   );
 }
 
-function currentFeedbackContext(today: TodayPageData | null): FeedbackContext | null {
+function currentFeedbackContext(today: PublicDailyContentData | null): FeedbackContext | null {
   const fortuneDate = today?.content.fortuneDate;
-  const servedFortuneDate = today?.publicContentContext.servedFortuneDate;
   const contentVersion = today?.daJiCard?.contentVersion;
-  if (
-    typeof fortuneDate !== "string" ||
-    fortuneDate !== servedFortuneDate ||
-    !isBoundedString(contentVersion, 128)
-  ) {
+  if (typeof fortuneDate !== "string" || !isBoundedString(contentVersion, 128)) {
     return null;
   }
 
@@ -51,7 +45,7 @@ function currentFeedbackContext(today: TodayPageData | null): FeedbackContext | 
 }
 
 function resolveFeedbackContext(
-  today: TodayPageData | null,
+  today: PublicDailyContentData | null,
   params: HelpSearchParams,
 ): FeedbackContext | null {
   const current = currentFeedbackContext(today);
@@ -67,15 +61,14 @@ function resolveFeedbackContext(
     return current;
   }
 
-  if (
-    params.fortuneDate === current.fortuneDate &&
-    params.expectedContentVersion === current.contentVersion
-  ) {
-    const channelId = parsePublicChannelId(params.channelId);
-    return channelId === null ? null : { ...current, channelId };
-  }
-
-  return null;
+  const result = resolveTodayEntry(today, params, { contentVersion: current.contentVersion });
+  return result.status === "ready" && result.channelId !== null
+    ? {
+        channelId: result.channelId,
+        contentVersion: result.contentVersion,
+        fortuneDate: result.fortuneDate,
+      }
+    : null;
 }
 
 function feedbackCategory(value: SearchParamValue): FeedbackCategory {
@@ -97,9 +90,11 @@ function imageFeedbackHref(context: FeedbackContext | null): string {
 
 export default async function HelpPage({ searchParams }: HelpPageProps) {
   const [params, requestHeaders] = await Promise.all([searchParams, headers()]);
-  const today = await loadToday({ requestId: requestHeaders.get("x-request-id") });
+  const today = await loadEntryContent(params, {
+    requestId: requestHeaders.get("x-request-id"),
+    allowCurrent: true,
+  });
   const context = resolveFeedbackContext(today, params);
-  const entryChannelId = parsePublicChannelId(params.channelId);
 
   const page = (
     <main className="outfit-page help-page">
@@ -107,9 +102,9 @@ export default async function HelpPage({ searchParams }: HelpPageProps) {
         className="outfit-page__sheet help-page__sheet"
         data-content-version={context?.contentVersion}
       >
-        <a className="outfit-page__back" href={withPublicChannelId("/", entryChannelId)}>
+        <a className="outfit-page__back" href={entryReturnHref(params)}>
           <span aria-hidden="true">←</span>
-          返回今日首页
+          返回当天内容
         </a>
 
         <header className="outfit-page__header help-page__header">
@@ -150,7 +145,7 @@ export default async function HelpPage({ searchParams }: HelpPageProps) {
           </header>
           <p>
             当日图片可能由 AI
-            离线生成。发布前，维护者会人工检查颜色配方、衣物结构、品牌与肖像、权利记录和 AI
+            离线生成。维护者会人工检查并持续修正颜色配方、衣物结构、品牌与肖像、权利记录和 AI
             标识；用户访问时不会触发生成，也不会调用付费生图服务。
           </p>
           <p>问题图片可以单独下线并换成已审核配色卡，不影响当天日期、颜色和文字内容继续使用。</p>
@@ -254,7 +249,7 @@ export default async function HelpPage({ searchParams }: HelpPageProps) {
           {context === null ? (
             <p className="help-feedback-unavailable" id="feedback" role="status">
               {currentFeedbackContext(today) === null
-                ? "当前内容版本尚未加载完整，请返回今日首页刷新后再提交；本页公开说明仍可继续阅读。"
+                ? "当前内容版本尚未加载完整，请返回当天内容刷新后再提交；本页公开说明仍可继续阅读。"
                 : "这条帮助链接的日期、版本或渠道信息与当前内容不一致。为避免把问题记到错误版本，请从要反馈的当前页面重新进入。"}
             </p>
           ) : (
@@ -269,14 +264,5 @@ export default async function HelpPage({ searchParams }: HelpPageProps) {
       </article>
     </main>
   );
-  return today === null ? (
-    page
-  ) : (
-    <PublicContentBoundaryGuard
-      effectiveTo={today.content.effectiveTo}
-      responseGeneratedAt={today.requestContext.responseGeneratedAt}
-    >
-      {page}
-    </PublicContentBoundaryGuard>
-  );
+  return page;
 }

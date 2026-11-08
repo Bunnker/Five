@@ -1,4 +1,38 @@
 "use client";
+import { hasDailyImageCoverage } from "@five/api-contract/runtime";
+
+import {
+  displayedColorBasis,
+  pendingCorrectionText,
+  DayPendingCorrection,
+} from "./day-color-basis/summary";
+import { dayColorBasisApi } from "./day-color-basis/api";
+import { DayColorBasisPanel } from "./day-color-basis/panel";
+import type { ColorBasisChangeResult } from "./day-color-basis/api";
+import { correctionPreview } from "./admin-correction-preview";
+
+import {
+  commandForSelection,
+  previewModulesWithCopy,
+  quickEditOption,
+  reconcileWorkingCopyCopy,
+  selectedCopy,
+  selectionDescriptor,
+  updatePreviewCopy,
+  workingCopyEditKeys,
+  workingCopyValue,
+  type CopyEditorState,
+  type QuickEditOption,
+} from "./day-workspace/copy-editor";
+
+import "./day-workspace/copy-editor.css";
+import "./day-workspace/workspace.css";
+import "./day-workspace/images.css";
+import { DayImageActions, DayImagePreview } from "./day-workspace/image-actions";
+import { WorkspaceTabs, type WorkspaceTab } from "./day-workspace/workspace-tabs";
+import { DayVersionHistory } from "./day-workspace/version-history";
+import { ChannelPreviewComparison } from "./day-workspace/channel-preview-comparison";
+import { flushSync } from "react-dom";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -33,6 +67,13 @@ import {
 import { AdminSessionGate } from "./admin-session-gate";
 import { useAdminOperationsRefresh } from "./use-admin-operations-refresh";
 import { useAdminUnauthorizedHandler } from "./use-admin-unauthorized-handler";
+import {
+  DayOutfitPanel,
+  DayOutfitMonitor,
+  outfitSlotState,
+  type OutfitDayStates,
+} from "./library/day-outfit-panel";
+import type { DaySelection, OutfitAudience } from "./library/outfit-library-api";
 
 type DaySummary = AdminOperationsOverview["current"];
 type LoadState<T> =
@@ -57,9 +98,9 @@ const statusLabels: Record<DaySummary["operationalStatus"], string> = {
   missing: "没有可展示内容",
   overdue: "尚未准备好",
   preparing: "准备中",
-  publication_failed: "自动发布失败",
-  published_degraded: "已发布 · 图片已降级",
-  published_healthy: "已发布 · 正常",
+  publication_failed: "自动更新失败",
+  published_degraded: "可查看 · 图片已降级",
+  published_healthy: "可查看",
   scheduled_ready: "已就绪",
 };
 
@@ -67,7 +108,7 @@ const relationLabels: Record<DaySummary["relation"], string> = {
   current: "今天 · 用户正在看",
   future: "未来",
   next: "明天",
-  past: "过去 · 只读",
+  past: "历史日期",
 };
 
 function formatUpdatedAt(value: string | null): string {
@@ -118,22 +159,32 @@ function previewData(
 function RequiredImageCount({ summary }: { summary: DaySummary }) {
   return (
     <div className="admin-readiness-counts">
-      <strong>
-        必备模特图 {summary.requiredImages.modelReadyCount}/{summary.requiredImages.requiredCount}
-      </strong>
-      <span>
-        公开交付 {summary.requiredImages.deliverySafeCount}/{summary.requiredImages.requiredCount}
-      </span>
+      <strong>已配穿搭 {plannedOutfitCount(summary)}/3</strong>
+      <span>{summary.previewAvailable ? "用户端可查看" : "用户端暂不可查看"}</span>
     </div>
   );
 }
 
+function plannedOutfitCount(summary: DaySummary): number {
+  return (
+    summary.outfitProgress?.selectedCount ??
+    summary.requiredImages.modelReadyCount + (summary.optionalImageStatus === "ready" ? 1 : 0)
+  );
+}
+
+function planningStatus(summary: DaySummary): string {
+  const pending = summary.outfitProgress?.pendingReviewCount;
+  if (pending != null && pending > 0) return `${pending}套待检查`;
+  const missing = 3 - plannedOutfitCount(summary);
+  return missing > 0 ? `还缺${missing}套` : "三套已配齐";
+}
+
 function optionalImageCopy(status: DaySummary["optionalImageStatus"]): string {
   const labels: Record<DaySummary["optionalImageStatus"], string> = {
-    failed: "生成未完成 · 不影响发布",
-    not_requested: "未添加 · 不影响发布",
-    omitted: "已省略 · 不影响发布",
-    pending: "生成中 · 不影响发布",
+    failed: "第三套尚未准备好",
+    not_requested: "第三套待添加",
+    omitted: "第三套已省略，待补充",
+    pending: "第三套准备中",
     ready: "已添加",
   };
   return labels[status];
@@ -163,6 +214,8 @@ function DayStatusCard({
           {statusLabels[summary.operationalStatus]}
         </span>
       </header>
+      <p className="admin-day-display-basis">展示配色：{displayedColorBasis(summary)}</p>
+      <DayPendingCorrection summary={summary} />
       <RequiredImageCount summary={summary} />
       <dl className="admin-day-status-facts">
         <div>
@@ -170,11 +223,11 @@ function DayStatusCard({
           <dd>{formatEffectiveAt(summary.prepareBy)}</dd>
         </div>
         <div>
-          <dt>公开生效</dt>
+          <dt>首页切换</dt>
           <dd>{formatEffectiveAt(summary.effectiveFrom)}</dd>
         </div>
         <div>
-          <dt>可选图</dt>
+          <dt>第三套</dt>
           <dd>{optionalImageCopy(summary.optionalImageStatus)}</dd>
         </div>
         <div>
@@ -278,12 +331,17 @@ export function AdminTodayView({
   overview: AdminOperationsOverview;
 }) {
   const [previewTarget, setPreviewTarget] = useState<"current" | "next">("current");
-  const nextContentReady = overview.next.operationalStatus === "scheduled_ready";
+  const nextContentReady =
+    ["scheduled_ready", "published_healthy"].includes(overview.next.operationalStatus) &&
+    plannedOutfitCount(overview.next) === 3 &&
+    !overview.next.issueCodes.includes("DAILY_OUTFIT_INCOMPLETE");
   const healthCopy =
     overview.health === "healthy"
       ? nextContentReady
         ? "今日内容正常，下一份内容已准备完成"
-        : "今日内容正常，下一份内容正在准备"
+        : overview.next.previewAvailable
+          ? `今日内容可查看，下一份还缺${Math.max(0, 3 - plannedOutfitCount(overview.next))}套穿搭`
+          : "今日内容正常，下一份内容正在准备"
       : overview.health === "attention"
         ? `有 ${overview.issueCount} 项需要处理`
         : "当前公开内容不可用";
@@ -460,16 +518,42 @@ export function AdminCalendarView({
                 {Number(day.fortuneDate.slice(-2))}
               </span>
               <span className="admin-ops-calendar-day__relation">
-                {relationLabels[day.relation]}
+                {day.relation === "current" || day.relation === "past" ? (
+                  <>
+                    <span aria-hidden="true">{day.relation === "current" ? "今天" : "过去"}</span>
+                    <span className="visually-hidden">{relationLabels[day.relation]}</span>
+                  </>
+                ) : (
+                  relationLabels[day.relation]
+                )}
+              </span>
+              <span className="admin-ops-calendar-day__basis" title={displayedColorBasis(day)}>
+                {displayedColorBasis(day, true)}
               </span>
               <span className="admin-ops-calendar-day__element">
-                {day.dayElementLabel} ·{" "}
-                {day.primaryColors.map((color) => color.name).join("、") || "待准备"}
+                {(day.primaryColors.length
+                  ? day.primaryColors
+                  : (day.pendingCorrection?.primaryColors ?? [])
+                )
+                  .slice(0, 2)
+                  .map((color) => color.name)
+                  .join("、") || "待准备"}
+                {(day.primaryColors.length
+                  ? day.primaryColors
+                  : (day.pendingCorrection?.primaryColors ?? [])
+                ).length > 2
+                  ? "等"
+                  : ""}
               </span>
               <span className="admin-ops-calendar-day__status">
                 {statusLabels[day.operationalStatus]}
               </span>
-              <strong>{day.requiredImages.modelReadyCount}/2</strong>
+              <DayPendingCorrection summary={day} compact />
+              <strong>
+                {day.outfitProgress?.source === "editing" ? "草稿已配" : "已配穿搭"}{" "}
+                {plannedOutfitCount(day)}/3
+              </strong>
+              <span>{planningStatus(day)}</span>
             </Link>
           ))
         )}
@@ -489,13 +573,13 @@ export function AdminIssuesView({ issues }: { issues: AdminActionableIssueList }
               ? "现在没有需要处理的问题"
               : `${issues.items.length} 项需要处理`}
           </h1>
-          <p>这里只出现会影响用户、且你现在可以处理的问题。</p>
+          <p>检查当前与未来30天的内容、图片和三套完整度，点击问题即可处理。</p>
         </div>
       </section>
       {issues.items.length === 0 ? (
         <section className="admin-issues-empty">
           <strong>系统运行平稳</strong>
-          <span>当前和下一期的必要内容均可用。</span>
+          <span>当前与未来30天未发现内容或三套穿搭缺口。</span>
         </section>
       ) : (
         <section className="admin-issue-list" aria-label="待处理问题">
@@ -521,122 +605,6 @@ export function AdminIssuesView({ issues }: { issues: AdminActionableIssueList }
   );
 }
 
-type TierExplanationCommand = Extract<DayCorrectionCommand, { kind: "set_tier_explanation" }>;
-type EditableTierCode = TierExplanationCommand["tierCode"];
-
-type SelectionDescriptor =
-  | { kind: "balance" }
-  | { kind: "basis" }
-  | { kind: "calendar" }
-  | { field: "disclaimer" | "title"; formulaId: string; kind: "formula" }
-  | { imageSlot: DailyImageSlot; kind: "image" }
-  | { kind: "share" }
-  | { kind: "tier_algorithm"; tierCode: EditableTierCode }
-  | { kind: "tier_explanation"; tierCode: EditableTierCode }
-  | { kind: "unknown" };
-
-function selectionDescriptor(selectionKey: string): SelectionDescriptor {
-  if (selectionKey === "calendar.summary") return { kind: "calendar" };
-  if (selectionKey === "balanceSuggestion.description") return { kind: "balance" };
-  if (selectionKey === "basis.disclaimer") return { kind: "basis" };
-  if (selectionKey === "share.copy") return { kind: "share" };
-
-  const tierMatch = /^tier\.(da_ji|ci_ji|ping|jiao_cha|bu_li)\.(algorithm|explanation)$/u.exec(
-    selectionKey,
-  );
-  if (tierMatch?.[1] !== undefined) {
-    const tierCode = tierMatch[1] as EditableTierCode;
-    return tierMatch[2] === "algorithm"
-      ? { kind: "tier_algorithm", tierCode }
-      : { kind: "tier_explanation", tierCode };
-  }
-
-  const formulaMatch = /^formula\.(.+)\.(title|disclaimer)$/u.exec(selectionKey);
-  if (
-    formulaMatch?.[1] !== undefined &&
-    (formulaMatch[2] === "title" || formulaMatch[2] === "disclaimer")
-  ) {
-    return { field: formulaMatch[2], formulaId: formulaMatch[1], kind: "formula" };
-  }
-
-  const imageMatch = /^image\.(required_primary|required_alternative|optional)$/u.exec(
-    selectionKey,
-  );
-  if (imageMatch?.[1] !== undefined) {
-    return { imageSlot: imageMatch[1] as DailyImageSlot, kind: "image" };
-  }
-  return { kind: "unknown" };
-}
-
-function selectionTitle(selection: SelectionDescriptor): string {
-  if (selection.kind === "calendar") return "当日历法与五行结果";
-  if (selection.kind === "balance") return "配饰补充建议";
-  if (selection.kind === "basis") return "参考说明";
-  if (selection.kind === "share") return "分享文案";
-  if (selection.kind === "image") return "这张模特图";
-  if (selection.kind === "formula") return "这套穿搭说明";
-  if (selection.kind === "tier_explanation") return "这档颜色说明";
-  if (selection.kind === "tier_algorithm") return "这档算法结果";
-  return "当前选择";
-}
-
-type QuickEditOption = {
-  group: "image" | "outfit" | "support" | "tier";
-  label: string;
-  selectionKey: string;
-};
-
-const tierQuickEditLabels: Record<EditableTierCode, string> = {
-  bu_li: "不利颜色说明",
-  ci_ji: "次吉颜色说明",
-  da_ji: "大吉颜色说明",
-  jiao_cha: "较差颜色说明",
-  ping: "平档颜色说明",
-};
-
-function quickEditOption(
-  selectionKey: string,
-  today: CompleteTodayPageData | null,
-): QuickEditOption | null {
-  const selection = selectionDescriptor(selectionKey);
-  if (selection.kind === "tier_explanation") {
-    return {
-      group: "tier",
-      label: tierQuickEditLabels[selection.tierCode],
-      selectionKey,
-    };
-  }
-  if (selection.kind === "formula") {
-    const formula = today?.outfitPreviewSection.cards.find(
-      (candidate) => candidate.formulaId === selection.formulaId,
-    );
-    const title = formula?.title ?? "穿搭方案";
-    return {
-      group: "outfit",
-      label: selection.field === "title" ? `“${title}”标题` : `“${title}”穿搭说明`,
-      selectionKey,
-    };
-  }
-  if (selection.kind === "balance") {
-    return { group: "support", label: "配饰补充建议", selectionKey };
-  }
-  if (selection.kind === "basis") {
-    return { group: "support", label: "页面底部参考说明", selectionKey };
-  }
-  if (selection.kind === "share") {
-    return { group: "support", label: "分享文案", selectionKey };
-  }
-  if (selection.kind === "image") {
-    const imageLabels: Record<DailyImageSlot, string> = {
-      optional: "可选模特图",
-      required_alternative: "备选模特图",
-      required_primary: "主模特图",
-    };
-    return { group: "image", label: imageLabels[selection.imageSlot], selectionKey };
-  }
-  return null;
-}
-
 const imageSlots: readonly DailyImageSlot[] = [
   "required_primary",
   "required_alternative",
@@ -648,150 +616,23 @@ const imageSlotLabels: Record<
   { description: string; eyebrow: string; title: string }
 > = {
   optional: {
-    description: "可留空；缺失或生成失败都不影响排期和发布。",
-    eyebrow: "可选 · 不影响发布",
-    title: "可选图",
+    description: "补充另一种适合当天配色的穿法，每日准备三套不同搭配。",
+    eyebrow: "第三套 · 补充穿法",
+    title: "第三套穿搭",
   },
   required_alternative: {
-    description: "大吉色与次吉色的备选搭配，属于发布必备图。",
+    description: "大吉色与次吉色的备选搭配，用于完整展示。",
     eyebrow: "必备 · 备选图",
     title: "备选方案",
   },
   required_primary: {
-    description: "以当日大吉色为主的主搭配，属于发布必备图。",
+    description: "以当日大吉色为主的主搭配，用于完整展示。",
     eyebrow: "必备 · 主图",
     title: "主方案",
   },
 };
 
 export type { AdminDayImageAdapter } from "./admin-day-image-adapter";
-
-function selectedCopy(
-  today: CompleteTodayPageData | null,
-  selection: SelectionDescriptor | null,
-): string {
-  if (today === null || selection === null) return "";
-  if (selection.kind === "tier_explanation") {
-    const tierCode = selection.tierCode;
-    const positive = [today.daJiCard, today.ciJiCard, today.pingCard].find(
-      (card) => card.tierCode === tierCode,
-    );
-    return (
-      positive?.explanation ??
-      today.attentionSection.groups.find((group) => group.tierCode === tierCode)?.explanation ??
-      ""
-    );
-  }
-  if (selection.kind === "formula") {
-    const card = today.outfitPreviewSection.cards.find(
-      (candidate) => candidate.formulaId === selection.formulaId,
-    );
-    return selection.field === "title" ? (card?.title ?? "") : (card?.description ?? "");
-  }
-  if (selection.kind === "balance") {
-    return today.attentionSection.balanceSuggestion.description;
-  }
-  if (selection.kind === "basis") return today.basis.disclaimer;
-  if (selection.kind === "share") return today.share.copyText;
-  return "";
-}
-
-function commandForSelection(
-  selection: SelectionDescriptor,
-  value: string,
-): DayCorrectionCommand | null {
-  if (selection.kind === "tier_explanation") {
-    return {
-      explanation: value,
-      kind: "set_tier_explanation",
-      tierCode: selection.tierCode,
-    };
-  }
-  if (selection.kind === "formula") {
-    return selection.field === "title"
-      ? { formulaId: selection.formulaId, kind: "set_outfit_formula_title", title: value }
-      : {
-          disclaimer: value,
-          formulaId: selection.formulaId,
-          kind: "set_outfit_formula_disclaimer",
-        };
-  }
-  if (selection.kind === "balance") {
-    return { description: value, kind: "set_balance_suggestion_description" };
-  }
-  if (selection.kind === "basis") {
-    return { disclaimer: value, kind: "set_basis_disclaimer" };
-  }
-  if (selection.kind === "share") return { copyText: value, kind: "set_share_copy" };
-  return null;
-}
-
-function updatePreviewCopy(
-  today: CompleteTodayPageData,
-  selection: SelectionDescriptor,
-  value: string,
-): CompleteTodayPageData {
-  if (selection.kind === "tier_explanation") {
-    const tierCode = selection.tierCode;
-    if (today.daJiCard.tierCode === tierCode) {
-      return { ...today, daJiCard: { ...today.daJiCard, explanation: value } };
-    }
-    if (today.ciJiCard.tierCode === tierCode) {
-      return { ...today, ciJiCard: { ...today.ciJiCard, explanation: value } };
-    }
-    if (today.pingCard.tierCode === tierCode) {
-      return { ...today, pingCard: { ...today.pingCard, explanation: value } };
-    }
-    return {
-      ...today,
-      attentionSection: {
-        ...today.attentionSection,
-        groups: today.attentionSection.groups.map((group) =>
-          group.tierCode === tierCode ? { ...group, explanation: value } : group,
-        ) as CompleteTodayPageData["attentionSection"]["groups"],
-      },
-    };
-  }
-  if (selection.kind === "formula") {
-    return {
-      ...today,
-      outfitPreviewSection: {
-        ...today.outfitPreviewSection,
-        cards: today.outfitPreviewSection.cards.map((card) =>
-          card.formulaId !== selection.formulaId
-            ? card
-            : selection.field === "title"
-              ? { ...card, title: value }
-              : { ...card, description: value },
-        ) as CompleteTodayPageData["outfitPreviewSection"]["cards"],
-      },
-    };
-  }
-  if (selection.kind === "balance") {
-    return {
-      ...today,
-      attentionSection: {
-        ...today.attentionSection,
-        balanceSuggestion: {
-          ...today.attentionSection.balanceSuggestion,
-          description: value,
-        } as CompleteTodayPageData["attentionSection"]["balanceSuggestion"],
-      },
-    };
-  }
-  if (selection.kind === "basis") {
-    return { ...today, basis: { ...today.basis, disclaimer: value } };
-  }
-  return selection.kind === "share"
-    ? { ...today, share: { ...today.share, copyText: value } }
-    : today;
-}
-
-type CopyEditorState = {
-  editValues: Record<string, string>;
-  savedEditValues: Record<string, string>;
-  today: CompleteTodayPageData | null;
-};
 
 function copyEditorStateFromDetail(detail: AdminDayDetail): CopyEditorState {
   const today = previewData(
@@ -808,65 +649,6 @@ function copyEditorStateFromDetail(detail: AdminDayDetail): CopyEditorState {
     editValues,
     savedEditValues: editValues,
     today,
-  };
-}
-
-function workingCopyValue(
-  workingCopy: DayCorrectionWorkingCopy,
-  selection: SelectionDescriptor,
-): string | null {
-  if (selection.kind === "tier_explanation") {
-    return (
-      workingCopy.modules.calendar_algorithm?.tiers.find(
-        (tier) => tier.tierCode === selection.tierCode,
-      )?.explanation ?? null
-    );
-  }
-  const copy = workingCopy.modules.copy_and_formula;
-  if (copy === null) return null;
-  if (selection.kind === "formula") {
-    const formula = copy.outfitFormulas.find(
-      (candidate) => candidate.formulaId === selection.formulaId,
-    );
-    if (formula === undefined) return null;
-    return selection.field === "title" ? formula.title : formula.disclaimer;
-  }
-  if (selection.kind === "balance") return copy.balanceSuggestion.description;
-  if (selection.kind === "basis") return copy.basis.disclaimer;
-  if (selection.kind === "share") return copy.share.copyText;
-  return null;
-}
-
-function reconcileWorkingCopyCopy(
-  state: CopyEditorState,
-  baselineToday: CompleteTodayPageData | null,
-  editableSelectionKeys: readonly string[],
-  workingCopy: DayCorrectionWorkingCopy,
-): { changedSelectionKeys: Set<string>; state: CopyEditorState } {
-  const editValues = { ...state.editValues };
-  const savedEditValues = { ...state.savedEditValues };
-  const changedSelectionKeys = new Set<string>();
-  let today = state.today;
-
-  for (const selectionKey of editableSelectionKeys) {
-    const selection = selectionDescriptor(selectionKey);
-    const authoritativeValue = workingCopyValue(workingCopy, selection);
-    if (authoritativeValue === null) continue;
-    const localValue = editValues[selectionKey] ?? "";
-    const localIsDirty = localValue !== (savedEditValues[selectionKey] ?? "");
-    savedEditValues[selectionKey] = authoritativeValue;
-    if (!localIsDirty) editValues[selectionKey] = authoritativeValue;
-    if (today !== null) {
-      today = updatePreviewCopy(today, selection, localIsDirty ? localValue : authoritativeValue);
-    }
-    if (authoritativeValue !== selectedCopy(baselineToday, selection)) {
-      changedSelectionKeys.add(selectionKey);
-    }
-  }
-
-  return {
-    changedSelectionKeys,
-    state: { editValues, savedEditValues, today },
   };
 }
 
@@ -1111,22 +893,11 @@ function hasCompleteRequiredVisual(correction: CorrectionSession | null): boolea
   const visual = correction?.workingCopy.modules.visual_and_rights;
   if (visual === null || visual === undefined) return false;
   const assets = new Set(visual.assets.map((asset) => asset.assetId));
-  const requiredSlots: readonly DailyImageSlot[] = ["required_primary", "required_alternative"];
-  const coverAssetIds: string[] = [];
-  for (const imageSlot of requiredSlots) {
-    const looks = visual.looks.filter((look) => look.imageSlot === imageSlot);
-    const look = looks[0];
-    if (
-      looks.length !== 1 ||
-      look === undefined ||
-      !look.requiredForPublish ||
-      !assets.has(look.coverAssetId)
-    ) {
-      return false;
-    }
-    coverAssetIds.push(look.coverAssetId);
-  }
-  return new Set(coverAssetIds).size === 2;
+  return (
+    hasDailyImageCoverage(visual.looks.map((look) => look.imageSlot)) &&
+    visual.looks.every((look) => assets.has(look.coverAssetId)) &&
+    new Set(visual.looks.map((look) => look.coverAssetId)).size === visual.looks.length
+  );
 }
 
 function correctionErrorMessage(status: number, phase: "apply" | "patch"): string {
@@ -1143,7 +914,7 @@ function EmptyDayPhonePreview({
   onSelectionChange,
 }: {
   detail: AdminDayDetail;
-  onSelectionChange: (selectionKey: string) => void;
+  onSelectionChange: ((selectionKey: string) => void) | undefined;
 }) {
   return (
     <div className="today-page today-page--home admin-preview-today-page admin-empty-day-preview">
@@ -1162,7 +933,7 @@ function EmptyDayPhonePreview({
       </header>
       <section className="admin-empty-day-preview__summary" aria-label="当日真实摘要">
         <p>{detail.summary.fortuneDate}</p>
-        <h2>当日{detail.summary.dayElementLabel}日</h2>
+        <h2>{displayedColorBasis(detail.summary)}</h2>
         <span>
           主要颜色：{detail.summary.primaryColors.map((color) => color.name).join("、") || "待准备"}
         </span>
@@ -1171,7 +942,8 @@ function EmptyDayPhonePreview({
         <button
           data-admin-selection-key="image.required_primary"
           type="button"
-          onClick={() => onSelectionChange("image.required_primary")}
+          disabled={onSelectionChange === undefined}
+          onClick={() => onSelectionChange?.("image.required_primary")}
         >
           <span>必备 · 主图</span>
           <strong>主模特图待补充</strong>
@@ -1180,7 +952,8 @@ function EmptyDayPhonePreview({
         <button
           data-admin-selection-key="image.required_alternative"
           type="button"
-          onClick={() => onSelectionChange("image.required_alternative")}
+          disabled={onSelectionChange === undefined}
+          onClick={() => onSelectionChange?.("image.required_alternative")}
         >
           <span>必备 · 备选图</span>
           <strong>备选模特图待补充</strong>
@@ -1198,15 +971,18 @@ export function AdminDayDetailView({
   detail,
   imageAdapter,
   onAppliedAuthorityRefresh,
+  onUnauthorized,
   refreshNotice,
   session,
 }: {
   detail: AdminDayDetail;
   imageAdapter?: AdminDayImageAdapter;
   onAppliedAuthorityRefresh?: () => void;
+  onUnauthorized?: ((status: number) => boolean) | undefined;
   refreshNotice?: string;
   session: AdminSession;
 }) {
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("outfits");
   const [selectionKey, setSelectionKey] = useState<string | null>(null);
   const initialCopyEditor = useMemo(() => copyEditorStateFromDetail(detail), [detail]);
   const initialToday = initialCopyEditor.today;
@@ -1217,6 +993,7 @@ export function AdminDayDetailView({
   const { editValues, savedEditValues, today } = copyEditor;
   const [savedSelectionKeys, setSavedSelectionKeys] = useState<Set<string>>(() => new Set());
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewSurface, setPreviewSurface] = useState<"mini-program" | "web">("mini-program");
   const editorRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const imageCardRefs = useRef<Record<DailyImageSlot, HTMLElement | null>>({
     optional: null,
@@ -1250,15 +1027,109 @@ export function AdminDayDetailView({
     { kind: "error" | "saved"; message: string } | { kind: "idle" | "saving" }
   >({ kind: "idle" });
   const [imageState, setImageState] = useState<string | null>(null);
-  const pastDate = detail.summary.relation === "past";
-  const selection = selectionDescriptor(selectionKey ?? "");
-  const applyLabel =
-    detail.summary.relation === "current"
-      ? "保存并立即替换"
-      : `保存并在 ${formatEffectiveAt(detail.summary.effectiveFrom)} 生效`;
-  const quickEditOptions = detail.editableSelectionKeys
-    .map((key) => quickEditOption(key, today))
+  const [outfitPanelSlot, setOutfitPanelSlot] = useState<DailyImageSlot | null>(null);
+  const [outfitBusy, setOutfitBusy] = useState(false);
+  const [basisBusy, setBasisBusy] = useState(false);
+  const [outfitSignal, setOutfitSignal] = useState(0);
+  const [outfitStates, setOutfitStates] = useState<OutfitDayStates>({});
+  const [outfitAudienceCode, setOutfitAudienceCode] = useState<string | null>(null);
+  const outfitChannels = correctionSnapshot?.workingCopy.modules.audience_channels;
+  const outfitAudiences: OutfitAudience[] | undefined = outfitChannels?.flatMap(({ audience }) =>
+    audience.code === "adult_women" || audience.code === "adult_men"
+      ? [{ code: audience.code, label: audience.label }]
+      : [],
+  );
+  const outfitAudience =
+    outfitAudiences?.find((audience) => audience.code === outfitAudienceCode) ??
+    outfitAudiences?.[0];
+  const outfitChannel = outfitChannels?.find(
+    (channel) => channel.audience.code === outfitAudience?.code,
+  );
+  const channelVisual = outfitChannel?.visual_and_rights;
+  const channelPreview =
+    correctionSnapshot !== null && outfitChannel !== undefined
+      ? {
+          ...correctionSnapshot.workingCopy,
+          modules: {
+            ...correctionSnapshot.workingCopy.modules,
+            copy_and_formula: outfitChannel.copy_and_formula,
+            visual_and_rights: outfitChannel.visual_and_rights,
+          },
+        }
+      : null;
+  const outfitAudienceRef = useRef(outfitAudience?.code);
+  outfitAudienceRef.current = outfitAudience?.code;
+  const outfitOpening = useRef(false);
+  const trackedOutfit = useRef(false);
+  const outfitUnready = Object.values(outfitStates).some(
+    (state) =>
+      state.status === "pending" ||
+      state.status === "needs_choice" ||
+      state.status === "failed" ||
+      state.status === "unavailable",
+  );
+  const hasTrackedOutfit =
+    trackedOutfit.current ||
+    Object.values(outfitStates).some((state) => state.use?.planVersion != null);
+  const selectedOutfitCount =
+    channelVisual !== undefined
+      ? channelVisual.looks.length
+      : correctionSnapshot === null ||
+          (correctionSnapshot.workingCopy.modules.visual_and_rights === null &&
+            !imageCandidatesLoadedRef.current)
+        ? correctionSnapshot === null
+          ? plannedOutfitCount(detail.summary)
+          : detail.summary.outfitProgress?.source === "editing"
+            ? detail.summary.outfitProgress.selectedCount
+            : 0
+        : new Set(
+            previewImages
+              .filter((image) => image.selectedForSlot && image.asset.reviewStatus !== "withdrawn")
+              .map((image) => image.asset.sha256),
+          ).size;
+  const pendingInspectionCount =
+    channelVisual !== undefined
+      ? channelVisual.assets.filter(
+          (asset) =>
+            asset.reviewStatus !== "approved" &&
+            asset.reviewStatus !== "withdrawn" &&
+            channelVisual.looks.some((look) => look.coverAssetId === asset.assetId),
+        ).length
+      : correctionSnapshot === null ||
+          (correctionSnapshot.workingCopy.modules.visual_and_rights === null &&
+            !imageCandidatesLoadedRef.current)
+        ? (detail.summary.outfitProgress?.pendingReviewCount ?? 0)
+        : new Set(
+            previewImages
+              .filter(
+                (image) =>
+                  image.selectedForSlot &&
+                  image.asset.reviewStatus !== "approved" &&
+                  image.asset.reviewStatus !== "withdrawn",
+              )
+              .map((image) => image.asset.sha256),
+          ).size;
+  const imageCountLabel = `${outfitAudience === undefined ? "" : `${outfitAudience.label} · `}${correctionSnapshot ? "本次已选配图" : "已配穿搭"} ${channelVisual?.looks.length ?? selectedOutfitCount}/3`;
+  const pendingCorrection = detail.summary.pendingCorrection;
+  const correctionApplying = pendingCorrection != null && !pendingCorrection.canContinueEditing;
+  const editorLocked =
+    mutationState.kind === "saving" ||
+    outfitBusy ||
+    basisBusy ||
+    correctionApplying ||
+    outfitPanelSlot !== null;
+  const editableKeys = workingCopyEditKeys(
+    detail.editableSelectionKeys,
+    correctionSnapshot?.workingCopy ?? null,
+  );
+  const readOnlyDay = detail.editableSelectionKeys.length === 0;
+  const applyLabel = "保存修改";
+  const quickEditOptions = editableKeys
+    .map((key) => quickEditOption(key, today, correctionSnapshot?.workingCopy ?? null))
     .filter((option): option is QuickEditOption => option !== null);
+  const hasEditableCopy =
+    (today !== null || correctionSnapshot !== null) &&
+    quickEditOptions.some((option) => option.group !== "image");
   const tierEditOptions = quickEditOptions.filter((option) => option.group === "tier");
   const outfitEditOptions = quickEditOptions.filter((option) => option.group === "outfit");
   const supportEditOptions = quickEditOptions.filter((option) => option.group === "support");
@@ -1268,7 +1139,10 @@ export function AdminDayDetailView({
     setCopyEditor(next);
   }
   function dirtyCopyKeysForState(state: CopyEditorState): string[] {
-    return detail.editableSelectionKeys.filter((selectionKey) => {
+    return workingCopyEditKeys(
+      detail.editableSelectionKeys,
+      correctionRef.current?.workingCopy ?? null,
+    ).filter((selectionKey) => {
       const option = quickEditOption(selectionKey, state.today);
       return (
         option !== null &&
@@ -1286,13 +1160,19 @@ export function AdminDayDetailView({
       ? requiredDeliveryReady
       : hasCompleteRequiredVisual(correctionSnapshot);
   const canApplyCorrection =
-    hasSavedCorrection && requiredVisualReady && dirtyCopyKeys.length === 0 && !applied;
+    hasSavedCorrection &&
+    requiredVisualReady &&
+    dirtyCopyKeys.length === 0 &&
+    !applied &&
+    !outfitUnready;
   const canUsePrimaryAction =
     !applied &&
-    requiredVisualReady &&
-    visibleChangeCount > 0 &&
-    (dirtyCopyKeys.length > 0 || canApplyCorrection);
-  const primaryActionLabel = requiredVisualReady ? applyLabel : "先补齐必备图";
+    (!outfitUnready || dirtyCopyKeys.length > 0) &&
+    !outfitBusy &&
+    outfitPanelSlot === null &&
+    (visibleChangeCount > 0 || hasSavedCorrection) &&
+    (dirtyCopyKeys.length > 0 || canApplyCorrection || hasSavedCorrection);
+  const primaryActionLabel = applyLabel;
 
   function resetAfterAppliedAuthorityConfirmed(confirmedDetail: AdminDayDetail): void {
     const confirmedCopyEditor = copyEditorStateFromDetail(confirmedDetail);
@@ -1318,6 +1198,12 @@ export function AdminDayDetailView({
     setActiveImageSlot(null);
     setImageState(null);
     setSelectionKey(null);
+    setOutfitPanelSlot(null);
+    setOutfitAudienceCode(null);
+    setOutfitStates({});
+    setOutfitBusy(false);
+    setBasisBusy(false);
+    trackedOutfit.current = false;
   }
 
   useEffect(() => {
@@ -1363,10 +1249,11 @@ export function AdminDayDetailView({
       return null;
     }
     const selectedImages = selectedImagesFromWorkingCopy(next.workingCopy);
+    const keys = workingCopyEditKeys(detail.editableSelectionKeys, next.workingCopy);
     const authoritativeCopy = reconcileWorkingCopyCopy(
       copyEditorRef.current,
       initialToday,
-      detail.editableSelectionKeys,
+      keys,
       next.workingCopy,
     );
     const authoritativeChanges = new Set([
@@ -1375,29 +1262,26 @@ export function AdminDayDetailView({
     ]);
     correctionRef.current = next;
     setCorrectionSnapshot(next);
+    const serverPreview = correctionPreview(next.workingCopy);
     updateCopyEditor((current) => {
-      const reconciled = reconcileWorkingCopyCopy(
-        current,
-        initialToday,
-        detail.editableSelectionKeys,
-        next.workingCopy,
-      );
+      const source = serverPreview === undefined ? current : { ...current, today: serverPreview };
+      const reconciled = reconcileWorkingCopyCopy(source, initialToday, keys, next.workingCopy);
       const nextToday =
-        reconciled.state.today === null
-          ? null
+        serverPreview !== undefined || reconciled.state.today === null
+          ? reconciled.state.today
           : reconcileWorkingCopyImages(reconciled.state.today, selectedImages, next);
       return { ...reconciled.state, today: nextToday };
     });
     setPreviewImages((current) =>
-      selectedImages.reduce(
-        (images, selectedImage) => replaceSelectedPreviewImage(images, selectedImage),
-        current.filter((image) => !image.selectedForSlot),
-      ),
+      next.workingCopy.modules.visual_and_rights === null
+        ? current
+        : selectedImages.reduce(
+            (images, selectedImage) => replaceSelectedPreviewImage(images, selectedImage),
+            current.filter((image) => !image.selectedForSlot),
+          ),
     );
     const editableCopyKeys = new Set(
-      detail.editableSelectionKeys.filter(
-        (key) => workingCopyValue(next.workingCopy, selectionDescriptor(key)) !== null,
-      ),
+      keys.filter((key) => workingCopyValue(next.workingCopy, selectionDescriptor(key)) !== null),
     );
     setSavedSelectionKeys((current) => {
       const reconciled = new Set(
@@ -1620,16 +1504,24 @@ export function AdminDayDetailView({
     const current = correctionRef.current;
     if (
       current === null ||
+      outfitBusy ||
+      outfitPanelSlot !== null ||
       (!hasSavedCorrection && !afterBatchSave) ||
       (mutationState.kind === "saving" && !afterBatchSave)
     ) {
       return;
     }
+    if (outfitUnready) {
+      setMutationState({
+        kind: "error",
+        message: "已保留编辑内容；搭配图片还需补齐或重新选择，处理后保存即可显示。",
+      });
+      return;
+    }
     if (!hasCompleteRequiredVisual(current)) {
       setMutationState({
         kind: "error",
-        message:
-          "文案修改已安全保存在订正中，但主图和备选图还没有同时准备好，因此本次没有替换或排期。请先补齐两张必备图。",
+        message: "已保留编辑内容；需要主方案及另一套不同图片，补齐后保存即可显示。",
       });
       return;
     }
@@ -1688,8 +1580,8 @@ export function AdminDayDetailView({
       kind: "saved",
       message:
         result.data.mode === "immediate"
-          ? "新版本已立即替换，用户端会读取这次修改。"
-          : `新版本已安排在北京时间 ${formatEffectiveAt(detail.summary.effectiveFrom)} 生效。`,
+          ? "已保存，小程序和网页将显示这次修改。"
+          : `已保存，将在北京时间 ${formatEffectiveAt(detail.summary.effectiveFrom)} 更新。`,
     });
     const authoritativeDetail = authoritativeDetailRef.current;
     if (detailConfirmsAppliedAuthority(authoritativeDetail, appliedAuthority)) {
@@ -1699,8 +1591,8 @@ export function AdminDayDetailView({
     }
   }
 
-  async function saveAndApplyCorrection(): Promise<void> {
-    if (saveAndApplyPendingRef.current || mutationState.kind === "saving" || applied) {
+  async function saveCopyChanges(): Promise<void> {
+    if (saveAndApplyPendingRef.current || editorLocked || applied || readOnlyDay) {
       return;
     }
     const startingState = copyEditorRef.current;
@@ -1735,6 +1627,150 @@ export function AdminDayDetailView({
     } finally {
       saveAndApplyPendingRef.current = false;
     }
+  }
+
+  function refreshWorkingCopy(next: CorrectionSession): void {
+    if (
+      correctionRef.current?.workingCopy.correctionId !== next.workingCopy.correctionId ||
+      next.workingCopy.status !== "open"
+    )
+      return;
+    rememberCorrection(next);
+  }
+
+  async function openCopyEditor(): Promise<void> {
+    if (editorLocked || readOnlyDay || applied) return;
+    if (pendingCorrection) {
+      await resumePendingCorrection();
+      return;
+    }
+    setMutationState({ kind: "saving" });
+    await ensureCorrection();
+    setMutationState((state) => (state.kind === "saving" ? { kind: "idle" } : state));
+  }
+
+  async function resumePendingCorrection(): Promise<void> {
+    if (!pendingCorrection || editorLocked || applied) return;
+    setMutationState({ kind: "saving" });
+    const result = await dayColorBasisApi.read(pendingCorrection.correctionId);
+    if (authoritativeDetailRef.current.summary.fortuneDate !== detail.summary.fortuneDate) return;
+    if (!result.ok) {
+      if (!onUnauthorized?.(result.error.status))
+        setMutationState({ kind: "error", message: describeAdminApiError(result.error, true) });
+      return;
+    }
+    if (
+      result.data.workingCopy.fortuneDate !== detail.summary.fortuneDate ||
+      result.data.workingCopy.status !== "open"
+    ) {
+      setMutationState({ kind: "error", message: "此前编辑已结束或正在生效，请刷新日期状态。" });
+      return;
+    }
+    if (rememberCorrection(result.data) === null) {
+      setMutationState({ kind: "error", message: "读取期间编辑内容已有更新，请重新读取。" });
+      return;
+    }
+    if (
+      result.data.workingCopy.modules.visual_and_rights === null &&
+      result.data.workingCopy.modules.audience_channels === undefined
+    ) {
+      try {
+        imageCandidatesLoadedRef.current = false;
+        await loadCorrectionImages(result.data, ++imagePickerRequestRef.current);
+      } catch {
+        setMutationState({
+          kind: "error",
+          message: "已读取日期草稿，但配图尚未读取成功，请重新读取。",
+        });
+        return;
+      }
+    }
+    setHasSavedCorrection(true);
+    setOutfitSignal((signal) => signal + 1);
+    setMutationState({
+      kind: "saved",
+      message: "已恢复此前保存的编辑；当前用户展示不会在确认生效前改变。",
+    });
+  }
+
+  useEffect(() => {
+    // Existing date bindings are visible on entry. This reads the recorded edit;
+    // it never calls the endpoint that opens or creates a working copy.
+    if (
+      detail.summary.outfitProgress?.source === "editing" &&
+      pendingCorrection?.canContinueEditing &&
+      correctionRef.current?.workingCopy.correctionId !== pendingCorrection.correctionId
+    )
+      void resumePendingCorrection();
+  }, [
+    detail.summary.fortuneDate,
+    detail.summary.outfitProgress?.source,
+    pendingCorrection?.correctionId,
+  ]);
+
+  function basisChanged(result: ColorBasisChangeResult): void {
+    trackedOutfit.current ||= result.invalidatedImageSlots.length > 0;
+    setOutfitStates({});
+    setOutfitSignal((signal) => signal + 1);
+    setHasSavedCorrection(true);
+    applyKeyRef.current = null;
+    setSavedSelectionKeys((old) => new Set(old).add("calendar.summary"));
+  }
+
+  async function outfitChanged(selection: DaySelection): Promise<void> {
+    trackedOutfit.current = true;
+    if (selection.audience?.code === outfitAudienceRef.current)
+      setOutfitStates((old) => ({ ...old, [selection.imageSlot]: outfitSlotState(selection) }));
+    setHasSavedCorrection(true);
+    applyKeyRef.current = null;
+    setSavedSelectionKeys((old) => new Set(old).add(`image.${selection.imageSlot}`));
+    const copy = await adminApi.getDayCorrection(selection.correctionId);
+    const etag = copy.ok ? copy.response.headers.get("ETag") : null;
+    if (copy.ok && etag !== null) refreshWorkingCopy({ etag, workingCopy: copy.data });
+    else if (selection.audience?.code === outfitAudienceRef.current)
+      setOutfitStates((old) => ({
+        ...old,
+        [selection.imageSlot]: {
+          status: "unavailable",
+          use: selection.currentUse,
+          message: "选择已保存，最新预览尚未读到，请刷新后再让内容生效。",
+        },
+      }));
+    setOutfitSignal((signal) => signal + 1);
+  }
+
+  async function openOutfitPanel(imageSlot: DailyImageSlot): Promise<void> {
+    if (outfitOpening.current || editorLocked || applied || readOnlyDay) return;
+    outfitOpening.current = true;
+    setMutationState({ kind: "saving" });
+    try {
+      const current = (await ensureCorrection()) ?? correctionRef.current;
+      if (current === null || current.workingCopy.status !== "open") return;
+      for (const key of dirtyCopyKeysForState(copyEditorRef.current)) {
+        if (!(await saveCopyField(key, copyEditorRef.current.editValues[key] ?? "", true))) return;
+      }
+      imagePickerRequestRef.current++;
+      imagePickerPendingRef.current = null;
+      setImagePickerMode(null);
+      setOutfitPanelSlot(imageSlot);
+      setOutfitSignal((signal) => signal + 1);
+      setMutationState({ kind: "idle" });
+    } finally {
+      outfitOpening.current = false;
+      setMutationState((state) => (state.kind === "saving" ? { kind: "idle" } : state));
+    }
+  }
+
+  function closeOutfitPanel(): void {
+    const slot = outfitPanelSlot;
+    setOutfitPanelSlot(null);
+    if (slot !== null) imageCardRefs.current[slot]?.focus();
+  }
+
+  function receiveOutfitStates(states: OutfitDayStates): void {
+    if (Object.values(states).some((state) => state.use?.planVersion != null))
+      trackedOutfit.current = true;
+    setOutfitStates(states);
   }
 
   async function showImagePicker(
@@ -1774,7 +1810,11 @@ export function AdminDayDetailView({
         setLibraryChoices(choices);
         setImageChoices([]);
         setImagePickerMode("library");
-        setImageState(choices.length === 0 ? "搭配库暂时没有适合当天配色的图片。" : null);
+        setImageState(
+          choices.length === 0
+            ? "图库暂时没有适合当天配色的图片，可选择已有候选或手动上传。"
+            : null,
+        );
       } else {
         const result =
           mode === "regenerate"
@@ -1838,7 +1878,7 @@ export function AdminDayDetailView({
         new Set(current).add(`image.${result.selectedImage.imageSlot}`),
       );
     }
-    setMutationState({ kind: "saved", message: "图片修改已保存，等待统一生效。" });
+    setMutationState({ kind: "saved", message: "图片已选好，点击保存修改即可更新用户展示。" });
     return true;
   }
 
@@ -1986,8 +2026,17 @@ export function AdminDayDetailView({
 
   function handlePreviewSelection(nextSelectionKey: string): void {
     setSelectionKey(nextSelectionKey);
-    if (previewOpen) setPreviewOpen(false);
     const nextSelection = selectionDescriptor(nextSelectionKey);
+    flushSync(() => {
+      setWorkspaceTab(
+        nextSelection.kind === "image"
+          ? "outfits"
+          : nextSelection.kind === "calendar" || nextSelection.kind === "tier_algorithm"
+            ? "basis"
+            : "copy",
+      );
+      setPreviewOpen(false);
+    });
     if (nextSelection.kind === "image") {
       activateImageSlot(nextSelection.imageSlot);
       return;
@@ -2004,12 +2053,13 @@ export function AdminDayDetailView({
   useEffect(() => {
     function closeDrawer(event: KeyboardEvent): void {
       if (event.key !== "Escape") return;
-      if (previewOpen) setPreviewOpen(false);
+      if (outfitPanelSlot !== null && !outfitBusy) closeOutfitPanel();
+      else if (previewOpen) setPreviewOpen(false);
       else setSelectionKey(null);
     }
     window.addEventListener("keydown", closeDrawer);
     return () => window.removeEventListener("keydown", closeDrawer);
-  }, [previewOpen]);
+  }, [previewOpen, outfitPanelSlot, outfitBusy]);
 
   const previewTiers =
     today === null
@@ -2034,9 +2084,7 @@ export function AdminDayDetailView({
           <span>{options.length} 项</span>
         </header>
         {options.length === 0 ? (
-          <p className="admin-editor-empty">
-            当前真实预览没有返回这一组可编辑文案；页面不会为了填满表单而补造内容。
-          </p>
+          <p className="admin-editor-empty">当天内容尚未包含这一组文案。</p>
         ) : (
           <div className="admin-copy-field-list">
             {options.map((option) => {
@@ -2062,7 +2110,7 @@ export function AdminDayDetailView({
                   </span>
                   <textarea
                     aria-label={option.label}
-                    disabled={pastDate || applied || mutationState.kind === "saving"}
+                    disabled={readOnlyDay || applied || editorLocked}
                     id={`admin-copy-${option.selectionKey}`}
                     ref={(node) => {
                       editorRefs.current[option.selectionKey] = node;
@@ -2087,12 +2135,12 @@ export function AdminDayDetailView({
                   />
                   <footer>
                     <span>
-                      {pastDate
-                        ? "过去日期只读"
+                      {readOnlyDay
+                        ? "这一天暂不可编辑"
                         : mutationState.kind === "saving"
                           ? "正在安全保存，暂时不能继续编辑"
                           : dirty
-                            ? "将随底部主操作保存"
+                            ? "尚未保存，可在底部保存修改"
                             : savedInWorkingCopy
                               ? "已保存，等待统一生效"
                               : "尚未修改"}
@@ -2134,19 +2182,24 @@ export function AdminDayDetailView({
             <dd>{formatEffectiveAt(detail.summary.prepareBy)}</dd>
           </div>
           <div>
-            <dt>公开生效</dt>
+            <dt>首页切换</dt>
             <dd>{formatEffectiveAt(detail.summary.effectiveFrom)}</dd>
           </div>
           <div>
-            <dt>必备模特图</dt>
-            <dd>
-              {detail.summary.requiredImages.modelReadyCount}/
-              {detail.summary.requiredImages.requiredCount}
-            </dd>
+            <dt>
+              {correctionSnapshot || detail.summary.outfitProgress?.source === "editing"
+                ? "已选穿搭"
+                : "已配穿搭"}
+            </dt>
+            <dd>{selectedOutfitCount}/3</dd>
           </div>
           <div>
-            <dt>可选图</dt>
-            <dd>{optionalImageCopy(detail.summary.optionalImageStatus)}</dd>
+            <dt>后续检查</dt>
+            <dd>
+              {pendingInspectionCount > 0
+                ? `${pendingInspectionCount}套待检查`
+                : planningStatus(detail.summary)}
+            </dd>
           </div>
         </dl>
         <div className="admin-day-detail__header-actions">
@@ -2162,296 +2215,410 @@ export function AdminDayDetailView({
           </Link>
         </div>
       </header>
+      {pendingCorrection && !applied ? (
+        <section className="admin-existing-correction" aria-label="未生效编辑">
+          <div>
+            <strong>{pendingCorrectionText(pendingCorrection)}</strong>
+            <p>展示版本：{displayedColorBasis(detail.summary)}。这次编辑尚未替换用户内容。</p>
+          </div>
+          {pendingCorrection.canContinueEditing ? (
+            <button
+              type="button"
+              className="admin-button admin-button--quiet"
+              disabled={editorLocked || readOnlyDay}
+              onClick={() => void resumePendingCorrection()}
+            >
+              {correctionSnapshot?.workingCopy.correctionId === pendingCorrection.correctionId
+                ? "重新读取已保存编辑"
+                : "继续未生效编辑"}
+            </button>
+          ) : (
+            <a
+              className="admin-button admin-button--quiet"
+              href={`/admin/calendar/${detail.summary.fortuneDate}`}
+            >
+              刷新日期状态
+            </a>
+          )}
+        </section>
+      ) : null}
       <div className="admin-day-detail__workspace">
         <section className="admin-structured-editor" aria-label="日期内容结构化编辑器">
-          <section
-            className="admin-editor-section admin-algorithm-readonly"
-            aria-label="算法结果 · 只读"
+          <WorkspaceTabs
+            active={workspaceTab}
+            disabled={outfitPanelSlot !== null}
+            onChange={setWorkspaceTab}
+          />
+          <div
+            id="day-panel-basis"
+            role="tabpanel"
+            aria-labelledby="day-tab-basis"
+            hidden={workspaceTab !== "basis"}
           >
-            <header className="admin-editor-section__header">
-              <div>
-                <p className="admin-kicker">01 · 只读</p>
-                <h2>算法结果 · 只读</h2>
-                <p>日期、时辰、日五行、五档顺序和颜色由服务端算法统一计算。</p>
-              </div>
-              <span>不可在单日覆盖</span>
-            </header>
-            <dl className="admin-algorithm-facts">
-              <div>
-                <dt>命理日</dt>
-                <dd>{detail.summary.fortuneDate}</dd>
-              </div>
-              <div>
-                <dt>当前时辰</dt>
-                <dd>{detail.previewRequestContext.shichen}时</dd>
-              </div>
-              <div>
-                <dt>当日五行</dt>
-                <dd>{detail.summary.dayElementLabel}</dd>
-              </div>
-              <div>
-                <dt>主色</dt>
-                <dd>
-                  {detail.summary.primaryColors.map((color) => color.name).join("、") || "待准备"}
-                </dd>
-              </div>
-            </dl>
-            {previewTiers.length === 0 ? null : (
-              <ol className="admin-algorithm-tiers" aria-label="五档顺序与颜色">
-                {previewTiers.map((tier, index) => (
-                  <li key={tier.tierCode}>
-                    <span>{String(index + 1).padStart(2, "0")}</span>
-                    <strong>{tier.algorithmLabel}</strong>
-                    <small>{tier.elementLabel}</small>
-                    <em>{tier.colors.map((color) => color.name).join("、")}</em>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {selectionKey !== null && detail.readonlySelectionKeys.includes(selectionKey) ? (
-              <p className="admin-readonly-selection" role="status">
-                {selectionTitle(selection)}
-                是算法生成结果，当前页面只读；如有错误请进入规则修正流程。
-              </p>
-            ) : null}
-          </section>
-
-          {today === null ? (
-            <section
-              className="admin-editor-section admin-editor-unavailable"
-              aria-label="文案编辑暂不可用"
-            >
-              <p className="admin-kicker">文案编辑</p>
-              <h2>等待真实展示内容</h2>
-              <p>
-                系统暂未提供可读取的展示文案，因此这里不会显示空白输入框或用演示文案代替。图片仍可在下方按需维护。
-              </p>
-            </section>
-          ) : (
-            <>
-              {renderCopySection(
-                "admin-tier-copy",
-                "02 · 直接编辑",
-                "五档说明",
-                "五档名称、五行、顺序和颜色保持只读；五段用户说明同时展开，便于横向比较。",
-                tierEditOptions,
-              )}
-              {renderCopySection(
-                "admin-outfit-copy",
-                "03 · 直接编辑",
-                "穿搭内容",
-                "单色、双色、三色方案的标题和说明直接编辑；公式档位和颜色代码保持不变。",
-                outfitEditOptions,
-              )}
-              {renderCopySection(
-                "admin-support-copy",
-                "04 · 直接编辑",
-                "配饰、参考说明与分享",
-                "只维护用户会看到的展示文字，推导步骤和来源版本不在普通页面修改。",
-                supportEditOptions,
-              )}
-            </>
-          )}
-
-          <section
-            className="admin-editor-section admin-image-editor"
-            aria-labelledby="admin-image-editor-title"
+            <DayColorBasisPanel
+              key={detail.summary.fortuneDate}
+              fortuneDate={detail.summary.fortuneDate}
+              shichen={detail.previewRequestContext.shichen}
+              originalElement={detail.summary.dayElement}
+              publicBasis={detail.preview?.colorBasis}
+              fallbackTiers={previewTiers}
+              workingCopy={correctionSnapshot?.workingCopy ?? null}
+              csrfToken={session.csrfToken}
+              disabled={readOnlyDay || applied || editorLocked}
+              hasUnsavedCopy={dirtyCopyKeys.length > 0}
+              ensureWorkingCopy={async () => {
+                await ensureCorrection(false);
+                return correctionRef.current?.workingCopy.status === "open"
+                  ? correctionRef.current
+                  : null;
+              }}
+              onSession={refreshWorkingCopy}
+              onSaved={basisChanged}
+              onBusy={setBasisBusy}
+              onUnauthorized={onUnauthorized}
+            />
+          </div>
+          <div
+            id="day-panel-copy"
+            role="tabpanel"
+            aria-labelledby="day-tab-copy"
+            hidden={workspaceTab !== "copy"}
           >
-            <header className="admin-editor-section__header">
-              <div>
-                <p className="admin-kicker">05 · 图片管理</p>
-                <h2 id="admin-image-editor-title">三张图，各自维护</h2>
-                <p>主方案和备选方案为必备；可选图单独计算，缺失永远不报错。</p>
-              </div>
-              <span>
-                必备 {detail.summary.requiredImages.modelReadyCount}/
-                {detail.summary.requiredImages.requiredCount}
-              </span>
-            </header>
-            <div className="admin-image-slot-grid">
-              {imageSlots.map((imageSlot) => {
-                const copy = imageSlotLabels[imageSlot];
-                const placement = placementForImageSlot(imageSlot);
-                const selectedCandidate = previewImages.find(
-                  (image) => image.imageSlot === imageSlot && image.selectedForSlot,
-                );
-                const previewCard = today?.imagePreviewSection.cards.find(
-                  (card) => card.placement === placement,
-                );
-                const previewUrl = selectedCandidate?.previewUrl ?? previewCard?.url;
-                const canEditSlot =
-                  !pastDate && detail.editableSelectionKeys.includes(`image.${imageSlot}`);
-                const panelActive = activeImageSlot === imageSlot;
-                return (
-                  <article
-                    aria-label={copy.title}
-                    className="admin-image-slot-card"
-                    data-active={panelActive}
-                    data-slot={imageSlot}
-                    key={imageSlot}
-                    ref={(node) => {
-                      imageCardRefs.current[imageSlot] = node;
-                    }}
-                    tabIndex={-1}
+            {!hasEditableCopy ? (
+              <section
+                className="admin-editor-section admin-editor-unavailable"
+                aria-label="文案编辑暂不可用"
+              >
+                <p className="admin-kicker">文案编辑</p>
+                <h2>{correctionSnapshot ? "文案模块尚未准备" : "读取当天文案"}</h2>
+                <p>
+                  {correctionSnapshot
+                    ? "当前编辑尚未包含可编辑文案，请待内容准备后重新读取。图片仍可在下方维护。"
+                    : "可先读取当天已保存的文案进行编辑，不必等图片齐备。"}
+                </p>
+                {!readOnlyDay && !applied ? (
+                  <button
+                    type="button"
+                    className="admin-button admin-button--quiet"
+                    disabled={editorLocked}
+                    onClick={() => void openCopyEditor()}
                   >
-                    <header>
-                      <span>{copy.eyebrow}</span>
-                      <strong>{copy.title}</strong>
-                      <small>{copy.description}</small>
-                    </header>
-                    {previewUrl === undefined ? (
-                      <div className="admin-image-slot-card__empty">
-                        <span aria-hidden="true">图</span>
-                        <strong>{imageSlot === "optional" ? "尚未添加" : "当前未显示图片"}</strong>
-                      </div>
-                    ) : (
-                      <img
-                        alt={selectedCandidate?.asset.altText ?? previewCard?.altText ?? copy.title}
-                        src={previewUrl}
-                      />
-                    )}
-                    <p>
-                      {imageSlot === "optional"
-                        ? optionalImageCopy(detail.summary.optionalImageStatus)
-                        : previewUrl === undefined
+                    {pendingCorrection ? "读取已保存文案" : "开始编辑文案"}
+                  </button>
+                ) : null}
+              </section>
+            ) : (
+              <>
+                {renderCopySection(
+                  "admin-tier-copy",
+                  "02 · 直接编辑",
+                  "五档说明",
+                  "五档名称、五行、顺序和颜色保持只读；五段用户说明同时展开，便于横向比较。",
+                  tierEditOptions,
+                )}
+                {renderCopySection(
+                  "admin-outfit-copy",
+                  "03 · 直接编辑",
+                  "穿搭内容",
+                  "单色、双色、三色方案的标题和说明直接编辑；公式档位和颜色代码保持不变。",
+                  outfitEditOptions,
+                )}
+                {renderCopySection(
+                  "admin-support-copy",
+                  "04 · 直接编辑",
+                  "配饰、参考说明与分享",
+                  "只维护用户会看到的展示文字，推导步骤和来源版本不在普通页面修改。",
+                  supportEditOptions,
+                )}
+              </>
+            )}
+          </div>
+          <div
+            id="day-panel-outfits"
+            role="tabpanel"
+            aria-labelledby="day-tab-outfits"
+            hidden={workspaceTab !== "outfits"}
+          >
+            <section
+              className="admin-editor-section admin-image-editor"
+              aria-labelledby="admin-image-editor-title"
+            >
+              <header className="admin-editor-section__header">
+                <div>
+                  <p className="admin-kicker">穿搭配图</p>
+                  <h2 id="admin-image-editor-title">每日穿搭与配图</h2>
+                  <p>每天准备三套不同穿搭；选好后保存即可展示，检查记录可后续补充。</p>
+                </div>
+                <span>{imageCountLabel}</span>
+              </header>
+              {outfitAudiences !== undefined ? (
+                <div className="admin-preview-surfaces" role="group" aria-label="穿搭频道">
+                  {outfitAudiences.map((audience) => (
+                    <button
+                      key={audience.code}
+                      type="button"
+                      aria-pressed={outfitAudience?.code === audience.code}
+                      disabled={outfitBusy || basisBusy || mutationState.kind === "saving"}
+                      onClick={() => {
+                        if (outfitAudience?.code === audience.code) return;
+                        setOutfitAudienceCode(audience.code);
+                        setOutfitStates({});
+                        setImagePickerMode(null);
+                        setActiveImageSlot(null);
+                        imagePickerRequestRef.current++;
+                      }}
+                    >
+                      {audience.code === "adult_men" ? "男装" : "女装"}
+                    </button>
+                  ))}
+                  {outfitAudience === undefined ? (
+                    <p role="status">当前草稿没有可选的男女穿搭频道。</p>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="admin-image-slot-grid day-image-list">
+                {imageSlots.map((imageSlot) => {
+                  const copy = imageSlotLabels[imageSlot];
+                  const placement = placementForImageSlot(imageSlot);
+                  const selectedCandidate = previewImages.find(
+                    (image) =>
+                      image.imageSlot === imageSlot &&
+                      image.selectedForSlot &&
+                      (outfitChannels === undefined ||
+                        channelVisual?.looks.some(
+                          (look) => look.coverAssetId === image.asset.assetId,
+                        )),
+                  );
+                  const previewCard =
+                    outfitChannels === undefined
+                      ? today?.imagePreviewSection.cards.find(
+                          (card) => card.placement === placement,
+                        )
+                      : undefined;
+                  const canEditSlot =
+                    !readOnlyDay && detail.editableSelectionKeys.includes(`image.${imageSlot}`);
+                  const panelActive = activeImageSlot === imageSlot;
+                  const workingLook = (
+                    outfitChannels === undefined
+                      ? correctionSnapshot?.workingCopy.modules.visual_and_rights
+                      : channelVisual
+                  )?.looks.find((look) => look.imageSlot === imageSlot);
+                  const previewUrl =
+                    selectedCandidate?.previewUrl ??
+                    previewCard?.url ??
+                    (workingLook
+                      ? `/admin/api/v1/image-assets/${encodeURIComponent(workingLook.coverAssetId)}/preview`
+                      : undefined);
+                  return (
+                    <article
+                      aria-label={copy.title}
+                      className="admin-image-slot-card"
+                      data-active={panelActive}
+                      data-slot={imageSlot}
+                      key={imageSlot}
+                      ref={(node) => {
+                        imageCardRefs.current[imageSlot] = node;
+                      }}
+                      tabIndex={-1}
+                    >
+                      <header>
+                        <span>{copy.eyebrow}</span>
+                        <strong>{workingLook?.title ?? previewCard?.title ?? copy.title}</strong>
+                        <small>{copy.description}</small>
+                      </header>
+                      {previewUrl === undefined ? (
+                        <div className="admin-image-slot-card__empty">
+                          <span aria-hidden="true">图</span>
+                          <strong>
+                            {imageSlot === "optional" ? "尚未添加" : "当前未显示图片"}
+                          </strong>
+                        </div>
+                      ) : (
+                        <DayImagePreview
+                          alt={
+                            selectedCandidate?.asset.altText ?? previewCard?.altText ?? copy.title
+                          }
+                          src={previewUrl}
+                          title={copy.title}
+                        />
+                      )}
+                      <p className="day-image-status">
+                        {previewUrl === undefined
                           ? "待补充"
-                          : "当前已有图片"}
-                    </p>
-                    {canEditSlot && !applied ? (
-                      <div className="admin-image-slot-card__actions">
-                        <button
-                          disabled={mutationState.kind === "saving"}
-                          type="button"
-                          onClick={() => void showImagePicker("regenerate", imageSlot)}
-                        >
-                          重新生成
-                        </button>
-                        <button
-                          disabled={mutationState.kind === "saving"}
-                          type="button"
-                          onClick={() => void showImagePicker("library", imageSlot)}
-                        >
-                          从搭配库选择
-                        </button>
-                        <button
-                          disabled={mutationState.kind === "saving"}
-                          type="button"
-                          onClick={() => void showImagePicker("candidates", imageSlot)}
-                        >
-                          选择已有候选
-                        </button>
-                        <button
-                          disabled={mutationState.kind === "saving"}
-                          type="button"
-                          onClick={() => void showImagePicker("upload", imageSlot)}
-                        >
-                          手动上传
-                        </button>
-                        {detail.concurrency.activeContentVersion === null ? null : (
-                          <button
-                            disabled={mutationState.kind === "saving"}
-                            type="button"
-                            onClick={() => void withdrawPublishedImage(imageSlot)}
-                          >
-                            单图下线
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="admin-inline-note">
-                        {pastDate ? "过去日期只读。" : "这张图暂不支持修改。"}
+                          : selectedCandidate?.asset.reviewStatus === "pending"
+                            ? "图片已配 · 待检查"
+                            : "当前已有图片"}
                       </p>
-                    )}
-                    {!panelActive ? null : imagePickerMode === "candidates" ? (
-                      <div className="admin-correction-image-choices" aria-label="图片候选">
-                        {imageChoices.map((choice) => (
-                          <article key={choice.asset.assetId}>
-                            <img
-                              alt={choice.asset.altText}
-                              height={choice.asset.height}
-                              src={choice.previewUrl}
-                              width={choice.asset.width}
-                            />
-                            <div>
-                              <strong>{choice.selectedForSlot ? "当前正在使用" : "候选图"}</strong>
-                              <span>{choice.asset.altText}</span>
-                              <button
-                                disabled={mutationState.kind === "saving"}
-                                type="button"
-                                onClick={() =>
-                                  void selectImageCandidate(choice.asset.assetId, imageSlot)
-                                }
-                              >
-                                使用这张候选图
-                              </button>
-                            </div>
-                          </article>
-                        ))}
-                      </div>
-                    ) : imagePickerMode === "library" ? (
-                      <div className="admin-correction-image-choices" aria-label="搭配库图片">
-                        {libraryChoices.map((choice) => (
-                          <article key={`${choice.sourceContentVersion}-${choice.assetId}`}>
-                            <img alt="搭配库模特穿搭" src={choice.previewUrl} />
-                            <div>
-                              <strong>{choice.sourceFortuneDate} 的搭配</strong>
-                              <span>{choice.colorCodes.join("、") || "与当天配色兼容"}</span>
-                              <button
-                                disabled={mutationState.kind === "saving"}
-                                type="button"
-                                onClick={() => void selectLibraryImage(choice, imageSlot)}
-                              >
-                                使用这张搭配图
-                              </button>
-                            </div>
-                          </article>
-                        ))}
-                      </div>
-                    ) : imagePickerMode === "upload" ? (
-                      <div className="admin-correction-upload-form">
-                        <label>
-                          选择图片
-                          <input
-                            accept="image/avif,image/webp,image/jpeg,image/png"
-                            disabled={mutationState.kind === "saving"}
-                            type="file"
-                            onChange={(event) =>
-                              setUploadFile(event.currentTarget.files?.[0] ?? null)
-                            }
-                          />
-                        </label>
-                        <label>
-                          替换原因
-                          <textarea
-                            disabled={mutationState.kind === "saving"}
-                            rows={3}
-                            value={uploadReason}
-                            onChange={(event) => setUploadReason(event.currentTarget.value)}
-                          />
-                        </label>
-                        <label>
-                          图片说明（可选）
-                          <input
-                            disabled={mutationState.kind === "saving"}
-                            value={uploadAltText}
-                            onChange={(event) => setUploadAltText(event.currentTarget.value)}
-                          />
-                        </label>
-                        <button
-                          disabled={mutationState.kind === "saving"}
-                          type="button"
-                          onClick={() => void uploadCorrectionImage()}
+                      {outfitStates[imageSlot]?.message ? (
+                        <p className="day-outfit-slot-note" role="status">
+                          {outfitStates[imageSlot]?.message}
+                        </p>
+                      ) : null}
+                      {canEditSlot && !applied ? (
+                        <DayImageActions
+                          disabled={
+                            editorLocked ||
+                            (outfitChannels !== undefined && outfitAudience === undefined)
+                          }
+                          hasPlan={
+                            outfitChannels !== undefined ||
+                            outfitStates[imageSlot]?.use?.planVersion != null
+                          }
+                          onChangeOutfit={() => void openOutfitPanel(imageSlot)}
+                          onPickImage={(source) => void showImagePicker(source, imageSlot)}
+                          {...(outfitChannels !== undefined ||
+                          detail.concurrency.activeContentVersion === null
+                            ? {}
+                            : { onWithdraw: () => void withdrawPublishedImage(imageSlot) })}
                         >
-                          上传并使用
-                        </button>
-                      </div>
-                    ) : null}
-                    {!panelActive || imageState === null ? null : <p role="status">{imageState}</p>}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
+                          {!panelActive ? null : imagePickerMode === "candidates" ? (
+                            <div className="admin-correction-image-choices" aria-label="图片候选">
+                              {imageChoices.map((choice) => (
+                                <article key={choice.asset.assetId}>
+                                  <img
+                                    alt={choice.asset.altText}
+                                    height={choice.asset.height}
+                                    src={choice.previewUrl}
+                                    width={choice.asset.width}
+                                  />
+                                  <div>
+                                    <strong>
+                                      {choice.selectedForSlot ? "当前正在使用" : "候选图"}
+                                    </strong>
+                                    <span>{choice.asset.altText}</span>
+                                    <button
+                                      disabled={editorLocked}
+                                      type="button"
+                                      onClick={() =>
+                                        void selectImageCandidate(choice.asset.assetId, imageSlot)
+                                      }
+                                    >
+                                      使用这张候选图
+                                    </button>
+                                  </div>
+                                </article>
+                              ))}
+                            </div>
+                          ) : imagePickerMode === "library" ? (
+                            <div className="admin-correction-image-choices" aria-label="图库图片">
+                              {libraryChoices.map((choice) => (
+                                <article key={`${choice.sourceContentVersion}-${choice.assetId}`}>
+                                  <img alt="图库模特穿搭" src={choice.previewUrl} />
+                                  <div>
+                                    <strong>{choice.sourceFortuneDate} 的搭配</strong>
+                                    <span>{choice.colorCodes.join("、") || "与当天配色兼容"}</span>
+                                    <button
+                                      disabled={editorLocked}
+                                      type="button"
+                                      onClick={() => void selectLibraryImage(choice, imageSlot)}
+                                    >
+                                      使用这张搭配图
+                                    </button>
+                                  </div>
+                                </article>
+                              ))}
+                            </div>
+                          ) : imagePickerMode === "upload" ? (
+                            <div className="admin-correction-upload-form">
+                              <label>
+                                选择图片
+                                <input
+                                  accept="image/avif,image/webp,image/jpeg,image/png"
+                                  disabled={editorLocked}
+                                  type="file"
+                                  onChange={(event) =>
+                                    setUploadFile(event.currentTarget.files?.[0] ?? null)
+                                  }
+                                />
+                              </label>
+                              <label>
+                                替换原因
+                                <textarea
+                                  disabled={editorLocked}
+                                  rows={3}
+                                  value={uploadReason}
+                                  onChange={(event) => setUploadReason(event.currentTarget.value)}
+                                />
+                              </label>
+                              <label>
+                                图片说明（可选）
+                                <input
+                                  disabled={editorLocked}
+                                  value={uploadAltText}
+                                  onChange={(event) => setUploadAltText(event.currentTarget.value)}
+                                />
+                              </label>
+                              <button
+                                disabled={editorLocked}
+                                type="button"
+                                onClick={() => void uploadCorrectionImage()}
+                              >
+                                上传并使用
+                              </button>
+                            </div>
+                          ) : null}
+                          {!panelActive || imageState === null ? null : (
+                            <p role="status">{imageState}</p>
+                          )}
+                        </DayImageActions>
+                      ) : (
+                        <p className="admin-inline-note">
+                          {readOnlyDay ? "这一天暂不可编辑。" : "这张图暂不支持修改。"}
+                        </p>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+              {correctionSnapshot !== null &&
+              !applied &&
+              !readOnlyDay &&
+              (outfitChannels === undefined || outfitAudience !== undefined) ? (
+                <DayOutfitMonitor
+                  key={`${correctionSnapshot.workingCopy.correctionId}:${outfitAudience?.code ?? "legacy"}`}
+                  correctionId={correctionSnapshot.workingCopy.correctionId}
+                  audience={outfitAudience}
+                  signal={outfitSignal}
+                  paused={outfitBusy || basisBusy || mutationState.kind === "saving"}
+                  hasTrackedPlan={hasTrackedOutfit}
+                  onState={receiveOutfitStates}
+                  onRefresh={refreshWorkingCopy}
+                  onUnauthorized={onUnauthorized}
+                />
+              ) : null}
+              {outfitPanelSlot !== null &&
+              correctionSnapshot !== null &&
+              (outfitChannels === undefined || outfitAudience !== undefined) ? (
+                <DayOutfitPanel
+                  key={`${correctionSnapshot.workingCopy.correctionId}:${outfitAudience?.code ?? "legacy"}:${outfitPanelSlot}`}
+                  correctionId={correctionSnapshot.workingCopy.correctionId}
+                  audience={outfitAudience}
+                  fortuneDate={detail.summary.fortuneDate}
+                  imageSlot={outfitPanelSlot}
+                  csrfToken={session.csrfToken}
+                  status={outfitStates[outfitPanelSlot]}
+                  disabled={readOnlyDay || applied}
+                  onBusy={setOutfitBusy}
+                  onChanged={outfitChanged}
+                  onClose={closeOutfitPanel}
+                  onUnauthorized={onUnauthorized}
+                />
+              ) : null}
+            </section>
+          </div>
+          <div
+            id="day-panel-history"
+            role="tabpanel"
+            aria-labelledby="day-tab-history"
+            hidden={workspaceTab !== "history"}
+          >
+            {workspaceTab === "history" ? (
+              <DayVersionHistory
+                fortuneDate={detail.summary.fortuneDate}
+                onUnauthorized={onUnauthorized}
+              />
+            ) : null}
+          </div>
         </section>
 
         <button
@@ -2464,9 +2631,27 @@ export function AdminDayDetailView({
         <aside className="admin-preview-stage" data-open={previewOpen} aria-label="用户端结果预览">
           <header className="admin-preview-stage__header">
             <div>
-              <p className="admin-kicker">真实用户端 · 375px</p>
+              <p className="admin-kicker">
+                {previewSurface === "mini-program" ? "小程序样式预览" : "网页效果预览"} · 375px
+              </p>
               <h2>结果预览</h2>
-              <span>点预览内容可定位左侧字段，不会清空其他输入。</span>
+              <div className="admin-preview-surfaces" role="group" aria-label="预览终端">
+                <button
+                  type="button"
+                  aria-pressed={previewSurface === "mini-program"}
+                  onClick={() => setPreviewSurface("mini-program")}
+                >
+                  小程序样式
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={previewSurface === "web"}
+                  onClick={() => setPreviewSurface("web")}
+                >
+                  网页效果
+                </button>
+              </div>
+              <span>点预览内容可定位左侧字段。微信登录、收藏与原生分享需在小程序核对。</span>
             </div>
             <div>
               <Link href={`/daily/${detail.summary.fortuneDate}`} target="_blank">
@@ -2477,75 +2662,138 @@ export function AdminDayDetailView({
               </button>
             </div>
           </header>
-          <div className="admin-phone-preview">
-            {today !== null ? (
-              <DailyExperienceView
-                mode="admin-preview"
-                onSelectionChange={pastDate ? undefined : handlePreviewSelection}
-                today={today}
-              />
-            ) : correctionSnapshot !== null && !pastDate ? (
-              <AdminCorrectionPhonePreview
-                fortuneDate={detail.summary.fortuneDate}
-                images={previewImages}
-                modules={correctionSnapshot.workingCopy.modules}
-                onSelectionChange={handlePreviewSelection}
-                revisionLabel={`correction-${correctionSnapshot.workingCopy.correctionRevision}`}
-              />
-            ) : !pastDate ? (
-              <EmptyDayPhonePreview detail={detail} onSelectionChange={handlePreviewSelection} />
-            ) : (
-              <div className="admin-preview-empty">
-                <strong>该日没有可读取的历史预览</strong>
-                <span>这里不会补造历史演示内容。</span>
-              </div>
-            )}
-          </div>
+          <ChannelPreviewComparison
+            detail={detail}
+            audience={outfitAudience}
+            surface={previewSurface}
+            displaySource={detail.previewSource}
+            editingLabel={`${dirtyCopyKeys.length > 0 ? "包含尚未保存的输入" : "已保存的本次修改"}${correctionSnapshot ? ` · 编辑修订 ${correctionSnapshot.workingCopy.correctionRevision}` : ""}；点击保存修改后更新用户展示。`}
+            display={
+              initialToday !== null ? (
+                <DailyExperienceView
+                  mode="admin-preview"
+                  surface={previewSurface}
+                  today={initialToday}
+                  onSelectionChange={readOnlyDay ? undefined : handlePreviewSelection}
+                />
+              ) : (
+                <EmptyDayPhonePreview
+                  detail={detail}
+                  onSelectionChange={readOnlyDay ? undefined : handlePreviewSelection}
+                />
+              )
+            }
+            editing={
+              correctionSnapshot !== null || dirtyCopyKeys.length > 0 || hasSavedCorrection ? (
+                <>
+                  {channelPreview !== null ? (
+                    <AdminCorrectionPhonePreview
+                      surface={previewSurface}
+                      fortuneDate={detail.summary.fortuneDate}
+                      images={selectedImagesFromWorkingCopy(channelPreview)}
+                      modules={channelPreview.modules}
+                      revisionLabel={`channel-${outfitAudience!.code}-draft-${channelPreview.draftRevision}`}
+                      onSelectionChange={readOnlyDay ? undefined : handlePreviewSelection}
+                    />
+                  ) : today !== null ? (
+                    <DailyExperienceView
+                      mode="admin-preview"
+                      surface={previewSurface}
+                      onSelectionChange={readOnlyDay ? undefined : handlePreviewSelection}
+                      today={today}
+                    />
+                  ) : correctionSnapshot !== null ? (
+                    <AdminCorrectionPhonePreview
+                      surface={previewSurface}
+                      fortuneDate={detail.summary.fortuneDate}
+                      images={previewImages}
+                      modules={previewModulesWithCopy(
+                        correctionSnapshot.workingCopy.modules,
+                        editValues,
+                      )}
+                      hasUnsavedCopy={dirtyCopyKeys.length > 0}
+                      onSelectionChange={readOnlyDay ? undefined : handlePreviewSelection}
+                      revisionLabel={`correction-${correctionSnapshot.workingCopy.correctionRevision}-draft-${correctionSnapshot.workingCopy.draftRevision}`}
+                    />
+                  ) : !readOnlyDay ? (
+                    <EmptyDayPhonePreview
+                      detail={detail}
+                      onSelectionChange={handlePreviewSelection}
+                    />
+                  ) : (
+                    <div className="admin-preview-empty">
+                      <strong>该日没有可读取的历史预览</strong>
+                      <span>这里不会补造历史演示内容。</span>
+                    </div>
+                  )}
+                </>
+              ) : null
+            }
+          />
         </aside>
       </div>
-      <section className="admin-day-apply" aria-label="保存并生效">
+      <section
+        className="admin-day-apply"
+        aria-label="保存并生效"
+        data-has-changes={visibleChangeCount > 0}
+      >
         <div>
           <strong>
-            {pastDate
-              ? "过去日期只读"
+            {readOnlyDay
+              ? "这一天暂不可编辑"
               : visibleChangeCount === 0
                 ? "当前没有修改"
-                : `共 ${visibleChangeCount} 项修改 · 确认后生效`}
+                : `共 ${visibleChangeCount} 项修改 · 保存后立即更新`}
           </strong>
           <span>
-            {pastDate
-              ? "历史公开内容不会在这里被改写；当前页面只用于核对。"
-              : detail.summary.relation === "current"
-                ? "当前公开日期会创建新版本并立即替换"
-                : `未来日期会创建新版本，并在 ${formatEffectiveAt(
-                    detail.summary.effectiveFrom,
-                  )} 生效`}
-            {` · 必备图片 ${detail.summary.requiredImages.modelReadyCount}/${detail.summary.requiredImages.requiredCount}`}
+            {readOnlyDay
+              ? "当前页面只用于核对。"
+              : "保存后即可从小程序和网页查看；后续修改会保留历史记录"}
+            {` · ${imageCountLabel}`}
           </span>
           {mutationState.kind === "error" || mutationState.kind === "saved" ? (
             <p role={mutationState.kind === "error" ? "alert" : "status"}>
               {mutationState.message}
             </p>
           ) : null}
-          {!pastDate && !requiredDeliveryReady ? (
+          {!readOnlyDay && !requiredDeliveryReady ? (
             <p className="admin-inline-note" role="status">
               {requiredVisualReady
-                ? "必备图片已选好，公开交付仍需等待服务端最终校验。"
+                ? "必备图片已选好，保存后即可更新用户展示。"
                 : hasSavedCorrection
-                  ? "已保存的订正仍缺主图或备选图；补齐后才能让新版本生效。"
-                  : "先补齐主图和备选图；当前文案输入会保留，但不会提前生效。"}
+                  ? "还需主方案及另一套不同图片，补齐后保存即可显示。"
+                  : "请准备主方案及另一套不同图片；已填写内容会保留。"}
+            </p>
+          ) : null}
+          {outfitUnready ? (
+            <p role="status" className="admin-inline-note">
+              {
+                Object.values(outfitStates).find(
+                  (state) => state.status !== "ready" && state.status !== "untracked",
+                )?.message
+              }
+              <button
+                type="button"
+                className="admin-button admin-button--quiet"
+                disabled={editorLocked}
+                onClick={() => setOutfitSignal((signal) => signal + 1)}
+              >
+                刷新搭配状态
+              </button>
             </p>
           ) : null}
         </div>
-        {pastDate ? null : (
-          <button
-            className="admin-button admin-button--primary"
-            disabled={!canUsePrimaryAction || mutationState.kind === "saving"}
-            type="button"
-            onClick={() => void saveAndApplyCorrection()}
-          >
-            {mutationState.kind === "saving" ? "正在安全保存…" : primaryActionLabel}
-          </button>
+        {readOnlyDay ? null : (
+          <div className="admin-copy-save-actions">
+            <button
+              className="admin-button admin-button--primary"
+              disabled={!canUsePrimaryAction || mutationState.kind === "saving"}
+              type="button"
+              onClick={() => void saveCopyChanges()}
+            >
+              {mutationState.kind === "saving" ? "正在安全保存…" : primaryActionLabel}
+            </button>
+          </div>
         )}
       </section>
     </div>
@@ -2778,6 +3026,7 @@ function DayLoader({ fortuneDate, session }: { fortuneDate: string; session: Adm
       detail={state.data}
       key={state.data.summary.fortuneDate}
       onAppliedAuthorityRefresh={() => setAppliedAuthorityRefreshRevision((current) => current + 1)}
+      onUnauthorized={handleUnauthorized}
       refreshNotice={state.notice}
       session={session}
     />

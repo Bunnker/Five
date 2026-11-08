@@ -1,0 +1,127 @@
+page {
+  background: #faf8f2;
+  color: #333d34;
+}
+.share-page {
+  padding: 42rpx 32rpx calc(50rpx + env(safe-area-inset-bottom));
+}
+.share-eyebrow {
+  color: #927a51;
+  font-size: 23rpx;
+  letter-spacing: 3rpx;
+  margin-bottom: 22rpx;
+}
+.share-title {
+  font-size: 38rpx;
+  line-height: 1.6;
+  font-family: serif;
+}
+.share-subtitle {
+  color: #625a4d;
+  font-size: 32rpx;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.5rpx;
+  margin: 14rpx 0 30rpx;
+}
+.share-cover {
+  width: 100%;
+  display: block;
+  border: 1rpx solid #ded5c2;
+  box-sizing: border-box;
+  box-shadow: 0 12rpx 40rpx #5848290d;
+}
+.share-channels {
+  display: flex;
+  justify-content: space-around;
+  padding: 28rpx 0;
+  gap: 16rpx;
+}
+.share-channels button {
+  flex: 1;
+  padding: 8rpx 0;
+  font-size: 25rpx;
+  line-height: 1.8;
+  background: transparent;
+  color: #333d34;
+}
+.share-channels button view {
+  margin: 0 auto 12rpx;
+  background: #eee9de;
+  color: #315641;
+  width: 88rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  border-radius: 50%;
+  font-size: 43rpx;
+}
+.share-channel-points {
+  display: block;
+  color: #927a51;
+  font-size: 20rpx;
+  line-height: 1.5;
+  margin-top: 4rpx;
+}
+.share-points {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 18rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 12rpx;
+  background: #f2eee5;
+  color: #81755e;
+  font-size: 22rpx;
+}
+.share-points-number {
+  color: #315641;
+  font-size: 38rpx;
+  font-weight: 700;
+}
+button::after {
+  border: 0;
+}
+.share-divider {
+  border-top: 1rpx solid #dcd2bd;
+  margin: 12rpx 0 34rpx;
+}
+.share-section-title {
+  font-size: 32rpx;
+}
+.share-note {
+  color: #81755e;
+  font-size: 25rpx;
+  line-height: 1.8;
+  margin: 18rpx 0;
+}
+.share-primary {
+  background: #315641;
+  color: #fffdf5;
+  border-radius: 12rpx;
+  font-size: 29rpx;
+  line-height: 94rpx;
+  margin-top: 26rpx;
+}
+.share-secondary {
+  background: transparent;
+  color: #315641;
+  font-size: 27rpx;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  margin-top: 16rpx;
+}
+.share-primary[disabled] {
+  opacity: 0.6;
+  background: #315641;
+  color: #fffdf5;
+}
+.share-poster {
+  display: block;
+  width: 100%;
+  margin-top: 24rpx;
+}
+.share-state {
+  padding-top: 100rpx;
+  line-height: 1.8;
+  text-align: center;
+}

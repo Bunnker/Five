@@ -10,6 +10,8 @@ const { headersMock, loadTodayMock } = vi.hoisted(() => ({
   loadTodayMock: vi.fn(),
 }));
 
+vi.mock("../../lib/daily", () => ({ loadDaily: loadTodayMock }));
+
 vi.mock("next/headers", () => ({
   headers: headersMock,
 }));
@@ -140,7 +142,11 @@ describe("BasisPage", () => {
   it("explains the served next-day content after 18:00 from one active snapshot", async () => {
     render(await BasisPage({ searchParams: Promise.resolve(validSearchParams) }));
 
-    expect(loadTodayMock).toHaveBeenCalledWith({ requestId: "request-basis-page" });
+    expect(loadTodayMock).toHaveBeenCalledWith({
+      fortuneDate: "2026-07-15",
+      expectedContentVersion: contentVersion,
+      requestId: "request-basis-page",
+    });
     expect(screen.getByRole("heading", { level: 1, name: "为什么这样排" })).toBeVisible();
     const steps = within(screen.getByRole("region", { name: "三步看懂当天五行" })).getAllByRole(
       "listitem",
@@ -179,7 +185,10 @@ describe("BasisPage", () => {
       "data-content-version",
       contentVersion,
     );
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
+      "href",
+      "/daily/2026-07-15",
+    );
   });
 
   it.each([
@@ -198,7 +207,10 @@ describe("BasisPage", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent(title);
     expect(screen.queryByText("今日干支为庚寅")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
+      "href",
+      _status === "invalid" ? "/" : "/daily/2026-07-14",
+    );
   });
 
   it("shows unavailable when the versioned basis is missing", async () => {
@@ -217,9 +229,9 @@ describe("BasisPage", () => {
       }),
     );
 
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
       "href",
-      "/?channelId=wechat_official",
+      "/daily/2026-07-15?channelId=wechat_official",
     );
   });
 
@@ -231,7 +243,10 @@ describe("BasisPage", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent("暂时找不到这份推算依据");
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
+      "href",
+      "/daily/2026-07-15",
+    );
   });
 
   it.each([

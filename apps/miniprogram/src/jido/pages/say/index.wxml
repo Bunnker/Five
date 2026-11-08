@@ -1,0 +1,14 @@
+<view class="page">
+  <jido-scene visual="moonlight" paused="{{keyboardHeight > 0}}" />
+  <jido-nav title="说一说" back />
+  <scroll-view class="scroll" scroll-y>
+    <view class="body"><text class="eyebrow">几渡在这里</text><text class="title">这一刻，<text>{{'\n'}}</text>心里有什么？</text><text class="copy">不用整理好措辞，<text>{{'\n'}}</text>从最想说的一句开始就好。</text>
+      <view class="emotions"><button wx:for="{{emotions}}" wx:key="id" class="emotion {{emotion === item.id ? 'selected' : ''}}" disabled="{{voiceState !== 'idle'}}" data-id="{{item.id}}" data-label="{{item.label}}" bindtap="choose" hover-class="pressed">{{item.label}}</button></view>
+    </view>
+  </scroll-view>
+  <view class="footer composer {{keyboardHeight > 0 ? 'keyboard-open' : ''}}" style="margin-bottom:{{keyboardHeight}}px;padding-bottom:{{keyboardHeight > 0 ? '20rpx' : 'calc(28rpx + env(safe-area-inset-bottom))'}};">
+    <view class="input-panel"><view class="voice-row"><button wx:if="{{voiceState === 'idle'}}" class="voice-button" disabled="{{preview}}" bindtap="voice">用语音说</button><button wx:elif="{{voiceState === 'recording'}}" class="voice-button recording" bindtap="stopVoice">说好了，停止录音</button><text wx:else class="voice-status">{{voiceState === 'preparing' ? '正在准备倾听…' : '正在整理最后一句…'}}</text><button wx:if="{{voiceState !== 'idle'}}" class="text-button" bindtap="cancelVoice">取消</button></view><textarea class="input" value="{{draft}}" disabled="{{voiceState !== 'idle'}}" placeholder="想说的话，慢慢写在这里…" placeholder-class="input-placeholder" maxlength="500" adjust-position="{{false}}" show-confirm-bar="{{false}}" bindinput="input" bindkeyboardheightchange="keyboard" /><view class="input-bottom"><text class="muted">{{draft.length}} / 500</text><button class="send" disabled="{{!canSend || submitting || voiceState !== 'idle'}}" bindtap="submit" aria-label="发送倾诉" hover-class="pressed">送出 →</button></view></view>
+    <text wx:if="{{voiceError}}" class="error voice-error">{{voiceError}}</text>
+    <text wx:if="{{preview}}" class="preview-note">界面预览 · 回应为示例</text>
+  </view>
+</view>

@@ -1,0 +1,6 @@
+<view class="nav" style="padding-top:{{statusTop}}px;padding-right:{{rightInset}}px;">
+  <view class="nav-bar" style="height:{{barHeight}}px;">
+    <button wx:if="{{back}}" class="nav-back" bindtap="goBack" aria-label="返回" hover-class="pressed">‹ 返回</button>
+    <text class="nav-title">{{title}}</text>
+  </view>
+</view>

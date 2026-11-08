@@ -1,0 +1,87 @@
+<view class="account-page"
+  ><form bindsubmit="save">
+    <button class="account-back" bindtap="back">← 返回</button
+    ><view class="account-title">资料与穿搭偏好</view
+    ><view class="account-intro">按你的喜好，挑选每天的穿搭</view>
+    <view wx:if="{{message}}" class="account-message"
+      >{{message}}<button
+        wx:if="{{loggedIn}}"
+        bindtap="retry"
+        class="account-link"
+        disabled="{{saving}}"
+      >
+        重新读取资料
+      </button></view
+    ><view wx:if="{{loading}}" class="account-note">正在读取…</view>
+    <view wx:if="{{!loggedIn}}" class="account-panel"
+      ><view>登录后保存资料与偏好</view
+      ><button bindtap="login" class="account-primary">微信登录</button></view
+    >
+    <block wx:elif="{{profile}}"
+      ><view class="account-panel"
+        ><view class="account-section-title">个人资料</view
+        ><view class="account-avatar-row"
+          ><button open-type="chooseAvatar" bindchooseavatar="chooseAvatar" class="account-avatar">
+            <image wx:if="{{avatarSrc}}" src="{{avatarSrc}}" mode="aspectFill" /><text wx:else
+              >五</text
+            ></button
+          ><view
+            ><view>选择头像</view><view class="account-note">自愿填写，支持256KB以内图片</view
+            ><button wx:if="{{avatarSrc}}" bindtap="removeAvatar" class="account-link">
+              恢复默认头像
+            </button></view
+          ></view
+        ><label class="account-label"
+          >昵称（选填）<input
+            name="nickname"
+            type="nickname"
+            value="{{nickname}}"
+            bindinput="changeNickname"
+            bindblur="changeNickname"
+            maxlength="32"
+            placeholder="微信用户" /></label
+      ></view>
+      <view class="account-panel"
+        ><view class="account-section-title">想看的穿搭</view
+        ><view class="account-options"
+          ><button
+            wx:for="{{options}}"
+            wx:key="audience"
+            class="account-option {{audience === item.audience ? 'account-option-active' : ''}}"
+            disabled="{{!item.enabled && profile.preferences.audience !== item.audience}}"
+            data-audience="{{item.audience}}"
+            bindtap="changeAudience"
+          >
+            {{item.label}}
+          </button></view
+        ><view wx:for="{{options}}" wx:key="audience" wx:if="{{!item.enabled}}" class="account-note"
+          >{{item.label}}：{{item.message}}</view
+        ><view class="account-section-title account-space">优先场景</view
+        ><view class="account-options"
+          ><button
+            class="account-option {{commute ? 'account-option-active' : ''}}"
+            data-scene="commute"
+            bindtap="changeScene"
+          >
+            通勤 {{commute ? '✓' : ''}}</button
+          ><button
+            class="account-option {{casual ? 'account-option-active' : ''}}"
+            id="scene-casual"
+            data-scene="casual"
+            bindtap="changeScene"
+          >
+            休闲 {{casual ? '✓' : ''}}
+          </button></view
+        ><view class="account-note">不选表示不限场景。公共五行配色保持一致。</view></view
+      >
+      <button
+        class="account-primary"
+        id="profile-save"
+        form-type="submit"
+        disabled="{{saving || !dirty}}"
+      >
+        {{saving ? '正在保存…' : '保存资料与偏好'}}
+      </button>
+    </block>
+  </form></view
+>

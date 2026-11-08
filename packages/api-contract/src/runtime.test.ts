@@ -277,6 +277,71 @@ function cloneAdminDailyImageSet(): MutableImageSetFixture {
 }
 
 describe("generated contract runtime guards", () => {
+  it("accepts a primary plus third slot without relabeling the third as a mixed alternative", () => {
+    const visual = structuredClone(modules.visual_and_rights);
+    if (!("looks" in visual)) throw new Error("Invalid visual fixture");
+    const partial = {
+      ...visual,
+      looks: [
+        visual.looks[0],
+        {
+          ...visual.looks[1],
+          imageSlot: "optional",
+          sortOrder: 3,
+          requiredForPublish: false,
+          fallbackAssetId: null,
+        },
+      ],
+    };
+    expect(isDraftModuleUpdate("visual_and_rights", partial)).toBe(true);
+    const set = cloneAdminDailyImageSet();
+    set.slots[1]!.imageSlot = "optional";
+    set.slots[1]!.fallbackAssetId = null;
+    expect(isAdminDailyImageSet(set)).toBe(true);
+    set.slots[0]!.imageSlot = "required_alternative";
+    expect(isAdminDailyImageSet(set)).toBe(false);
+  });
+
+  it("accepts paired year/month stems while preserving legacy calendar compatibility", () => {
+    const legacy = modules.calendar_algorithm;
+    if (!("calendar" in legacy)) throw new Error("Missing calendar test module");
+    const withCalendar = (fields: Record<string, unknown>) => ({
+      ...legacy,
+      calendar: { ...legacy.calendar, ...fields },
+    });
+    expect(isDraftModuleUpdate("calendar_algorithm", legacy)).toBe(true);
+    expect(
+      isDraftModuleUpdate(
+        "calendar_algorithm",
+        withCalendar({ ganzhiYear: "丙午", ganzhiMonth: "丙申" }),
+      ),
+    ).toBe(true);
+    expect(isDraftModuleUpdate("calendar_algorithm", withCalendar({ ganzhiYear: "丙午" }))).toBe(
+      false,
+    );
+    expect(isDraftModuleUpdate("calendar_algorithm", withCalendar({ ganzhiMonth: "丙申" }))).toBe(
+      false,
+    );
+    expect(
+      isDraftModuleUpdate(
+        "calendar_algorithm",
+        withCalendar({ ganzhiYear: "丙午年", ganzhiMonth: "丙申" }),
+      ),
+    ).toBe(false);
+    expect(
+      isDraftModuleUpdate(
+        "calendar_algorithm",
+        withCalendar({ ganzhiYear: "丙午", ganzhiMonth: "错误" }),
+      ),
+    ).toBe(false);
+    expect(
+      isDraftModuleUpdate(
+        "calendar_algorithm",
+        withCalendar({ ganzhiYear: "丙午", ganzhiMonth: "丙申", unrelated: true }),
+      ),
+    ).toBe(false);
+  });
+
   it("keeps module values, required keys, and nested guards in one shared contract", () => {
     expect(DRAFT_MODULE_CODES).toEqual([
       "calendar_algorithm",
@@ -451,7 +516,7 @@ describe("generated contract runtime guards", () => {
     if (approved === undefined) throw new Error("approved asset fixture missing");
 
     expect(isDeliverableAdminImageAsset(approved)).toBe(true);
-    expect(isDeliverableAdminImageAsset({ ...approved, fileUrl: null })).toBe(false);
+    expect(isDeliverableAdminImageAsset({ ...approved, fileUrl: null })).toBe(true);
     expect(
       isDeliverableAdminImageAsset({
         ...approved,
@@ -552,6 +617,18 @@ describe("generated contract runtime guards", () => {
     };
 
     expect(isDraftImageAssetResult(result)).toBe(true);
+    expect(
+      isDraftImageAssetResult({
+        ...result,
+        audience: { code: "adult_men", label: "成年男性" },
+      }),
+    ).toBe(true);
+    expect(
+      isDraftImageAssetResult({
+        ...result,
+        audience: { code: "adult_children", label: "儿童" },
+      }),
+    ).toBe(false);
     const missingReviewLock: Partial<typeof result> = { ...result };
     delete missingReviewLock.reviewLocked;
     expect(isDraftImageAssetResult(missingReviewLock)).toBe(false);
@@ -597,6 +674,17 @@ describe("generated contract runtime guards", () => {
     };
 
     expect(isDraftImageAssetList(list)).toBe(true);
+    expect(
+      isDraftImageAssetList({
+        ...list,
+        items: [
+          {
+            ...list.items[0],
+            audience: { code: "adult_women", label: "成年女性" },
+          },
+        ],
+      }),
+    ).toBe(true);
     expect(
       isDraftImageAssetList({
         ...list,
@@ -732,6 +820,59 @@ describe("generated contract runtime guards", () => {
         ],
       }),
     ).toBe(false);
+  });
+
+  it("accepts two audience groups with independent coverage and group-local identities", () => {
+    const dual = cloneAdminDailyImageSet();
+    const legacySlots = structuredClone(dual.slots);
+    dual.slots = legacySlots.flatMap((slot, index) => [
+      {
+        ...slot,
+        audience: { code: "adult_women", label: "成年女性" },
+        lookId: `women-look-${index + 1}`,
+      },
+      {
+        ...slot,
+        audience: { code: "adult_men", label: "成年男性" },
+        lookId: `men-look-${index + 1}`,
+      },
+    ]);
+
+    expect(dual.slots).toHaveLength(4);
+    expect(isAdminDailyImageSet(dual)).toBe(true);
+  });
+
+  it("rejects audience groups with incomplete coverage, duplicate look IDs, or mixed legacy slots", () => {
+    const incomplete = cloneAdminDailyImageSet();
+    incomplete.slots = incomplete.slots.map((slot, index) => ({
+      ...slot,
+      audience: { code: "adult_men", label: "成年男性" },
+      imageSlot: "required_primary",
+      lookId: `men-look-${index + 1}`,
+    }));
+    expect(isAdminDailyImageSet(incomplete)).toBe(false);
+
+    const duplicateLook = cloneAdminDailyImageSet();
+    duplicateLook.slots = duplicateLook.slots.map((slot) => ({
+      ...slot,
+      audience: { code: "adult_men", label: "成年男性" },
+      lookId: "men-look-duplicate",
+    }));
+    expect(isAdminDailyImageSet(duplicateLook)).toBe(false);
+
+    const mixed = cloneAdminDailyImageSet();
+    mixed.slots[0] = {
+      ...mixed.slots[0],
+      audience: { code: "adult_women", label: "成年女性" },
+    };
+    expect(isAdminDailyImageSet(mixed)).toBe(false);
+
+    const unsupportedAudience = cloneAdminDailyImageSet();
+    unsupportedAudience.slots = unsupportedAudience.slots.map((slot) => ({
+      ...slot,
+      audience: { code: "adult_children", label: "儿童" },
+    }));
+    expect(isAdminDailyImageSet(unsupportedAudience)).toBe(false);
   });
 
   it("rejects contradictory delivery projections and dangling or withdrawn references", () => {
@@ -984,6 +1125,19 @@ describe("generated contract runtime guards", () => {
     };
 
     expect(isImageAssetWithdrawalResult(result)).toBe(true);
+    const aliased = structuredClone(withdrawnImageSet);
+    const source = aliased.assets.find((asset) => asset.assetId === "asset-1")!;
+    aliased.assets.push({ ...source, assetId: "asset-alias" });
+    expect(
+      isImageAssetWithdrawalResult({ ...result, assetId: "asset-alias", dailyImageSet: aliased }),
+    ).toBe(true);
+    const unsafeFallback = structuredClone(aliased);
+    unsafeFallback.assets.find((asset) => asset.assetId === "fallback-1")!.sha256 = source.sha256;
+    expect(isAdminDailyImageSet(unsafeFallback)).toBe(false);
+    unsafeFallback.slots[0]!.deliveryStatus = "unavailable";
+    unsafeFallback.slots[0]!.servedCoverAssetId = null;
+    expect(isAdminDailyImageSet(unsafeFallback)).toBe(true);
+
     expect(isImageAssetWithdrawalResult({ ...result, lifecycleRevision: 5 })).toBe(false);
     expect(isImageAssetWithdrawalResult({ ...result, deliveryAction: "deleted" })).toBe(false);
     expect(isImageAssetWithdrawalResult({ ...result, auditEventId: "audit-other" })).toBe(false);

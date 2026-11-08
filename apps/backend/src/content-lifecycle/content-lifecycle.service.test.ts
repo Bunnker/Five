@@ -1639,6 +1639,38 @@ describe("ContentLifecycleService", () => {
     );
   });
 
+  it("does not release channel modules before channelized image slots exist", () => {
+    const snapshot = completeModules();
+    if (snapshot.copy_and_formula === null || snapshot.visual_and_rights === null) {
+      throw new Error("fixture missing base modules");
+    }
+    const makeChannel = (code: "adult_women" | "adult_men", label: string) => {
+      const copy = structuredClone(snapshot.copy_and_formula!);
+      const visual = structuredClone(snapshot.visual_and_rights!);
+      copy.outfitFormulas = copy.outfitFormulas.map((formula) => ({
+        ...formula,
+        audience: { code, label },
+        lookIds: formula.lookIds.map((lookId) => `${lookId}-${code}`),
+      }));
+      visual.looks = visual.looks.map((look) => ({
+        ...look,
+        audience: { code, label },
+        lookId: `${look.lookId}-${code}`,
+      }));
+      return { audience: { code, label }, copy_and_formula: copy, visual_and_rights: visual };
+    };
+    snapshot.audience_channels = [
+      makeChannel("adult_women", "成年女性"),
+      makeChannel("adult_men", "成年男性"),
+    ];
+
+    const checks = evaluateContentPreflight(snapshot, [], "2026-08-02", null);
+
+    expect(checks).toContainEqual(
+      expect.objectContaining({ code: "reference_integrity", status: "failed" }),
+    );
+  });
+
   it("rejects colors that do not belong to the tier's fixed five-element palette", () => {
     const snapshot = completeModules();
     if (snapshot.calendar_algorithm === null) throw new Error("fixture missing calendar module");

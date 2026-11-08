@@ -1,4 +1,5 @@
 import type { FiveApiPaths } from "./api-contract";
+import { isPublicColorBasis } from "@five/api-contract/color-basis";
 import { isReviewedColorCode, reviewedColorPalette, type ReviewedColorCode } from "./color-palette";
 import {
   DEFAULT_PUBLIC_REQUEST_TIMEOUT_MS,
@@ -124,11 +125,13 @@ export interface OutfitPreviewSectionData {
 }
 
 export interface TodayImagePreviewItemData {
+  description?: string;
   categoryLabel: string;
   color: OutfitPreviewColorData;
 }
 
 export interface TodayImagePreviewCardData {
+  audienceLabel?: string;
   aiDisclosure: string | null;
   altText: string;
   assetId: string;
@@ -208,9 +211,17 @@ export interface AttentionSectionData {
 
 export interface DailyDateData {
   content: {
+    colorBasis?: TodayResponse["content"]["colorBasis"];
     calendar: Pick<
       TodayCalendar,
-      "branch" | "dayElement" | "dayElementLabel" | "ganzhiDay" | "lunarDateText" | "weekdayText"
+      | "branch"
+      | "dayElement"
+      | "dayElementLabel"
+      | "ganzhiDay"
+      | "ganzhiYear"
+      | "ganzhiMonth"
+      | "lunarDateText"
+      | "weekdayText"
     >;
     effectiveTo?: TodayResponse["content"]["effectiveTo"];
     fortuneDate: TodayResponse["content"]["fortuneDate"];
@@ -230,6 +241,7 @@ export interface TodayDateData extends DailyDateData {
 }
 
 export interface PublicDailyContentData extends DailyDateData {
+  audience?: "all" | "women" | "men";
   attentionSection: AttentionSectionData | null;
   basis?: TodayBasisData | null;
   ciJiCard: CiJiCardData | null;
@@ -278,6 +290,7 @@ export type LoadTodayResult =
 
 export interface LoadTodayOptions {
   apiOrigin?: string;
+  audience?: "all" | "women" | "men";
   requestId?: string | null;
   timeoutMs?: number;
 }
@@ -1181,6 +1194,7 @@ function toImageItems(value: unknown, formula: ImageFormulaData): ImageItemData 
     items.push({
       categoryLabel: item.categoryLabel,
       color: formulaColor.color,
+      description: item.description,
     });
     tierCodes.add(formulaColor.tierCode);
   }
@@ -1192,7 +1206,6 @@ function toTodayImagePreviewCard(
   value: unknown,
   placement: TodayImagePreviewCardData["placement"],
   formulas: Map<string, ImageFormulaData>,
-  primaryScenarioCode: string | null,
 ): TodayImagePreviewCardData | null {
   const presentation = {
     alternate: { displayLabel: "替代方案", sortOrder: 2 },
@@ -1241,22 +1254,18 @@ function toTodayImagePreviewCard(
     return null;
   }
 
-  if (placement === "alternate" && !imageItems.tierCodes.has("ci_ji")) {
+  if (placement === "alternate" && imageItems.tierCodes.has("ping")) {
     return null;
   }
-  if (
-    placement === "supplemental" &&
-    !imageItems.tierCodes.has("ping") &&
-    value.scenario.code === primaryScenarioCode
-  ) {
-    return null;
-  }
+  // Native and server-selected plans can offer distinct outfits in the same
+  // scenario. Garment colors, identities and formula linkage remain validated.
 
   return {
     ...asset,
     displayLabel: expected.displayLabel,
     formulaId: formula.formulaId,
     items: imageItems.items,
+    audienceLabel: audience.label,
     lookId: value.lookId,
     placement,
     scenarioLabel: value.scenario.label,
@@ -1270,14 +1279,7 @@ function toTodayImagePreviewSectionData(
   decisionContent: DecisionContent,
   tiers: PositiveDecisionCards,
 ): TodayImagePreviewSectionData | null {
-  if (!Array.isArray(content.looks) || content.looks.length < 2 || content.looks.length > 3) {
-    return null;
-  }
-
-  const requiredCount = content.looks.filter(
-    (look) => isRecord(look) && look.requiredForPublish === true,
-  ).length;
-  if (requiredCount !== 2) {
+  if (!Array.isArray(content.looks) || content.looks.length < 1 || content.looks.length > 3) {
     return null;
   }
 
@@ -1292,49 +1294,46 @@ function toTodayImagePreviewSectionData(
   const alternateCandidates = content.looks.filter(
     (look) => isRecord(look) && look.requiredForPublish === true && look.sortOrder === 2,
   );
-  if (primaryCandidates.length !== 1 || alternateCandidates.length !== 1) {
-    return null;
-  }
-
-  const primary = toTodayImagePreviewCard(primaryCandidates[0], "primary", formulas, null);
-  const alternate = toTodayImagePreviewCard(alternateCandidates[0], "alternate", formulas, null);
+  const supplementalCandidates = content.looks.filter(
+    (look) => isRecord(look) && look.requiredForPublish === false && look.sortOrder === 3,
+  );
   if (
-    primary === null ||
-    alternate === null ||
-    primary.lookId === alternate.lookId ||
-    primary.assetId === alternate.assetId ||
-    imageResourceIdentity(primary.url) === imageResourceIdentity(alternate.url)
+    primaryCandidates.length !== 1 ||
+    alternateCandidates.length > 1 ||
+    supplementalCandidates.length > 1 ||
+    (alternateCandidates.length === 0 &&
+      primaryCandidates.length + supplementalCandidates.length !== content.looks.length) ||
+    (alternateCandidates.length === 1 &&
+      content.looks.filter((look) => isRecord(look) && look.requiredForPublish === true).length !==
+        2)
   ) {
     return null;
   }
 
-  const cards = [primary, alternate];
-  if (content.looks.length === 3) {
-    const supplementalCandidates = content.looks.filter(
-      (look) => isRecord(look) && look.requiredForPublish === false && look.sortOrder === 3,
+  const primary = toTodayImagePreviewCard(primaryCandidates[0], "primary", formulas);
+  if (primary === null) return null;
+  const cards = [primary];
+  const unique = (card: TodayImagePreviewCardData) =>
+    !cards.some(
+      (existing) =>
+        existing.lookId === card.lookId ||
+        existing.assetId === card.assetId ||
+        imageResourceIdentity(existing.url) === imageResourceIdentity(card.url),
     );
-    if (supplementalCandidates.length === 1) {
-      const supplemental = toTodayImagePreviewCard(
-        supplementalCandidates[0],
-        "supplemental",
-        formulas,
-        primaryCandidates[0] && isRecord(primaryCandidates[0].scenario)
-          ? String(primaryCandidates[0].scenario.code)
-          : null,
-      );
-      if (
-        supplemental !== null &&
-        !cards.some(
-          (card) =>
-            card.lookId === supplemental.lookId ||
-            card.assetId === supplemental.assetId ||
-            imageResourceIdentity(card.url) === imageResourceIdentity(supplemental.url),
-        )
-      ) {
-        cards.push(supplemental);
-      }
-    }
+  if (alternateCandidates.length === 1) {
+    const alternate = toTodayImagePreviewCard(alternateCandidates[0], "alternate", formulas);
+    if (alternate === null || !unique(alternate)) return null;
+    cards.push(alternate);
   }
+  if (supplementalCandidates.length === 1) {
+    const supplemental = toTodayImagePreviewCard(
+      supplementalCandidates[0],
+      "supplemental",
+      formulas,
+    );
+    if (supplemental !== null && unique(supplemental)) cards.push(supplemental);
+  }
+  if (cards.length < 1) return null;
 
   return {
     cards,
@@ -1412,15 +1411,22 @@ function toDailyDateData(value: unknown): DailyDateData | null {
   const dayElement = calendar.dayElement;
   const dayElementLabel = calendar.dayElementLabel;
   const ganzhiDay = calendar.ganzhiDay;
+  const { ganzhiYear, ganzhiMonth } = calendar;
   const lunarDateText = calendar.lunarDateText;
   const weekdayText = calendar.weekdayText;
+  const colorBasis = value.colorBasis;
 
   if (
     !isPublicFortuneDate(fortuneDate) ||
     !isMember(earthlyBranchNames, branch) ||
     !isMember(dayElements, dayElement) ||
+    (colorBasis !== undefined &&
+      (!isPublicColorBasis(colorBasis) ||
+        (colorBasis.mode === "automatic" && colorBasis.element !== dayElement))) ||
     dayElementLabel !== dayElementLabels[dayElement] ||
     !isNonEmptyString(ganzhiDay) ||
+    (ganzhiYear !== undefined && (!isNonEmptyString(ganzhiYear) || ganzhiYear.length !== 2)) ||
+    (ganzhiMonth !== undefined && (!isNonEmptyString(ganzhiMonth) || ganzhiMonth.length !== 2)) ||
     !ganzhiDay.endsWith(branch) ||
     !isNonEmptyString(lunarDateText) ||
     !isNonEmptyString(weekdayText)
@@ -1430,11 +1436,14 @@ function toDailyDateData(value: unknown): DailyDateData | null {
 
   return {
     content: {
+      ...(colorBasis === undefined ? {} : { colorBasis }),
       calendar: {
         branch,
         dayElement,
         dayElementLabel: dayElementLabels[dayElement],
         ganzhiDay,
+        ...(ganzhiYear === undefined ? {} : { ganzhiYear }),
+        ...(ganzhiMonth === undefined ? {} : { ganzhiMonth }),
         lunarDateText,
         weekdayText,
       },
@@ -1515,6 +1524,13 @@ export function parsePublicDailyContent(
   if (!isRecord(value)) {
     return null;
   }
+  if (
+    value.audience !== undefined &&
+    value.audience !== "all" &&
+    value.audience !== "women" &&
+    value.audience !== "men"
+  )
+    return null;
 
   const dateData = toDailyDateData(value);
   if (dateData === null) {
@@ -1580,6 +1596,7 @@ export function parsePublicDailyContent(
 
   return {
     ...dateData,
+    ...(value.audience === undefined ? {} : { audience: value.audience }),
     attentionSection,
     ...(basis === null ? {} : { basis }),
     ...(share === null ? {} : { share }),
@@ -1868,6 +1885,7 @@ type TodayHttpResult =
 
 async function requestToday({
   apiOrigin = getPublicApiOrigin(),
+  audience,
   requestId,
   timeoutMs = DEFAULT_PUBLIC_REQUEST_TIMEOUT_MS,
 }: LoadTodayOptions): Promise<TodayHttpResult> {
@@ -1875,7 +1893,9 @@ async function requestToday({
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const endpoint = new URL("/api/v1/today", apiOrigin).toString();
+    const url = new URL("/api/v1/today", apiOrigin);
+    if (audience !== undefined) url.searchParams.set("audience", audience);
+    const endpoint = url.toString();
     const response = await fetch(endpoint, {
       cache: "no-store",
       headers: {

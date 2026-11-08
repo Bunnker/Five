@@ -568,6 +568,7 @@ const outfitPreviewSection = {
 const imagePreviewSection = {
   cards: [
     {
+      audienceLabel: "成年女性",
       aiDisclosure: "AI 生成穿搭示意图",
       altText: "红色上衣、绿色下装和白色配饰的通勤穿搭",
       assetId: "asset-look-main-cover",
@@ -575,9 +576,21 @@ const imagePreviewSection = {
       formulaId: "formula-triple-01",
       height: 1600,
       items: [
-        { categoryLabel: "上衣", color: { colorCode: "red", name: "红色" } },
-        { categoryLabel: "下装", color: { colorCode: "green", name: "绿色" } },
-        { categoryLabel: "鞋包/配饰", color: { colorCode: "white", name: "白色" } },
+        {
+          categoryLabel: "上衣",
+          color: { colorCode: "red", name: "红色" },
+          description: "红色简洁上衣",
+        },
+        {
+          categoryLabel: "下装",
+          color: { colorCode: "green", name: "绿色" },
+          description: "低饱和绿色下装",
+        },
+        {
+          categoryLabel: "鞋包/配饰",
+          color: { colorCode: "white", name: "白色" },
+          description: "白色小面积点缀",
+        },
       ],
       lookId: "look-triple-01",
       mediaType: "image/webp",
@@ -589,6 +602,7 @@ const imagePreviewSection = {
       width: 1200,
     },
     {
+      audienceLabel: "成年女性",
       aiDisclosure: "AI 生成穿搭示意图",
       altText: "橙色上衣和湖蓝下装的日常穿搭",
       assetId: "asset-look-alternate-cover",
@@ -596,8 +610,16 @@ const imagePreviewSection = {
       formulaId: "formula-dual-01",
       height: 1600,
       items: [
-        { categoryLabel: "上衣", color: { colorCode: "orange", name: "橙色" } },
-        { categoryLabel: "下装", color: { colorCode: "lake_blue", name: "湖蓝" } },
+        {
+          categoryLabel: "上衣",
+          color: { colorCode: "orange", name: "橙色" },
+          description: "橙色上衣",
+        },
+        {
+          categoryLabel: "下装",
+          color: { colorCode: "lake_blue", name: "湖蓝" },
+          description: "湖蓝下装",
+        },
       ],
       lookId: "look-dual-01",
       mediaType: "image/webp",
@@ -609,6 +631,7 @@ const imagePreviewSection = {
       width: 1200,
     },
     {
+      audienceLabel: "成年女性",
       aiDisclosure: null,
       altText: "红橙同色系日常穿搭",
       assetId: "asset-look-supplemental-cover",
@@ -616,8 +639,16 @@ const imagePreviewSection = {
       formulaId: "formula-mono-01",
       height: 1600,
       items: [
-        { categoryLabel: "上衣", color: { colorCode: "orange", name: "橙色" } },
-        { categoryLabel: "下装", color: { colorCode: "red", name: "红色" } },
+        {
+          categoryLabel: "上衣",
+          color: { colorCode: "orange", name: "橙色" },
+          description: "橙色上衣",
+        },
+        {
+          categoryLabel: "下装",
+          color: { colorCode: "red", name: "红色" },
+          description: "红色下装",
+        },
       ],
       lookId: "look-mono-01",
       mediaType: "image/webp",
@@ -1243,6 +1274,15 @@ describe("loadToday", () => {
     ]);
   });
 
+  it("passes an explicit audience to the today endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(readyResponse(apiTodayResponse));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loadTodayResult({ apiOrigin: "http://backend.test:3100", audience: "men" });
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("http://backend.test:3100/api/v1/today?audience=men");
+  });
+
   it("preserves the published day branch and rejects inconsistent calendar fields", async () => {
     const result = await loadFrom(apiTodayResponse);
     expect(result?.content.calendar).toHaveProperty("branch", "寅");
@@ -1573,6 +1613,28 @@ describe("loadToday", () => {
     });
   });
 
+  it("retains a distinct third outfit with the same scenario, matching the native client", async () => {
+    const response = structuredClone(apiTodayResponse);
+    response.content.looks = response.content.looks.map((look) =>
+      look.lookId === supplementalLook.lookId ? { ...look, scenario: mainLook.scenario } : look,
+    );
+    response.content.outfitFormulas = response.content.outfitFormulas.map((formula) =>
+      formula.formulaId === supplementalLook.formulaId
+        ? { ...formula, scenario: mainLook.scenario }
+        : formula,
+    );
+    const result = await loadFrom(response);
+    expect(result?.imagePreviewSection?.cards).toHaveLength(3);
+    expect(result?.imagePreviewSection?.cards[2]?.lookId).toBe(supplementalLook.lookId);
+  });
+
+  it("preserves server-provided ganzhi year and month without deriving them in the client", async () => {
+    const response = structuredClone(apiTodayResponse);
+    Object.assign(response.content.calendar, { ganzhiYear: "丙午", ganzhiMonth: "丁酉" });
+    const result = await loadFrom(response);
+    expect(result?.content.calendar).toMatchObject({ ganzhiYear: "丙午", ganzhiMonth: "丁酉" });
+  });
+
   it("omits an invalid supplemental image without leaving a blank third card", async () => {
     const result = await loadFrom({
       ...apiTodayResponse,
@@ -1698,24 +1760,6 @@ describe("loadToday", () => {
       },
     ],
     [
-      "backup without a ci_ji color",
-      {
-        looks: [
-          mainLook,
-          {
-            ...alternateLook,
-            formulaId: monoFormula.formulaId,
-            items: [alternateLook.items[0], { ...alternateLook.items[1], colorCode: "red" }],
-          },
-        ],
-        outfitFormulas: outfitFormulas.map((formula) =>
-          formula.kind === "mono"
-            ? { ...formula, lookIds: [...formula.lookIds, alternateLook.lookId] }
-            : formula,
-        ),
-      },
-    ],
-    [
       "primary image missing a formula tier",
       {
         looks: [
@@ -1828,6 +1872,33 @@ describe("loadToday", () => {
       expect(result?.basis).toEqual(basisData);
     },
   );
+
+  it("keeps a distinct all-great-color alternative visible after date publication", async () => {
+    const result = await loadFrom({
+      ...apiTodayResponse,
+      content: {
+        ...apiTodayResponse.content,
+        looks: [
+          mainLook,
+          {
+            ...alternateLook,
+            formulaId: monoFormula.formulaId,
+            scenario: monoFormula.scenario,
+            items: alternateLook.items.map((item) => ({ ...item, colorCode: "red" })),
+          },
+        ],
+        outfitFormulas: outfitFormulas.map((formula) => ({
+          ...formula,
+          lookIds:
+            formula.kind === "mono"
+              ? [alternateLook.lookId]
+              : formula.lookIds.filter((id) => id !== alternateLook.lookId),
+        })),
+      },
+    });
+    expect(result?.imagePreviewSection?.cards).toHaveLength(2);
+    expect(result?.imagePreviewSection?.cards[1]?.lookId).toBe(alternateLook.lookId);
+  });
 
   it.each([
     ["missing da_ji", otherTiers],

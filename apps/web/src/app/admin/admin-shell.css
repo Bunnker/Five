@@ -1,0 +1,340 @@
+.admin-root.admin-root--ojo {
+  --admin-canvas: #f8fafc;
+  --admin-paper: #ffffff;
+  --admin-panel: #ffffff;
+  --admin-ink: #0f172a;
+  --admin-muted: #475569;
+  --admin-line: #e2e8f0;
+  --admin-pine: #0f766e;
+  --admin-pine-deep: #0f172a;
+  --admin-safe: #166534;
+  --admin-danger: #991b1b;
+  --admin-danger-soft: #fef2f2;
+  --admin-sand: #92400e;
+  --admin-font:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  padding: 0;
+  background: var(--admin-canvas);
+}
+
+.admin-root.admin-root--ojo .admin-frame {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-rows: 64px 1fr auto;
+  width: 100%;
+  min-height: 100svh;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--admin-canvas);
+  box-shadow: none;
+}
+
+.admin-root.admin-root--ojo .admin-workbench-shell {
+  display: contents;
+}
+
+.admin-root.admin-root--ojo .admin-masthead {
+  grid-column: 2;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--admin-line);
+  background: var(--admin-paper);
+  color: var(--admin-ink);
+  font-family: var(--admin-font);
+}
+
+.admin-root.admin-root--ojo .admin-main {
+  grid-column: 2;
+  min-width: 0;
+  margin: 0;
+  padding: 24px;
+}
+
+.admin-root.admin-root--ojo .admin-footer {
+  grid-column: 2;
+  padding: 12px 24px;
+  color: var(--admin-muted);
+  border-top: 1px solid var(--admin-line);
+  background: var(--admin-canvas);
+}
+
+.admin-root.admin-root--ojo .admin-sidebar {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  position: sticky;
+  top: 0;
+  display: block;
+  align-self: start;
+  height: 100svh;
+  min-height: 0;
+  padding: 0 12px 20px;
+  overflow-y: auto;
+  border: 0;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: var(--admin-font);
+}
+
+.admin-root.admin-root--ojo .admin-sidebar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88px;
+  margin-bottom: 12px;
+  padding: 12px 8px;
+  border-bottom: 1px solid #334155;
+}
+
+.admin-root.admin-root--ojo .admin-shell-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: #f8fafc;
+  text-decoration: none;
+}
+.admin-shell-brand > span:first-child {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  background: #0f766e;
+  font-size: 18px;
+}
+.admin-shell-brand strong {
+  display: block;
+  font-size: 15px;
+}
+.admin-shell-brand small {
+  display: block;
+  margin-top: 4px;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+.admin-root.admin-root--ojo .admin-primary-nav--sidebar,
+.admin-root.admin-root--ojo .admin-primary-nav__items {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  min-height: 0;
+}
+
+.admin-root.admin-root--ojo .admin-primary-nav__link,
+.admin-root.admin-root--ojo .admin-more-nav summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 14px;
+  text-decoration: none;
+}
+.admin-root.admin-root--ojo .admin-primary-nav__link[aria-current="page"] {
+  border-color: #0f766e;
+  background: #0f766e;
+  color: #ffffff;
+}
+.admin-root.admin-root--ojo .admin-primary-nav__link:hover,
+.admin-root.admin-root--ojo .admin-more-nav summary:hover {
+  background: #334155;
+  color: #ffffff;
+}
+.admin-root.admin-root--ojo .admin-primary-nav__icon {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+.admin-root.admin-root--ojo .admin-primary-nav__icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.admin-root.admin-root--ojo .admin-more-nav {
+  width: 100%;
+  margin-top: 12px;
+}
+.admin-root.admin-root--ojo .admin-more-nav > div {
+  position: static;
+  display: grid;
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 8px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #1e293b;
+  box-shadow: none;
+}
+.admin-root.admin-root--ojo .admin-more-nav:not([open]) > div {
+  display: none;
+}
+.admin-root.admin-root--ojo .admin-more-nav a,
+.admin-root.admin-root--ojo .admin-more-nav__action {
+  min-height: 44px;
+  padding: 10px 8px;
+  color: #f1f5f9;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+}
+.admin-root.admin-root--ojo .admin-more-nav a:hover,
+.admin-root.admin-root--ojo .admin-more-nav__action:hover {
+  background: #334155;
+}
+.admin-root.admin-root--ojo .admin-more-nav__account,
+.admin-root.admin-root--ojo .admin-sidebar-operator {
+  color: #cbd5e1;
+}
+.admin-root.admin-root--ojo .admin-sidebar-operator {
+  margin-top: 20px;
+  border-color: #334155;
+}
+.admin-root.admin-root--ojo .admin-more-nav__error {
+  color: #fecaca;
+}
+
+.admin-root.admin-root--ojo .admin-location {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  font-size: 14px;
+}
+.admin-location > span:first-child {
+  color: var(--admin-muted);
+}
+.admin-root.admin-root--ojo .admin-public-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  color: var(--admin-ink);
+  white-space: nowrap;
+  text-decoration: none;
+  font-size: 13px;
+}
+.admin-root.admin-root--ojo .admin-menu-open,
+.admin-root.admin-root--ojo .admin-menu-close {
+  display: none;
+}
+.admin-shell-login-brand {
+  color: var(--admin-ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+.admin-root.admin-root--ojo[data-navigation="false"] .admin-frame {
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin-root.admin-root--ojo[data-navigation="false"]
+  :is(.admin-masthead, .admin-main, .admin-footer) {
+  grid-column: 1;
+}
+.admin-root.admin-root--ojo[data-navigation="false"] .admin-location {
+  display: none;
+}
+
+.admin-root.admin-root--ojo :is(.admin-sidebar, .admin-masthead) :focus-visible {
+  outline: 2px solid #5eead4;
+  outline-offset: 2px;
+}
+
+.admin-root.admin-root--ojo .admin-masthead :focus-visible {
+  outline-color: #0f766e;
+}
+
+@media (max-width: 900px) {
+  .admin-root.admin-root--ojo .admin-frame {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-root.admin-root--ojo :is(.admin-masthead, .admin-main, .admin-footer) {
+    grid-column: 1;
+  }
+  .admin-root.admin-root--ojo .admin-masthead {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .admin-root.admin-root--ojo .admin-main {
+    padding: 16px;
+  }
+  .admin-root.admin-root--ojo .admin-sidebar {
+    position: fixed;
+    z-index: 100;
+    inset: 0 auto 0 0;
+    width: min(300px, calc(100vw - 44px));
+    transform: translateX(-100%);
+    visibility: hidden;
+  }
+  .admin-root.admin-root--ojo .admin-sidebar[data-open="true"] {
+    transform: translateX(0);
+    visibility: visible;
+  }
+  .admin-root.admin-root--ojo .admin-menu-open,
+  .admin-root.admin-root--ojo .admin-menu-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+  }
+  .admin-menu-open svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+  }
+  .admin-menu-close {
+    font-size: 26px;
+  }
+  .admin-menu-backdrop {
+    position: fixed;
+    z-index: 90;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: rgb(15 23 42 / 55%);
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-root.admin-root--ojo .admin-main {
+    padding: 12px;
+  }
+  .admin-root.admin-root--ojo .admin-location > span:first-child,
+  .admin-root.admin-root--ojo .admin-location > span[aria-hidden] {
+    display: none;
+  }
+  .admin-root.admin-root--ojo .admin-location {
+    font-size: 14px;
+  }
+  .admin-root.admin-root--ojo .admin-public-link {
+    padding: 8px;
+    font-size: 12px;
+  }
+}

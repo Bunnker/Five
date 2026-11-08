@@ -5,7 +5,7 @@ import type {
   DecisionCardData,
   OutfitPreviewSectionData,
   PingCardData,
-  TodayPageData,
+  PublicDailyContentData,
 } from "./today";
 
 interface ColorGuideCard<Tier> {
@@ -32,7 +32,7 @@ function findOutfitHrefForTier(
   );
 }
 
-export function toColorGuideData(today: TodayPageData | null): ColorGuideData | null {
+export function toColorGuideData(today: PublicDailyContentData | null): ColorGuideData | null {
   if (
     today === null ||
     today.daJiCard === null ||

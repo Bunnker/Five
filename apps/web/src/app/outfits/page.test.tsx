@@ -1,17 +1,16 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LookDetailData } from "../../lib/look-detail";
 import type { TodayPageData } from "../../lib/today";
 import OutfitsPage from "./page";
 
-const { analyticsReporterMock, headersMock, loadLookDetailMock, loadTodayMock } = vi.hoisted(
+const { analyticsReporterMock, headersMock, loadLookDetailMock, loadDailyMock } = vi.hoisted(
   () => ({
     analyticsReporterMock: vi.fn(),
     headersMock: vi.fn(),
     loadLookDetailMock: vi.fn(),
-    loadTodayMock: vi.fn(),
+    loadDailyMock: vi.fn(),
   }),
 );
 
@@ -19,14 +18,7 @@ vi.mock("next/headers", () => ({
   headers: headersMock,
 }));
 
-vi.mock("../../components/public-content-boundary-guard", () => ({
-  PublicContentBoundaryGuard: ({ children }: { children: ReactNode }) => children,
-}));
-
-vi.mock("../../lib/today", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../lib/today")>()),
-  loadToday: loadTodayMock,
-}));
+vi.mock("../../lib/daily", () => ({ loadDaily: loadDailyMock }));
 
 vi.mock("../../lib/look-detail", () => ({
   loadLookDetail: loadLookDetailMock,
@@ -299,10 +291,10 @@ describe("OutfitsPage", () => {
     headersMock.mockReset();
     analyticsReporterMock.mockReset();
     loadLookDetailMock.mockReset();
-    loadTodayMock.mockReset();
+    loadDailyMock.mockReset();
     headersMock.mockResolvedValue(new Headers({ "x-request-id": "request-issue-15" }));
     loadLookDetailMock.mockResolvedValue({ detail: lookDetail, status: "ready" });
-    loadTodayMock.mockResolvedValue(today);
+    loadDailyMock.mockResolvedValue(today);
   });
 
   it("shows mono, dual and triple sections with reviewed images and versioned detail links", async () => {
@@ -315,9 +307,13 @@ describe("OutfitsPage", () => {
     });
     render(result);
 
-    expect(loadTodayMock).toHaveBeenCalledWith({ requestId: "request-issue-15" });
-    expect(screen.getByRole("heading", { level: 1, name: "今日怎么搭" })).toBeVisible();
-    expect(screen.getByText("2026-07-15 · 当天已审核方案")).toBeVisible();
+    expect(loadDailyMock).toHaveBeenCalledWith({
+      fortuneDate: "2026-07-15",
+      expectedContentVersion: "fd-20260715-r1",
+      requestId: "request-issue-15",
+    });
+    expect(screen.getByRole("heading", { level: 1, name: "当日穿搭示范" })).toBeVisible();
+    expect(screen.getByText("2026-07-15")).toBeVisible();
 
     const mono = screen.getByRole("region", { name: "单色 · 红色同色系" });
     const dual = screen.getByRole("region", { name: "双色 · 橙绿双色" });
@@ -444,8 +440,8 @@ describe("OutfitsPage", () => {
       lookId: "look-triple-01",
       requestId: "request-issue-15",
     });
-    expect(screen.getByRole("heading", { level: 1, name: "木日通勤主方案" })).toBeVisible();
-    expect(screen.getByText("2026-07-15 · 通勤")).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "穿搭详情" })).toBeVisible();
+    expect(screen.getByText("2026-07-15")).toBeVisible();
     expect(screen.getByRole("article", { name: "木日通勤主方案" })).toHaveAttribute(
       "data-content-version",
       "fd-20260715-r1",
@@ -480,7 +476,7 @@ describe("OutfitsPage", () => {
     expect(items).toHaveTextContent("针织上衣");
     expect(items).toHaveTextContent("直筒长裤");
     expect(items).toHaveTextContent("小包或耳饰");
-    expect(screen.getByRole("region", { name: "配饰替代" })).toHaveTextContent(
+    expect(screen.getByRole("region", { name: "替换灵感" })).toHaveTextContent(
       "没有白色包时，可以换成白色耳饰或手机壳。",
     );
     expect(screen.getByText("三色比例已由维护者确认。")).toBeVisible();
@@ -490,9 +486,9 @@ describe("OutfitsPage", () => {
       "href",
       "/share?fortuneDate=2026-07-15&expectedContentVersion=fd-20260715-r1&channelId=organic",
     );
-    expect(screen.getByRole("link", { name: "查看其他搭配" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "返回所选日期 →" })).toHaveAttribute(
       "href",
-      "/outfits?fortuneDate=2026-07-15&expectedContentVersion=fd-20260715-r1&formulaId=formula-triple-01",
+      "/daily/2026-07-15?expectedContentVersion=fd-20260715-r1",
     );
     expect(screen.queryByText(/收藏|登录|拍照试搭|购买|商品|即将上线/u)).not.toBeInTheDocument();
     expect(analyticsReporterMock).toHaveBeenCalledWith({
@@ -623,7 +619,7 @@ describe("OutfitsPage", () => {
   });
 
   it("keeps all text formulas and the other reviewed images when one formula has no image", async () => {
-    loadTodayMock.mockResolvedValue({
+    loadDailyMock.mockResolvedValue({
       ...today,
       imagePreviewSection: {
         cards: today.imagePreviewSection.cards.filter(
@@ -654,7 +650,7 @@ describe("OutfitsPage", () => {
   });
 
   it("does not mix images from an older content version into current formulas", async () => {
-    loadTodayMock.mockResolvedValue({
+    loadDailyMock.mockResolvedValue({
       ...today,
       imagePreviewSection: {
         ...today.imagePreviewSection,
@@ -676,7 +672,7 @@ describe("OutfitsPage", () => {
   });
 
   it("uses the highest-priority reviewed image when one formula has multiple looks", async () => {
-    loadTodayMock.mockResolvedValue({
+    loadDailyMock.mockResolvedValue({
       ...today,
       imagePreviewSection: {
         cards: [
@@ -723,7 +719,7 @@ describe("OutfitsPage", () => {
   });
 
   it("describes a temporary loading failure without claiming the content changed", async () => {
-    loadTodayMock.mockResolvedValue(null);
+    loadDailyMock.mockResolvedValue(null);
 
     const result = await OutfitsPage({
       searchParams: Promise.resolve({

@@ -52,6 +52,7 @@ const lifecycleService = {
 const productionService = {
   ensureDay: vi.fn(),
   list: vi.fn(),
+  requestImageSlotGeneration: vi.fn(),
 } as unknown as ContentProductionService;
 
 const releaseService = {
@@ -329,6 +330,106 @@ describe("admin content HTTP", () => {
       requestId: "content-production-create",
     });
   });
+
+  it.each([
+    { audiences: [{ code: "adult_women", label: "成年女性" }] },
+    {
+      audiences: [
+        { code: "adult_women", label: "成年女性" },
+        { code: "adult_men", label: "成年男性" },
+      ],
+    },
+  ])(
+    "forwards explicitly chosen production channels $audiences and preserves the service conflict",
+    async ({ audiences }) => {
+      vi.mocked(productionService.ensureDay).mockResolvedValue({ kind: "idempotency_conflict" });
+      const response = await app.inject({
+        headers: {
+          ...protectedWriteHeaders,
+          "idempotency-key": "generate-explicit-channels",
+          "x-request-id": "production-explicit-channels",
+        },
+        method: "POST",
+        payload: { fortuneDate: "2026-08-02", audiences },
+        url: "/admin/api/v1/daily-content-productions",
+      });
+      expect(response.statusCode).toBe(409);
+      expect(productionService.ensureDay).toHaveBeenCalledWith({
+        actorId: "admin-1",
+        audiences,
+        fortuneDate: "2026-08-02",
+        idempotencyKey: "generate-explicit-channels",
+        requestId: "production-explicit-channels",
+      });
+    },
+  );
+
+  it.each(["unknown", "adult_unisex", "adult_general", "men"])(
+    "rejects unsupported production channel %s before calling the service",
+    async (code) => {
+      const response = await app.inject({
+        headers: { ...protectedWriteHeaders, "idempotency-key": "generate-unsupported-channel" },
+        method: "POST",
+        payload: { fortuneDate: "2026-08-02", audiences: [{ code, label: "请求频道" }] },
+        url: "/admin/api/v1/daily-content-productions",
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ error: { code: "INVALID_ARGUMENT" } });
+      expect(productionService.ensureDay).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([{ audience: undefined }, { audience: { code: "adult_men", label: "成年男性" } }])(
+    "forwards a retry only to the explicitly selected audience $audience",
+    async ({ audience }) => {
+      vi.mocked(productionService.requestImageSlotGeneration).mockResolvedValue({
+        kind: "idempotency_conflict",
+      });
+      const selected = audience === undefined ? {} : { audience };
+      const response = await app.inject({
+        headers: {
+          ...protectedWriteHeaders,
+          "if-match": '"draft:7"',
+          "idempotency-key": "regenerate-explicit-channel",
+          "x-request-id": "retry-explicit-channel",
+        },
+        method: "POST",
+        payload: { reason: "重新准备所选主图", ...selected },
+        url: "/admin/api/v1/daily-content-productions/2026-08-02/drafts/draft-1/image-slots/required_primary/regenerate",
+      });
+      expect(response.statusCode).toBe(409);
+      expect(productionService.requestImageSlotGeneration).toHaveBeenCalledWith({
+        actorId: "admin-1",
+        ...selected,
+        draftId: "draft-1",
+        expectedDraftRevision: 7,
+        fortuneDate: "2026-08-02",
+        idempotencyKey: "regenerate-explicit-channel",
+        imageSlot: "required_primary",
+        reason: "重新准备所选主图",
+        requestId: "retry-explicit-channel",
+      });
+    },
+  );
+
+  it.each(["unknown", "adult_unisex", "adult_general", "men"])(
+    "rejects unsupported retry channel %s before calling the service",
+    async (code) => {
+      const response = await app.inject({
+        headers: {
+          ...protectedWriteHeaders,
+          "if-match": '"draft:7"',
+          "idempotency-key": "retry-unsupported-channel",
+        },
+        method: "POST",
+        payload: { reason: "重新准备主图", audience: { code, label: "请求频道" } },
+        url: "/admin/api/v1/daily-content-productions/2026-08-02/drafts/draft-1/image-slots/required_primary/regenerate",
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ error: { code: "INVALID_ARGUMENT" } });
+      expect(productionService.requestImageSlotGeneration).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns 404 when the requested copy source does not exist", async () => {
     vi.mocked(lifecycleService.createDraft).mockResolvedValue({ kind: "source_not_found" });

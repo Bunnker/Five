@@ -1,4 +1,5 @@
 import type { components } from "@five/api-contract";
+import { isContractSchema } from "@five/api-contract/outfit-library";
 
 export { isDraftModuleCode as isModuleCode, isDraftModuleUpdate } from "@five/api-contract/runtime";
 
@@ -63,9 +64,10 @@ export function isGenerateDailyContentRequest(
   value: unknown,
 ): value is components["schemas"]["GenerateDailyContentRequest"] {
   return (
-    hasExactlyKeys(value, ["fortuneDate"]) &&
-    typeof value.fortuneDate === "string" &&
-    isFortuneDate(value.fortuneDate)
+    isContractSchema("GenerateDailyContentRequest", value) &&
+    isFortuneDate(value.fortuneDate) &&
+    (value.audiences === undefined ||
+      new Set(value.audiences.map((audience) => audience.code)).size === value.audiences.length)
   );
 }
 
@@ -76,16 +78,38 @@ export function isDailyImageSlot(value: unknown): value is components["schemas"]
 export function isRequestImageSlotGenerationRequest(
   value: unknown,
 ): value is components["schemas"]["RequestImageSlotGenerationRequest"] {
-  return hasExactlyKeys(value, ["reason"]) && isNonBlankBoundedText(value.reason, 500);
+  return isContractSchema("RequestImageSlotGenerationRequest", value);
 }
 
 export function isSelectDraftImageAssetRequest(
   value: unknown,
 ): value is components["schemas"]["SelectDraftImageAssetRequest"] {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  if (
+    keys.some((key) => key !== "imageSlot" && key !== "reason" && key !== "audience") ||
+    !keys.includes("imageSlot") ||
+    !keys.includes("reason")
+  ) {
+    return false;
+  }
+  const request = value as Record<string, unknown>;
   return (
-    hasExactlyKeys(value, ["imageSlot", "reason"]) &&
-    isDailyImageSlot(value.imageSlot) &&
-    isNonBlankBoundedText(value.reason, 500)
+    isDailyImageSlot(request.imageSlot) &&
+    isNonBlankBoundedText(request.reason, 500) &&
+    (request.audience === undefined || isImageAudience(request.audience))
+  );
+}
+
+function isImageAudience(value: unknown): value is components["schemas"]["Audience"] {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  if (!hasExactlyKeys(value, ["code", "label"])) return false;
+  return (
+    (value.code === "adult_general" ||
+      value.code === "adult_men" ||
+      value.code === "adult_unisex" ||
+      value.code === "adult_women") &&
+    isBoundedText(value.label, 1, 32)
   );
 }
 

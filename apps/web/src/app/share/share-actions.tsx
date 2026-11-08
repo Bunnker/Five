@@ -9,16 +9,17 @@ import type { FiveApiPaths } from "../../lib/api-contract";
 type PosterJobRequest =
   FiveApiPaths["/api/v1/poster-jobs"]["post"]["requestBody"]["content"]["application/json"];
 
-type ShareActionsProps = Pick<PosterJobRequest, "channelId" | "fortuneDate"> & {
+type ShareActionsProps = Pick<PosterJobRequest, "audience" | "channelId" | "fortuneDate"> & {
   contentVersion: PosterJobRequest["expectedContentVersion"];
 };
 
 function buildDailyLandingPath({
+  audience,
   channelId,
   contentVersion,
   fortuneDate,
   referralId,
-}: Pick<ShareActionsProps, "contentVersion" | "fortuneDate"> & {
+}: Pick<ShareActionsProps, "audience" | "contentVersion" | "fortuneDate"> & {
   channelId: string;
   referralId: string | null;
 }): string {
@@ -26,6 +27,7 @@ function buildDailyLandingPath({
     channelId,
     expectedContentVersion: contentVersion,
   });
+  if (audience !== undefined) searchParams.set("audience", audience);
   if (referralId !== null) {
     searchParams.set("referralId", referralId);
   }
@@ -75,7 +77,7 @@ function isWechatBrowser(): boolean {
   return /MicroMessenger/iu.test(navigator.userAgent);
 }
 
-export function ShareActions({ contentVersion, fortuneDate }: ShareActionsProps) {
+export function ShareActions({ audience, contentVersion, fortuneDate }: ShareActionsProps) {
   const [manualLandingUrl, setManualLandingUrl] = useState<string | null>(null);
   const [wechatDailyPath, setWechatDailyPath] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -83,6 +85,7 @@ export function ShareActions({ contentVersion, fortuneDate }: ShareActionsProps)
   function createShareIntent(): string {
     const referralId = generateAnalyticsReferralId();
     const landingPath = buildDailyLandingPath({
+      audience,
       channelId: "user_share",
       contentVersion,
       fortuneDate,

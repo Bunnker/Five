@@ -1,4 +1,9 @@
-import type { AttentionGroupData, DecisionCardData, TodayBasisData, TodayPageData } from "./today";
+import type {
+  AttentionGroupData,
+  DecisionCardData,
+  TodayBasisData,
+  PublicDailyContentData,
+} from "./today";
 
 export type BasisTierData = AttentionGroupData | DecisionCardData;
 
@@ -6,23 +11,12 @@ export interface BasisGuideData {
   basis: TodayBasisData;
   contentVersion: string;
   dayElementLabel: string;
-  steps: [
-    {
-      description: string;
-      label: "今日干支";
-      value: string;
-    },
-    {
-      description: string;
-      label: "日柱地支";
-      value: string;
-    },
-    {
-      description: string;
-      label: "当日五行";
-      value: string;
-    },
-  ];
+  colorBasis?: PublicDailyContentData["content"]["colorBasis"];
+  steps: Array<{
+    description: string;
+    label: "今日干支" | "日柱地支" | "当日五行" | "历法日五行" | "人工配色依据";
+    value: string;
+  }>;
   tiers: [
     DecisionCardData,
     DecisionCardData,
@@ -32,7 +26,7 @@ export interface BasisGuideData {
   ];
 }
 
-export function toBasisGuideData(today: TodayPageData | null): BasisGuideData | null {
+export function toBasisGuideData(today: PublicDailyContentData | null): BasisGuideData | null {
   if (
     today === null ||
     today.basis === null ||
@@ -41,12 +35,14 @@ export function toBasisGuideData(today: TodayPageData | null): BasisGuideData | 
     today.ciJiCard === null ||
     today.pingCard === null ||
     today.attentionSection === null ||
-    today.basis.steps.length !== 3
+    today.basis.steps.length !== (today.content.colorBasis?.mode === "manual" ? 4 : 3)
   ) {
     return null;
   }
 
   const { branch, dayElementLabel, ganzhiDay } = today.content.calendar;
+  const manualBasis =
+    today.content.colorBasis?.mode === "manual" ? today.content.colorBasis : undefined;
   const versions = [
     today.basis.contentVersion,
     today.daJiCard.contentVersion,
@@ -59,7 +55,8 @@ export function toBasisGuideData(today: TodayPageData | null): BasisGuideData | 
     !today.basis.steps[0].includes(ganzhiDay) ||
     !today.basis.steps[1].includes(branch) ||
     !today.basis.steps[2].includes(branch) ||
-    !today.basis.steps[2].includes(dayElementLabel)
+    !today.basis.steps[2]!.includes(dayElementLabel) ||
+    (manualBasis !== undefined && !today.basis.steps[3]?.includes(manualBasis.elementLabel))
   ) {
     return null;
   }
@@ -68,6 +65,7 @@ export function toBasisGuideData(today: TodayPageData | null): BasisGuideData | 
     basis: today.basis,
     contentVersion: today.basis.contentVersion,
     dayElementLabel,
+    ...(manualBasis === undefined ? {} : { colorBasis: manualBasis }),
     steps: [
       {
         description: today.basis.steps[0],
@@ -81,9 +79,18 @@ export function toBasisGuideData(today: TodayPageData | null): BasisGuideData | 
       },
       {
         description: today.basis.steps[2],
-        label: "当日五行",
+        label: manualBasis ? "历法日五行" : "当日五行",
         value: `${dayElementLabel}日`,
       },
+      ...(manualBasis
+        ? [
+            {
+              label: "人工配色依据" as const,
+              value: manualBasis.elementLabel,
+              description: today.basis.steps[3]!,
+            },
+          ]
+        : []),
     ],
     tiers: [
       today.daJiCard,

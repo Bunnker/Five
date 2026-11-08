@@ -10,6 +10,8 @@ const { headersMock, loadTodayMock } = vi.hoisted(() => ({
   loadTodayMock: vi.fn(),
 }));
 
+vi.mock("../../lib/daily", () => ({ loadDaily: loadTodayMock }));
+
 vi.mock("next/headers", () => ({
   headers: headersMock,
 }));
@@ -218,7 +220,11 @@ describe("ColorsPage", () => {
   it("shows all five tiers for the served next-day content after 18:00", async () => {
     render(await ColorsPage({ searchParams: Promise.resolve(validSearchParams) }));
 
-    expect(loadTodayMock).toHaveBeenCalledWith({ requestId: "request-colors-page" });
+    expect(loadTodayMock).toHaveBeenCalledWith({
+      fortuneDate: "2026-07-15",
+      expectedContentVersion: contentVersion,
+      requestId: "request-colors-page",
+    });
     expect(screen.getByRole("heading", { level: 1, name: "完整颜色建议" })).toBeVisible();
     const daJi = screen.getByRole("article", { name: "今日优先" });
     const ciJi = screen.getByRole("article", { name: "稳妥选择" });
@@ -263,7 +269,10 @@ describe("ColorsPage", () => {
       "data-content-version",
       contentVersion,
     );
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
+      "href",
+      "/daily/2026-07-15",
+    );
   });
 
   it.each([
@@ -278,7 +287,10 @@ describe("ColorsPage", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent(title);
     expect(screen.queryByRole("heading", { name: "今日优先" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
+      "href",
+      _status === "invalid" ? "/" : "/daily/2026-07-15",
+    );
   });
 
   it("shows unavailable when the current content cannot be loaded", async () => {
@@ -297,9 +309,9 @@ describe("ColorsPage", () => {
       }),
     );
 
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
       "href",
-      "/?channelId=wechat_official",
+      "/daily/2026-07-15?channelId=wechat_official",
     );
     for (const link of screen.getAllByRole("link", { name: /查看.*穿法|看看怎么搭/u })) {
       expect(
@@ -316,7 +328,10 @@ describe("ColorsPage", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent("暂时找不到这份颜色建议");
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
+      "href",
+      "/daily/2026-07-15",
+    );
   });
 
   it("does not mix color cards with outfit links from another content version", async () => {

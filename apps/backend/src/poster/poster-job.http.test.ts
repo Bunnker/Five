@@ -1,3 +1,4 @@
+import { RequestContextResolver } from "../request-context/request-context-resolver";
 import "reflect-metadata";
 
 import type { components } from "@five/api-contract";
@@ -12,6 +13,10 @@ import { InMemoryPosterJobRepository, type PosterJobRecord } from "./poster-job.
 import { PosterJobService } from "./poster-job.service";
 
 type DailyContent = components["schemas"]["DailyContent"];
+
+function posterTestContext(): RequestContextResolver {
+  return new RequestContextResolver({ now: () => new Date("2026-07-15T10:00:00+08:00") });
+}
 
 const content = {
   fortuneDate: "2026-07-15",
@@ -47,6 +52,7 @@ const repository = new DatabaseFailurePosterJobRepository(1);
         new PosterJobService(
           repository,
           reader,
+          posterTestContext(),
           () => "poster-job-http-01",
           "https://five.example.com",
         ),

@@ -1,3 +1,4 @@
+import { RequestContextResolver } from "../request-context/request-context-resolver";
 import type { components } from "@five/api-contract";
 import { describe, expect, it, vi } from "vitest";
 
@@ -10,10 +11,17 @@ import { PosterWorker } from "./poster-worker";
 
 type DailyContent = components["schemas"]["DailyContent"];
 
+function posterTestContext(): RequestContextResolver {
+  return new RequestContextResolver({ now: () => new Date("2026-07-15T10:00:00+08:00") });
+}
+
 const content = {
   fortuneDate: "2026-07-15",
   looks: [
     {
+      audience: { code: "adult_women", label: "成年女性" },
+      detailImages: [],
+      lookId: "look-test",
       coverImage: {
         aiDisclosure: "AI 生成穿搭示意图",
         aiGenerated: true,
@@ -42,6 +50,7 @@ describe("PosterWorker", () => {
     const jobService = new PosterJobService(
       repository,
       reader,
+      posterTestContext(),
       () => "poster-job-01",
       "https://five.example.com",
     );
@@ -112,6 +121,7 @@ describe("PosterWorker", () => {
     const jobService = new PosterJobService(
       repository,
       reader,
+      posterTestContext(),
       () => "poster-job-ambiguous-completion",
       "https://five.example.com",
     );
@@ -175,6 +185,7 @@ describe("PosterWorker", () => {
     const jobService = new PosterJobService(
       repository,
       reader,
+      posterTestContext(),
       () => "poster-job-version-change",
       "https://five.example.com",
     );
@@ -225,6 +236,7 @@ describe("PosterWorker", () => {
     const jobService = new PosterJobService(
       repository,
       reader,
+      posterTestContext(),
       () => "poster-job-retry",
       "https://five.example.com",
     );
@@ -289,6 +301,7 @@ describe("PosterWorker", () => {
     const jobService = new PosterJobService(
       repository,
       stableReader,
+      posterTestContext(),
       () => "poster-job-stale-worker",
       "https://five.example.com",
     );
@@ -380,6 +393,7 @@ describe("PosterWorker", () => {
     const jobService = new PosterJobService(
       repository,
       reader,
+      posterTestContext(),
       () => "poster-job-crashed-after-put",
       "https://five.example.com",
     );

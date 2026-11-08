@@ -1,0 +1,97 @@
+<view class="mine-page mine-hub">
+  <button
+    class="mine-identity"
+    bindtap="identity"
+    disabled="{{working || phase === 'restoring' || phase === 'authenticating'}}"
+  >
+    <image
+      wx:if="{{avatarSrc && phase === 'authenticated'}}"
+      class="mine-avatar"
+      src="{{avatarSrc}}"
+      mode="aspectFill"
+    />
+    <view wx:else class="mine-avatar mine-avatar-default">五</view>
+    <view class="mine-identity-copy"
+      ><view class="mine-name"
+        >{{phase === 'authenticated' ? (nickname || '微信用户') : (phase === 'restoring' || phase
+        === 'authenticating') ? '正在连接…' : '微信登录'}}</view
+      ><view class="mine-identity-note"
+        >{{phase === 'authenticated' ? '编辑资料与穿搭偏好 ›' : '登录后匹配个人能量五行穿搭配色'}}</view
+      ></view
+    >
+  </button>
+  <view wx:if="{{phase === 'authenticated'}}" class="mine-points">
+    <text>我的积分 <text class="mine-points-number">{{pointsBalance}}</text></text>
+    <text>{{pointsDaily}}</text>
+  </view>
+  <view wx:if="{{message || profileMessage}}" class="mine-error"
+    ><text>{{message || profileMessage}}</text><button bindtap="retry">重试</button></view
+  >
+  <block wx:if="{{phase === 'authenticated'}}">
+    <button class="mine-collection-heading" bindtap="showAll">
+      <text>我的收藏</text
+      ><text class="mine-note">{{total}} 套 · 查看全部 <text class="mine-chevron">›</text></text>
+    </button>
+    <view wx:if="{{loading}}" class="mine-note mine-loading">正在翻开收藏…</view>
+    <view wx:elif="{{recentItems.length}}" class="mine-recent-grid">
+      <button
+        wx:for="{{recentItems}}"
+        wx:key="key"
+        class="mine-recent-card"
+        data-key="{{item.key}}"
+        bindtap="open"
+        disabled="{{!item.preview}}"
+      >
+        <image
+          wx:if="{{item.imageUrl}}"
+          class="mine-recent-image"
+          src="{{item.imageUrl}}"
+          mode="aspectFill"
+          data-key="{{item.key}}"
+          binderror="imageError"
+        />
+        <view wx:else class="mine-recent-image mine-unavailable"
+          >{{item.preview ? '暂无图片' : '内容已更新'}}</view
+        >
+        <view class="mine-recent-title"
+          >{{item.preview ? item.preview.title : '已更新或暂不可用'}}</view
+        >
+        <view class="mine-recent-date">{{item.fortuneDate}}</view
+        ><view wx:if="{{item.preview.aiLabel}}" class="mine-image-note"
+          >{{item.preview.aiLabel}}</view
+        >
+      </button>
+    </view>
+    <view wx:elif="{{!message}}" class="mine-empty mine-hub-empty"
+      ><view>留住心仪的穿搭</view><text>在穿搭详情点击“收藏”，下次轻松找到。</text
+      ><button class="mine-browse" bindtap="home">去看看日常穿搭 →</button></view
+    >
+  </block>
+  <view class="mine-service-list">
+    <button id="mine-help" class="mine-service" data-section="help" bindtap="navigate">
+      <text class="mine-icon mine-icon-help"></text><text>使用帮助</text
+      ><text class="mine-chevron">›</text>
+    </button>
+    <button id="mine-feedback" class="mine-service" data-section="feedback" bindtap="navigate">
+      <text class="mine-icon mine-icon-feedback"></text><text>意见反馈与记录</text
+      ><text class="mine-chevron">›</text>
+    </button>
+    <button id="mine-about" class="mine-service" data-section="about" bindtap="navigate">
+      <text class="mine-icon mine-icon-about"></text><text>关于每日五行</text
+      ><text class="mine-chevron">›</text>
+    </button>
+    <button id="mine-settings" class="mine-service" data-section="settings" bindtap="navigate">
+      <text class="mine-icon mine-icon-settings"></text><text>设置</text
+      ><text class="mine-chevron">›</text>
+    </button>
+  </view>
+  <view class="mine-footer">顺应五行 · 日有所宜</view>
+  <view class="mine-tabbar"
+    ><button bindtap="home"><view class="mine-tab-home"></view><text>首页</text></button
+    ><button bindtap="calendar"><view class="mine-tab-calendar"></view><text>日历</text></button
+    ><button bindtap="healing"><view class="mine-tab-healing" aria-hidden="true"></view><text>疗愈</text></button
+    ><button class="mine-tab-current" aria-current="page">
+      <view class="mine-tab-person"></view><text>我的</text>
+    </button></view
+  >
+</view>

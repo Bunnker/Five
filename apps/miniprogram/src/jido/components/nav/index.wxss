@@ -1,0 +1,5 @@
+:host { display: block; position: relative; z-index: 3; flex-shrink: 0; }
+.nav { padding-left: 36rpx; }
+.nav-bar { display: flex; align-items: center; gap: 28rpx; }
+.nav-title { color: #c8c6be; font-family: "FiveCalligraphy", "Kaiti SC", "STKaiti", serif; font-size: 16px; font-weight: 400; letter-spacing: 5rpx; white-space: nowrap; }
+.nav-back { min-width: 52px; min-height: 44px; padding: 24rpx 0; font-family: "Songti SC", serif; font-size: 14px; font-weight: 400; color: #b9c3c8; }

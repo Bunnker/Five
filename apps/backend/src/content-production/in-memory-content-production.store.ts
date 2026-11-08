@@ -12,8 +12,8 @@ import {
   AUTOMATIC_IMAGE_ATTEMPTS_PER_CYCLE,
   DAILY_IMAGE_SLOTS,
   type DailyImageSlot,
+  type ProductionAudience,
   projectImageSlotProduction,
-  REQUIRED_IMAGE_SLOTS,
 } from "./content-production.status";
 
 type MemoryJobStatus = "claimed" | "completed" | "failed" | "queued" | "retryable";
@@ -42,8 +42,16 @@ interface MemorySelectedSlot {
   readonly source: "automatic_generation" | "manual_selection" | "manual_upload";
 }
 
-function currentKey(fortuneDate: string, imageSlot: DailyImageSlot): string {
-  return `${fortuneDate}:${imageSlot}`;
+function audienceCode(audience: ProductionAudience | undefined): string {
+  return audience?.code ?? "__legacy__";
+}
+
+function currentKey(
+  fortuneDate: string,
+  imageSlot: DailyImageSlot,
+  audience?: ProductionAudience,
+): string {
+  return `${fortuneDate}:${audienceCode(audience)}:${imageSlot}`;
 }
 
 export class InMemoryContentProductionStore implements ContentProductionStore {
@@ -58,6 +66,7 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
   constructor(
     initialSelections: readonly {
       readonly assetId: string;
+      readonly audience?: ProductionAudience;
       readonly fortuneDate: string;
       readonly imageSlot: DailyImageSlot;
       readonly sha256?: string;
@@ -65,16 +74,19 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
     }[] = [],
   ) {
     for (const selection of initialSelections) {
-      this.selectedSlots.set(currentKey(selection.fortuneDate, selection.imageSlot), {
-        assetId: selection.assetId,
-        sha256: selection.sha256 ?? null,
-        source: selection.source,
-      });
+      this.selectedSlots.set(
+        currentKey(selection.fortuneDate, selection.imageSlot, selection.audience),
+        {
+          assetId: selection.assetId,
+          sha256: selection.sha256 ?? null,
+          source: selection.source,
+        },
+      );
     }
   }
 
   private isCurrent(job: MemoryImageJob): boolean {
-    const current = this.currents.get(currentKey(job.fortuneDate, job.imageSlot));
+    const current = this.currents.get(currentKey(job.fortuneDate, job.imageSlot, job.audience));
     return (
       current?.currentJobId === job.jobId && current.generationRevision === job.generationRevision
     );
@@ -96,9 +108,12 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
   private refreshProduction(fortuneDate: string, updatedAt: string, draftRevision?: number): void {
     const production = this.productions.get(fortuneDate);
     if (production === undefined) return;
-    const primarySelection = this.selectedSlots.get(currentKey(fortuneDate, "required_primary"));
-    const slot = (imageSlot: DailyImageSlot) => {
-      const current = this.currents.get(currentKey(fortuneDate, imageSlot));
+    const audiences = new Map<string, ProductionAudience | undefined>();
+    for (const item of production.imageSlots) {
+      audiences.set(audienceCode(item.audience), item.audience);
+    }
+    const slot = (imageSlot: DailyImageSlot, audience?: ProductionAudience) => {
+      const current = this.currents.get(currentKey(fortuneDate, imageSlot, audience));
       const job =
         current?.currentJobId === null
           ? undefined
@@ -113,7 +128,10 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
               : job === undefined
                 ? "failed"
                 : "pending";
-      const selection = this.selectedSlots.get(currentKey(fortuneDate, imageSlot));
+      const selection = this.selectedSlots.get(currentKey(fortuneDate, imageSlot, audience));
+      const primarySelection = this.selectedSlots.get(
+        currentKey(fortuneDate, "required_primary", audience),
+      );
       const duplicatesPrimary =
         imageSlot === "required_alternative" &&
         selection !== undefined &&
@@ -125,6 +143,7 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
         attempts: job?.attempts ?? 0,
         canRetry: status === "failed",
         deliveryReady: selection !== undefined && !duplicatesPrimary,
+        ...(audience === undefined ? {} : { audience }),
         imageSlot,
         lastError: duplicatesPrimary
           ? "两张必备图片内容重复，请替换备选图。"
@@ -140,11 +159,11 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
         status,
       };
     };
-    const imageSlots = [
-      slot("required_primary"),
-      slot("required_alternative"),
-      slot("optional"),
-    ] as DailyContentProduction["imageSlots"];
+    const imageSlots = [...audiences.values()].flatMap((audience) => [
+      slot("required_primary", audience),
+      slot("required_alternative", audience),
+      slot("optional", audience),
+    ]) as DailyContentProduction["imageSlots"];
     this.productions.set(
       fortuneDate,
       projectImageSlotProduction(production, imageSlots, updatedAt, draftRevision),
@@ -207,6 +226,7 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
     entry.draftRevision = draft?.draftRevision ?? entry.draftRevision;
     return Promise.resolve({
       attempts: entry.attempts,
+      ...(entry.audience === undefined ? {} : { audience: entry.audience }),
       draftId: entry.draftId,
       draftRevision: draft?.draftRevision ?? entry.draftRevision,
       fortuneDate: entry.fortuneDate,
@@ -236,7 +256,7 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
     ) {
       return Promise.resolve();
     }
-    const key = currentKey(job.fortuneDate, job.imageSlot);
+    const key = currentKey(job.fortuneDate, job.imageSlot, job.audience);
     const selection = this.selectedSlots.get(key);
     const mayReplaceSelection =
       !this.submittedDraftIds.has(job.draftId) &&
@@ -290,13 +310,17 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
     if (prior !== undefined) {
       return Promise.resolve({ kind: "existing", production: structuredClone(prior) });
     }
-    const jobs = new Map(input.imageJobs.map((job) => [job.imageSlot, job]));
+    const jobKey = (job: { imageSlot: DailyImageSlot; audience?: ProductionAudience }) =>
+      currentKey(input.production.fortuneDate, job.imageSlot, job.audience);
+    const jobs = new Map(input.imageJobs.map((job) => [jobKey(job), job]));
+    const expectedKeys = input.production.imageSlots.map((slot) =>
+      currentKey(input.production.fortuneDate, slot.imageSlot, slot.audience),
+    );
     if (
-      jobs.size !== REQUIRED_IMAGE_SLOTS.length ||
-      !REQUIRED_IMAGE_SLOTS.every((slot) => jobs.has(slot)) ||
-      jobs.has("optional")
+      input.production.imagePreparationMode !== "library_reuse" &&
+      (jobs.size !== expectedKeys.length || expectedKeys.some((key) => !jobs.has(key)))
     ) {
-      throw new Error("Automatic production must create exactly the two required image jobs");
+      throw new Error("Automatic production image jobs do not match the production slot groups");
     }
     this.drafts.set(input.draft.draftId, structuredClone(input.draft));
     this.productions.set(input.production.fortuneDate, structuredClone(input.production));
@@ -317,9 +341,9 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
         workerId: null,
       });
     }
-    for (const imageSlot of DAILY_IMAGE_SLOTS) {
-      const job = jobs.get(imageSlot);
-      this.currents.set(currentKey(input.production.fortuneDate, imageSlot), {
+    for (const slot of input.production.imageSlots) {
+      const job = jobs.get(currentKey(input.production.fortuneDate, slot.imageSlot, slot.audience));
+      this.currents.set(currentKey(input.production.fortuneDate, slot.imageSlot, slot.audience), {
         currentJobId: job?.jobId ?? null,
         generationRevision: job === undefined ? 0 : 1,
       });
@@ -371,6 +395,7 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
     readonly fortuneDate: string;
     readonly idempotencyKey: string;
     readonly imageJob: {
+      readonly audience?: ProductionAudience;
       readonly fortuneDate: string;
       readonly imageSlot: DailyImageSlot;
       readonly jobId: string;
@@ -397,7 +422,10 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
     if (production === undefined || production.draftId !== input.draftId) {
       return Promise.resolve({ kind: "not_found" });
     }
-    if (this.submittedDraftIds.has(input.draftId)) {
+    if (
+      this.submittedDraftIds.has(input.draftId) ||
+      production.imagePreparationMode === "library_reuse"
+    ) {
       return Promise.resolve({ kind: "invalid_state" });
     }
     if (production.draftRevision !== input.expectedDraftRevision) {
@@ -406,7 +434,7 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
         kind: "revision_mismatch",
       });
     }
-    const key = currentKey(input.fortuneDate, input.imageJob.imageSlot);
+    const key = currentKey(input.fortuneDate, input.imageJob.imageSlot, input.imageJob.audience);
     const current = this.currents.get(key);
     if (current === undefined) return Promise.resolve({ kind: "not_found" });
     const currentJob =
@@ -426,7 +454,9 @@ export class InMemoryContentProductionStore implements ContentProductionStore {
         ...[...this.imageJobs.values()]
           .filter(
             (job) =>
-              job.fortuneDate === input.fortuneDate && job.imageSlot === input.imageJob.imageSlot,
+              job.fortuneDate === input.fortuneDate &&
+              job.imageSlot === input.imageJob.imageSlot &&
+              job.audience?.code === input.imageJob.audience?.code,
           )
           .map((job) => job.generationRevision),
       ) + 1;

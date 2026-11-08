@@ -9,18 +9,21 @@ function mergedEvents(
   imageSet: StoredDailyImageSet,
   globallyApplicableEvents: readonly WithdrawalEvent[],
 ): WithdrawalEvent[] {
+  const assets = new Map(imageSet.assets.map((asset) => [asset.assetId, asset]));
   const ordered = [...imageSet.withdrawalEvents, ...globallyApplicableEvents].sort(
     (left, right) =>
       left.withdrawnAt.localeCompare(right.withdrawnAt) ||
-      left.withdrawalEventId.localeCompare(right.withdrawalEventId),
+      left.withdrawalEventId.localeCompare(right.withdrawalEventId) ||
+      left.assetId.localeCompare(right.assetId),
   );
-  const byAssetId = new Map<string, WithdrawalEvent>();
+  const byFile = new Map<string, WithdrawalEvent>();
   for (const event of ordered) {
-    if (!byAssetId.has(event.assetId)) {
-      byAssetId.set(event.assetId, structuredClone(event));
+    const asset = assets.get(event.assetId);
+    if (asset !== undefined && !byFile.has(asset.sha256)) {
+      byFile.set(asset.sha256, structuredClone(event));
     }
   }
-  return [...byAssetId.values()];
+  return [...byFile.values()];
 }
 
 /** Rebuilds mutable delivery fields from frozen references and global deny events. */
@@ -29,8 +32,15 @@ export function projectDailyImageSet(
   globallyApplicableEvents: readonly WithdrawalEvent[],
 ): StoredDailyImageSet {
   const withdrawalEvents = mergedEvents(imageSet, globallyApplicableEvents);
-  const withdrawn = new Set(withdrawalEvents.map((event) => event.assetId));
   const assets = new Map(imageSet.assets.map((asset) => [asset.assetId, asset]));
+  const withdrawnFiles = new Set(
+    withdrawalEvents.map((event) => assets.get(event.assetId)?.sha256),
+  );
+  const withdrawn = new Set(
+    imageSet.assets
+      .filter((asset) => withdrawnFiles.has(asset.sha256))
+      .map((asset) => asset.assetId),
+  );
   const slots: StoredDailyImageSet["slots"] = imageSet.slots.map((slot) => {
     const servedDetailAssetIds = slot.detailAssetIds.filter(
       (assetId) =>

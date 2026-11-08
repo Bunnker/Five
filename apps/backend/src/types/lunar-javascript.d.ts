@@ -3,6 +3,8 @@ declare module "lunar-javascript" {
     getDayInChinese(): string;
     getDayInGanZhi(): string;
     getMonthInChinese(): string;
+    getMonthInGanZhi(): string;
+    getYearInGanZhiByLiChun(): string;
   }
 
   interface SolarDate {

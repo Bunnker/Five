@@ -4,12 +4,14 @@ import type { PublishedContentReader } from "./today-content.service";
 
 type DailyContent = components["schemas"]["DailyContent"];
 type VersionResolutionReason = components["schemas"]["VersionResolution"]["reason"];
+type UserAudience = components["schemas"]["UserAudience"];
 
 export const DAILY_CONTENT_RESOLUTION_READER = Symbol("DAILY_CONTENT_RESOLUTION_READER");
 
 export interface ResolveDailyContentInput {
   expectedContentVersion: string | null;
   fortuneDate: string;
+  audience?: UserAudience;
 }
 
 export type ResolvedDailyContent =

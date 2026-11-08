@@ -122,10 +122,13 @@ describe("SecurityEventsPanel", () => {
 
   it("revokes every session from Security settings and clears the local session", async () => {
     const fetchMock = vi.mocked(fetch);
-    fetchMock
-      .mockResolvedValueOnce(createAdminJsonResponse(sessionResponse))
-      .mockResolvedValueOnce(createAdminJsonResponse({ items: [], nextCursor: null }))
-      .mockResolvedValueOnce(createAdminEmptyResponse());
+    fetchMock.mockImplementation(async (input) => {
+      if (input === "/admin/api/v1/auth/session") return createAdminJsonResponse(sessionResponse);
+      if (input === "/admin/api/v1/security-events?limit=50")
+        return createAdminJsonResponse({ items: [], nextCursor: null });
+      if (input === "/admin/api/v1/auth/logout-all") return createAdminEmptyResponse();
+      throw new Error(`Unexpected security request: ${String(input)}`);
+    });
 
     render(
       <AdminSessionProvider>
@@ -135,8 +138,12 @@ describe("SecurityEventsPanel", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "注销全部会话" }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
-    expect(fetchMock).toHaveBeenLastCalledWith(
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(([url]) => url === "/admin/api/v1/auth/logout-all"),
+      ).toHaveLength(1),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
       "/admin/api/v1/auth/logout-all",
       expect.objectContaining({
         cache: "no-store",

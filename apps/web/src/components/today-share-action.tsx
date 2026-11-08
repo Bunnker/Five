@@ -6,10 +6,12 @@ import { generateAnalyticsReferralId, trackAnalyticsEvent } from "../lib/analyti
 import { buildDailyLandingPath } from "../lib/poster-job";
 
 interface TodayShareActionProps {
+  audience?: "women" | "men";
   channelId: string;
   contentVersion: string;
   enabled?: boolean;
   fortuneDate: string;
+  label?: string;
   shareOptionsHref: string;
 }
 
@@ -18,9 +20,11 @@ function isWechatBrowser(): boolean {
 }
 
 export function TodayShareAction({
+  audience,
   contentVersion,
   enabled = true,
   fortuneDate,
+  label = "分享今天",
   shareOptionsHref,
 }: TodayShareActionProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -28,6 +32,7 @@ export function TodayShareAction({
   function createShareIntent(): string {
     const referralId = generateAnalyticsReferralId();
     const dailyPath = buildDailyLandingPath({
+      ...(audience === undefined ? {} : { audience }),
       channelId: "user_share",
       expectedContentVersion: contentVersion,
       fortuneDate,
@@ -81,7 +86,7 @@ export function TodayShareAction({
   return (
     <>
       <a
-        aria-label="分享今天"
+        aria-label={label}
         className="today-share-link"
         data-admin-selection-key="share.copy"
         href={shareOptionsHref}

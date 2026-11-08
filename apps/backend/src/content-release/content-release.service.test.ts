@@ -260,28 +260,34 @@ describe("ContentReleaseService", () => {
     await expect(store.readPosterVersionChangedCount()).resolves.toBe(1);
   });
 
-  it("rejects a direct publish exactly at effectiveTo without changing either version", async () => {
-    const { service, store } = harness("2026-08-02T10:00:00.000Z");
-    store.seedProjection(projection({ active: "content-current" }));
-    store.seedVersion(version("content-current", "published"));
-    store.seedVersion(version("content-correction", "approved"));
+  it.each(["2026-08-02T10:00:00.000Z", "2026-08-01T08:00:00.000Z"])(
+    "saved date content replaces its active version outside the homepage window: %s",
+    async (instant) => {
+      const { service, store } = harness(instant);
+      store.seedProjection(projection({ active: "content-current" }));
+      store.seedVersion(version("content-current", "published"));
+      store.seedVersion(version("content-correction", "approved"));
 
-    await expect(
-      service.publish({
-        ...common,
-        contentVersion: "content-correction",
-        expectedActiveContentVersion: "content-current",
-        idempotencyKey: "publish-historical-correction-0001",
-      }),
-    ).resolves.toEqual({ kind: "schedule_time_invalid" });
-    await expect(store.readVersion("content-current")).resolves.toMatchObject({
-      state: "published",
-    });
-    await expect(store.readVersion("content-correction")).resolves.toMatchObject({
-      state: "approved",
-    });
-    await expect(store.listReleaseEvents(fortuneDate)).resolves.toHaveLength(0);
-  });
+      await expect(
+        service.publish({
+          ...common,
+          contentVersion: "content-correction",
+          expectedActiveContentVersion: "content-current",
+          idempotencyKey: "publish-historical-correction-0001",
+        }),
+      ).resolves.toMatchObject({
+        kind: "applied",
+        action: { activeContentVersion: "content-correction", state: "published" },
+      });
+      await expect(store.readVersion("content-current")).resolves.toMatchObject({
+        state: "superseded",
+      });
+      await expect(store.readVersion("content-correction")).resolves.toMatchObject({
+        state: "published",
+      });
+      await expect(store.listReleaseEvents(fortuneDate)).resolves.toHaveLength(1);
+    },
+  );
 
   it("publishes first while retaining failed preflight information for post-publication review", async () => {
     const failed: ContentReleasePreflightEvaluator = () => [

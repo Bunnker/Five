@@ -1,0 +1,40 @@
+.library-image-upload {
+  display: grid;
+  width: 100%;
+  max-width: 900px;
+  gap: 20px;
+  padding: 20px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: var(--admin-paper);
+}
+.library-image-upload .admin-image-upload__form {
+  margin: 0;
+  align-items: start;
+}
+.library-image-upload .admin-image-field {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+}
+.library-image-upload .admin-image-field input[type="file"]::file-selector-button {
+  min-height: 44px;
+}
+.library-image-upload > .admin-button {
+  justify-self: start;
+  min-height: 48px;
+}
+@media (max-width: 700px) {
+  .library-image-upload {
+    padding: 14px;
+  }
+  .library-image-upload .admin-image-upload__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library-image-upload .admin-image-field--wide {
+    grid-column: 1;
+  }
+  .library-image-upload > .admin-button {
+    width: 100%;
+  }
+}

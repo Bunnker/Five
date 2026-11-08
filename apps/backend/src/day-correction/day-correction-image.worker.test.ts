@@ -97,10 +97,51 @@ describe("DayCorrectionImageWorker", () => {
         origin: "day_correction",
       }),
     );
+    expect(vi.mocked(uploader.upload).mock.calls[0]![0]).not.toHaveProperty("audience");
     expect(complete).toHaveBeenCalledWith(
       expect.objectContaining({ assetId: "asset-worker-candidate", jobId: job.jobId }),
     );
   });
+
+  it.each([
+    { code: "adult_men", label: "成年男性", model: "成年中国男性模特" },
+    { code: "adult_women", label: "成年女性", model: "成年中国女性模特" },
+  ])(
+    "passes an explicit $code job audience through the generic prompt and upload",
+    async (entry) => {
+      const audience = { code: entry.code, label: entry.label };
+      const store = {
+        claimNext: vi.fn().mockResolvedValue({ ...job, audience }),
+        complete: vi.fn().mockResolvedValue("completed"),
+        recordFailure: vi.fn(),
+      } as unknown as DayCorrectionImageJobStore;
+      const generate = vi.fn<ImageGenerator["generate"]>().mockResolvedValue({
+        bytes: Buffer.from("test-image"),
+        declaredMediaType: "image/png",
+        model: "test-image-generator",
+        reproductionReference: "test-only-audience-receipt",
+      });
+      const upload = vi.fn<GeneratedImageUploader["upload"]>().mockResolvedValue({
+        assetId: "audience-candidate",
+        draftRevision: 12,
+        sha256: "a".repeat(64),
+      });
+      const worker = new DayCorrectionImageWorker(
+        store,
+        { generate },
+        { upload },
+        {
+          now: () => new Date("2026-08-06T12:00:00.000Z"),
+        },
+      );
+      await expect(worker.runOne()).resolves.toBe("generated");
+      expect(generate).toHaveBeenCalledWith({ prompt: expect.stringContaining(entry.model) });
+      expect(generate).toHaveBeenCalledWith({ prompt: expect.stringContaining("绿色") });
+      expect(upload).toHaveBeenCalledWith(
+        expect.objectContaining({ audience, imageSlot: job.imageSlot, origin: "day_correction" }),
+      );
+    },
+  );
 
   it("does not call a paid generator when the provider is not configured", async () => {
     const store = { claimNext: vi.fn() } as unknown as DayCorrectionImageJobStore;

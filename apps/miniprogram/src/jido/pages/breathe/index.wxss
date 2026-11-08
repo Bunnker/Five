@@ -1,0 +1,13 @@
+@import "../../styles.wxss";
+.breathe-body { text-align: center; padding-top: 56rpx; }
+.breath-space { position: relative; height: 500rpx; display: flex; align-items: center; justify-content: center; }
+.breath-ring { position: absolute; width: 300rpx; height: 300rpx; border: 1rpx solid rgba(162,191,212,.6); border-radius: 50%; animation: breathe 10s linear infinite; }
+.outer { width: 390rpx; height: 390rpx; opacity: .25; }
+.inner { background: radial-gradient(circle, rgba(162,191,212,.1), transparent 70%); }
+.phase { color: #e9e3d7; font-family: "FiveCalligraphy", "Kaiti SC", "Songti SC", serif; font-size: 32px; font-weight: 400; letter-spacing: 8rpx; }
+.breath-hint { display: block; color: #c0c8cb; font-size: 14px; line-height: 1.9; }
+.duration { display: block; margin-top: 32rpx; color: #b4bfc5; font-size: 12px; letter-spacing: 4rpx; }
+.paused .breath-ring { animation-play-state: paused; }
+@keyframes breathe { 0%,100% { transform: scale(.7); }40% { transform: scale(1); } }
+@media (max-height: 680px) { .breath-space { height: 380rpx; }.outer { width: 310rpx; height: 310rpx; }.inner { width: 240rpx; height: 240rpx; } }
+@media (prefers-reduced-motion: reduce) { .breath-space .breath-ring { animation: none; } }

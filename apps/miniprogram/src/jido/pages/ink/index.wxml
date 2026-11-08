@@ -1,0 +1,9 @@
+<view class="page"><jido-scene visual="lamp-light" /><jido-nav title="静心抄写" back />
+  <scroll-view class="scroll" scroll-y><view class="body ink-body">
+    <block wx:if="{{!passage}}"><text class="eyebrow">一字一笔，回到此刻</text><text class="title">选一句，慢慢写。</text><button wx:for="{{passages}}" wx:key="id" class="card" data-id="{{item.id}}" bindtap="choose" hover-class="pressed"><view class="card-text"><text class="card-title">{{item.title}}</text><text class="card-copy">{{item.text}}</text><text class="source">{{item.source}}</text></view><text class="arrow">↗</text></button></block>
+    <block wx:else><text class="eyebrow">{{passage.title}} · {{passage.source}}</text><view class="characters"><text wx:for="{{characters}}" wx:for-index="characterIndex" wx:key="*this" class="character {{characterIndex < index ? 'written' : characterIndex === index ? 'current' : ''}}">{{item}}</text></view>
+      <block wx:if="{{!complete}}"><view class="paper"><text class="trace-guide" aria-hidden="true">{{characters[index]}}</text><canvas type="2d" id="ink" class="ink-canvas" disable-scroll catchtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="touchEnd" /></view><text class="ink-note">确认写好后，下一个字会自动出现。</text><view class="row"><button class="text-button" bindtap="clear">重写这一字</button><button class="pill small" disabled="{{!hasInk}}" bindtap="next">{{index + 1 === characters.length ? '写完了' : '写好了，下一个字'}}</button></view></block>
+      <block wx:else><text class="title">这一句，写好了。</text><text class="copy">留一份安静，给此刻的自己。</text><button class="pill save" bindtap="save" disabled="{{saved}}">{{saved ? '已保存到本机' : '保存这份作品'}}</button><button class="text-button" bindtap="finish">回到静一静</button></block>
+    </block><text wx:if="{{error}}" class="error">{{error}}</text><text class="ink-note">笔迹仅保存在本机，不自动上传。</text>
+  </view></scroll-view>
+</view>

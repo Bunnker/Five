@@ -1,0 +1,63 @@
+<view class="page-shell detail-page">
+    <view wx:if="{{development}}" class="development-banner">{{designPreview ? '设计预览 · 穿搭详情' : '本地开发预览 · 穿搭详情'}}</view>
+
+  <view class="main-content">
+    <view wx:if="{{singlePage}}" class="basis-disclaimer">分享内容预览；收藏或查看其他日期，请使用微信底部“前往小程序”。</view>
+    <view wx:if="{{status === 'loading'}}" class="state-panel">
+      <view class="state-title">正在展开这套穿搭</view>
+      <view class="state-desc">加载单品明细与配色说明…</view>
+      <view class="skeleton-block skeleton-look"></view>
+    </view>
+
+    <view wx:elif="{{status === 'error'}}" class="state-panel state-error">
+      <view class="state-title">这套穿搭暂不可用</view>
+      <view class="state-desc">{{message}}</view>
+      <button wx:if="{{!designPreview}}" class="primary-button" bindtap="retry">重新加载</button>
+      <button wx:if="{{!singlePage}}" class="text-button" bindtap="goToday">返回所选日期</button>
+    </view>
+
+    <block wx:elif="{{view}}">
+      <view class="look-nav-bar">
+        <button wx:if="{{!singlePage}}" class="nav-back-btn" bindtap="goToday">
+          <text aria-hidden="true">←</text>
+          <text>返回配色</text>
+        </button>
+        <view class="nav-date-tag">{{view.date}} · {{view.calendar.weekdayText}}</view>
+      </view>
+
+      <view class="detail-page-heading">穿搭详情</view>
+
+      <view wx:if="{{view.notice}}" class="notice-ribbon">{{view.notice}}</view>
+
+      <look-card
+        id="detail-look"
+        wx:if="{{view.selectedLook}}"
+        look="{{view.selectedLook}}"
+        formula="{{detailFormula}}"
+        expanded
+      />
+
+      <view wx:else class="state-panel">
+        <view class="state-title">这套方案已更新</view>
+        <view class="state-desc">原来的方案已停止展示，请返回所选日期查看可用穿搭。</view>
+        <button wx:if="{{!singlePage}}" class="primary-button" bindtap="goToday">返回所选日期</button>
+      </view>
+
+      <view wx:if="{{view.selectedLook && !singlePage}}" class="favorite-actions">
+        <button class="favorite-button {{favoriteSaved ? 'favorite-button-saved' : ''}}" bindtap="toggleFavorite" disabled="{{favoriteBusy}}">{{favoriteBusy ? '正在保存…' : favoriteSaved ? '♥ 已收藏' : '♡ 收藏这套穿搭'}}</button>
+        <button class="favorite-mine" bindtap="openMine">我的收藏 →</button>
+      </view>
+      <view wx:if="{{favoriteMessage}}" class="favorite-message">{{favoriteMessage}}</view>
+      <button wx:if="{{!designPreview && !singlePage}}" class="favorite-mine" bindtap="openFeedback">反馈这套穿搭的问题</button>
+      <view wx:if="{{view.selectedLook && !singlePage}}" class="detail-share-box">
+        <button wx:if="{{!designPreview}}" class="primary-button share-look-btn" bindtap="openShare">
+          <text>分享这套穿搭</text>
+          <view class="share-forward-icon" aria-hidden="true"></view>
+        </button>
+        <button wx:else class="primary-button share-look-btn" bindtap="previewShare"><text>分享这套穿搭</text><view class="share-forward-icon" aria-hidden="true"></view></button>
+      </view>
+
+      <view class="basis-disclaimer">{{view.basis.disclaimer}}</view>
+    </block>
+  </view>
+</view>

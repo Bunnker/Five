@@ -1,0 +1,88 @@
+.admin-root .day-workspace-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--admin-line);
+  background: var(--admin-paper);
+}
+.day-workspace-tabs button,
+.day-preview-source button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--admin-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.day-workspace-tabs button[aria-selected="true"],
+.day-preview-source button[aria-pressed="true"] {
+  border-color: var(--admin-pine);
+  background: var(--admin-pine);
+  color: white;
+}
+.day-workspace-tabs button:focus-visible,
+.day-preview-source button:focus-visible {
+  outline: 2px solid var(--admin-pine);
+  outline-offset: 2px;
+}
+.day-workspace-tabs button:disabled,
+.day-preview-source button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.admin-root .admin-structured-editor > [role="tabpanel"][hidden] {
+  display: none;
+}
+.day-preview-source {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--admin-line);
+  background: var(--admin-paper);
+}
+.day-preview-source-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--admin-line);
+  background: var(--admin-canvas);
+  color: var(--admin-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.day-version-history .admin-version-list li {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.day-version-history .admin-version-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.day-version-history .admin-version-list strong {
+  grid-column: 2;
+}
+@media (max-width: 700px) {
+  .admin-root.admin-root--ojo .admin-day-detail__facts,
+  .admin-root.admin-root--ojo .admin-day-detail__header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-root.admin-root--ojo .admin-day-detail__header-actions .admin-button {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .admin-root .day-workspace-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .day-version-history .admin-editor-section__header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

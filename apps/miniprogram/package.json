@@ -1,0 +1,19 @@
+{
+  "name": "@five/miniprogram",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:preview": "node scripts/build.mjs --design-preview",
+    "build:release": "node scripts/build.mjs --release",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@five/api-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniprogram-api-typings": "5.2.3"
+  }
+}

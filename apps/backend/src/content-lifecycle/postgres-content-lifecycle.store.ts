@@ -1,4 +1,20 @@
+import {
+  IMAGE_WITHDRAWAL_ALIASES_SQL,
+  lockImageFileAliases,
+  withdrawnImageAssetIds,
+} from "../daily-images/postgres-image-withdrawals";
+import {
+  withCurrentImageInspections,
+  hasUnreadyInspectedOutfit,
+} from "../outfit-library/postgres-image-inspection-projection";
+import { isAdminImageAsset } from "@five/api-contract/runtime";
 import type { Pool, PoolClient } from "pg";
+import {
+  bindFrozenOutfitUses,
+  cloneOutfitReservations,
+  markWithdrawnOutfitReservations,
+  syncOutfitDeliveryAfterWithdrawal,
+} from "../outfit-library/postgres-outfit-lifecycle";
 
 import type {
   AuditCursor,
@@ -25,6 +41,7 @@ import type {
   StoredCachePurgeIntent,
   StoredDailyImageSet,
   StoredDraftImageAsset,
+  StoredImageAsset,
   StoredDraftImageSlotSelection,
   StoredImageCachePurgeIntent,
   StoredImageAssetWithdrawalEvent,
@@ -98,6 +115,8 @@ interface AuditRow {
 }
 
 interface DraftImageAssetRow {
+  audience_code: string;
+  asset_id: string;
   asset_json: unknown;
   draft_id: string;
   fortune_date: string;
@@ -179,8 +198,10 @@ const EVIDENCE_COLUMNS = `
 `;
 
 const DRAFT_IMAGE_ASSET_COLUMNS = `
+  candidate.asset_id,
   candidate.draft_id,
   candidate.fortune_date::text,
+  candidate.audience_code,
   candidate.image_slot,
   candidate.review_locked,
   EXISTS (
@@ -188,6 +209,7 @@ const DRAFT_IMAGE_ASSET_COLUMNS = `
       FROM draft_image_slot_selections AS selection
      WHERE selection.draft_id = candidate.draft_id
        AND selection.image_slot = candidate.image_slot
+       AND selection.audience_code = candidate.audience_code
        AND selection.asset_id = candidate.asset_id
   ) AS selected_for_slot,
   (
@@ -195,6 +217,7 @@ const DRAFT_IMAGE_ASSET_COLUMNS = `
       FROM draft_image_slot_selections AS selection
      WHERE selection.draft_id = candidate.draft_id
        AND selection.image_slot = candidate.image_slot
+       AND selection.audience_code = candidate.audience_code
        AND selection.asset_id = candidate.asset_id
   ) AS selection_source,
   asset.storage_key,
@@ -208,15 +231,6 @@ const DAILY_IMAGE_SET_COLUMNS = `
   lifecycle_revision,
   assets_json,
   slots_json
-`;
-
-const IMAGE_WITHDRAWAL_COLUMNS = `
-  withdrawal_event_id,
-  content_version,
-  asset_id,
-  reason,
-  withdrawn_at,
-  audit_event_id
 `;
 
 const IMAGE_CACHE_PURGE_INTENT_COLUMNS = `
@@ -333,8 +347,21 @@ function mapAudit(row: AuditRow): StoredAuditEvent {
 }
 
 function mapDraftImageAsset(row: DraftImageAssetRow): StoredDraftImageAsset {
+  const audience =
+    row.audience_code === "legacy"
+      ? undefined
+      : row.audience_code === "adult_men"
+        ? { code: "adult_men", label: "成年男性" }
+        : row.audience_code === "adult_women"
+          ? { code: "adult_women", label: "成年女性" }
+          : row.audience_code === "adult_unisex"
+            ? { code: "adult_unisex", label: "成人通用" }
+            : row.audience_code === "adult_general"
+              ? { code: "adult_general", label: "成年通用" }
+              : undefined;
   return {
     asset: structuredClone(row.asset_json as StoredDraftImageAsset["asset"]),
+    ...(audience === undefined ? {} : { audience }),
     draftId: row.draft_id,
     fortuneDate: row.fortune_date,
     imageSlot: row.image_slot,
@@ -344,6 +371,12 @@ function mapDraftImageAsset(row: DraftImageAssetRow): StoredDraftImageAsset {
     storageKey: row.storage_key,
     uploadedAt: asIso(row.uploaded_at),
   };
+}
+
+function draftImageAudienceCode(
+  audience: StoredDraftImageAsset["audience"] | StoredDraftImageSlotSelection["audience"],
+): string {
+  return audience?.code ?? "legacy";
 }
 
 function mapImageWithdrawal(row: ImageAssetWithdrawalRow): StoredImageAssetWithdrawalEvent {
@@ -382,13 +415,9 @@ async function readWithdrawalRows(
 ): Promise<ImageAssetWithdrawalRow[]> {
   const assetIds = assets.map((asset) => asset.assetId);
   if (assetIds.length === 0) return [];
-  const result = await client.query<ImageAssetWithdrawalRow>(
-    `SELECT ${IMAGE_WITHDRAWAL_COLUMNS}
-       FROM image_asset_withdrawal_events
-      WHERE asset_id = ANY($1::varchar[])
-      ORDER BY withdrawn_at, withdrawal_event_id`,
-    [assetIds],
-  );
+  const result = await client.query<ImageAssetWithdrawalRow>(IMAGE_WITHDRAWAL_ALIASES_SQL, [
+    assetIds,
+  ]);
   return result.rows;
 }
 
@@ -412,7 +441,8 @@ class PostgresContentLifecycleTransaction implements ContentLifecycleTransaction
       [draftId, assetId],
     );
     const row = result.rows[0];
-    return row === undefined ? null : mapDraftImageAsset(row);
+    if (row === undefined) return null;
+    return mapDraftImageAsset((await withCurrentImageInspections(this.client, [row]))[0]!);
   }
 
   async findDraftForUpdate(draftId: string): Promise<StoredDraft | null> {
@@ -422,6 +452,55 @@ class PostgresContentLifecycleTransaction implements ContentLifecycleTransaction
     );
     const row = result.rows[0];
     return row === undefined ? null : mapDraft(row);
+  }
+
+  async hasRecordedColorBasisDecision(
+    fortuneDate: string,
+    decision: Parameters<ContentLifecycleTransaction["hasRecordedColorBasisDecision"]>[1],
+  ): Promise<boolean> {
+    const schema = await this.client.query<{ table_name: string | null }>(
+      "SELECT to_regclass('day_color_basis_decisions') AS table_name",
+    );
+    if (schema.rows[0]?.table_name === null) return false;
+    const result = await this.client.query<{ recorded: boolean }>(
+      "SELECT EXISTS(SELECT 1 FROM day_color_basis_decisions WHERE decision_id=$1 AND fortune_date=$2 AND decision=$3::jsonb) AS recorded",
+      [decision.decisionId, fortuneDate, JSON.stringify(decision)],
+    );
+    return result.rows[0]?.recorded === true;
+  }
+
+  async hasUnreadyOutfitSelection(draftId: string): Promise<boolean> {
+    // Existing services may still be running during the additive migration.
+    const schema = await this.client.query<{ table_name: string | null }>(
+      "SELECT to_regclass('daily_outfit_uses') AS table_name",
+    );
+    if (schema.rows[0]?.table_name === null) return false;
+    const result = await this.client.query<{ unready: boolean }>(
+      `SELECT EXISTS(
+      SELECT 1 FROM daily_outfit_uses usage JOIN content_drafts draft ON draft.draft_id=usage.draft_id
+      WHERE usage.draft_id=$1 AND usage.plan_version IS NOT NULL AND usage.status IN ('reserved','replacement_required')
+      AND (usage.status='replacement_required' OR usage.asset_id IS NULL OR NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(
+          CASE WHEN usage.audience_code='legacy'
+            THEN COALESCE(draft.modules #> '{visual_and_rights,looks}','[]'::jsonb)
+            ELSE COALESCE((
+              SELECT channel #> '{visual_and_rights,looks}'
+              FROM jsonb_array_elements(COALESCE(draft.modules->'audience_channels','[]'::jsonb)) channel
+              WHERE channel #>> '{audience,code}'=usage.audience_code
+            ),'[]'::jsonb)
+          END
+        ) look
+        JOIN draft_image_slot_selections selection ON selection.draft_id=draft.draft_id
+          AND selection.image_slot=usage.image_slot
+          AND selection.audience_code=usage.audience_code
+          AND selection.asset_id=usage.asset_id
+        WHERE look->>'imageSlot'=usage.image_slot AND look->>'coverAssetId'=usage.asset_id
+      ))) AS unready`,
+      [draftId],
+    );
+    return (
+      result.rows[0]?.unready === true || (await hasUnreadyInspectedOutfit(this.client, draftId))
+    );
   }
 
   async findIdempotency(
@@ -492,7 +571,7 @@ class PostgresContentLifecycleTransaction implements ContentLifecycleTransaction
         WHERE EXISTS (
           SELECT 1
             FROM jsonb_array_elements(image_set.assets_json) AS listed(asset)
-           WHERE listed.asset ->> 'assetId' = $1
+           WHERE listed.asset ->> 'sha256' = (SELECT sha256 FROM daily_image_assets WHERE asset_id=$1)
         )
         ORDER BY image_set.fortune_date, image_set.content_version
         FOR UPDATE OF day, image_set`,
@@ -511,15 +590,28 @@ class PostgresContentLifecycleTransaction implements ContentLifecycleTransaction
   }
 
   async listGloballyWithdrawnAssetIds(assetIds: readonly string[]): Promise<string[]> {
-    if (assetIds.length === 0) return [];
-    const result = await this.client.query<{ asset_id: string }>(
-      `SELECT DISTINCT asset_id
-         FROM image_asset_withdrawal_events
-        WHERE asset_id = ANY($1::varchar[])
-        ORDER BY asset_id`,
-      [assetIds],
+    return withdrawnImageAssetIds(this.client, assetIds);
+  }
+
+  async listImageAssetReferences(assetId: string) {
+    const result = await this.client.query<{
+      asset_id: string;
+      content_version: string;
+      fortune_date: string;
+    }>(
+      `SELECT DISTINCT image_set.content_version, image_set.fortune_date::text, asset.asset_id
+       FROM daily_image_assets asset JOIN daily_image_sets image_set
+         ON EXISTS (SELECT 1 FROM jsonb_array_elements(image_set.assets_json) listed
+                    WHERE listed->>'assetId'=asset.asset_id)
+       WHERE asset.sha256=(SELECT sha256 FROM daily_image_assets WHERE asset_id=$1)
+       ORDER BY fortune_date, content_version, asset_id`,
+      [assetId],
     );
-    return result.rows.map((row) => row.asset_id);
+    return result.rows.map((row) => ({
+      assetId: row.asset_id,
+      contentVersion: row.content_version,
+      fortuneDate: row.fortune_date,
+    }));
   }
 
   async listDraftImageAssets(draftId: string): Promise<StoredDraftImageAsset[]> {
@@ -531,7 +623,7 @@ class PostgresContentLifecycleTransaction implements ContentLifecycleTransaction
         ORDER BY candidate.uploaded_at, candidate.asset_id`,
       [draftId],
     );
-    return result.rows.map(mapDraftImageAsset);
+    return (await withCurrentImageInspections(this.client, result.rows)).map(mapDraftImageAsset);
   }
 
   async getOrCreateProjectionForUpdate(fortuneDate: string): Promise<LifecycleProjection> {
@@ -647,18 +739,19 @@ class PostgresContentLifecycleTransaction implements ContentLifecycleTransaction
     );
     const association = await this.client.query(
       `INSERT INTO draft_image_candidates (
-         draft_id, asset_id, fortune_date, image_slot, review_locked, uploaded_at
+         draft_id, asset_id, fortune_date, image_slot, audience_code, review_locked, uploaded_at
        )
-       SELECT $1, asset_id, $2::date, $3, $4, $5::timestamptz
+       SELECT $1, asset_id, $2::date, $3, $4, $5, $6::timestamptz
          FROM daily_image_assets
-        WHERE asset_id = $6
-          AND storage_key = $7
-          AND sha256 = $8
-          AND asset_json = $9::jsonb`,
+        WHERE asset_id = $7
+          AND storage_key = $8
+          AND sha256 = $9
+          AND asset_json = $10::jsonb`,
       [
         candidate.draftId,
         candidate.fortuneDate,
         candidate.imageSlot,
+        draftImageAudienceCode(candidate.audience),
         candidate.reviewLocked === true,
         candidate.uploadedAt,
         candidate.asset.assetId,
@@ -723,6 +816,19 @@ class PostgresContentLifecycleTransaction implements ContentLifecycleTransaction
         withdrawal.event.auditEventId,
       ],
     );
+    await markWithdrawnOutfitReservations(
+      this.client,
+      withdrawal.event.assetId,
+      withdrawal.event.auditEventId,
+      withdrawal.event.withdrawnAt,
+    );
+    await syncOutfitDeliveryAfterWithdrawal(
+      this.client,
+      withdrawal.event.assetId,
+      withdrawal.event.auditEventId,
+      withdrawal.event.withdrawnAt,
+      (version) => this.findDailyImageSetForUpdate(version),
+    );
   }
 
   async insertVersion(version: StoredContentVersion): Promise<void> {
@@ -769,21 +875,26 @@ class PostgresContentLifecycleTransaction implements ContentLifecycleTransaction
     ]);
   }
 
-  async lockImageAssetWithdrawal(assetId: string): Promise<void> {
-    const result = await this.client.query(
-      `SELECT asset_id
-         FROM daily_image_assets
-        WHERE asset_id = $1
-        FOR UPDATE`,
+  async lockImageAssetWithdrawal(assetId: string): Promise<boolean> {
+    // Lock every referencing day before any asset or image-set row. Besides
+    // publication, purge-intent foreign keys touch these other image sets.
+    await this.client.query(
+      `SELECT day.fortune_date FROM content_lifecycle_days day
+       WHERE day.fortune_date IN (
+         SELECT image_set.fortune_date FROM daily_image_sets image_set
+         WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(image_set.assets_json) asset
+           WHERE asset->>'sha256'=(SELECT sha256 FROM daily_image_assets WHERE asset_id=$1))
+       ) ORDER BY day.fortune_date FOR UPDATE`,
       [assetId],
     );
-    if (result.rowCount !== 1) throw new Error(`Image asset missing while locking ${assetId}`);
+    return (await lockImageFileAliases(this.client, [assetId], "update")).length > 0;
   }
 
   async markDraftSubmitted(
     draftId: string,
     contentVersion: string,
     submittedAt: string,
+    operator?: { actorId: string; requestId: string },
   ): Promise<void> {
     const result = await this.client.query(
       `UPDATE content_drafts
@@ -794,15 +905,27 @@ class PostgresContentLifecycleTransaction implements ContentLifecycleTransaction
       [contentVersion, submittedAt, draftId],
     );
     if (result.rowCount !== 1) throw new Error("Draft submission lost its transaction lock");
+    await bindFrozenOutfitUses(this.client, draftId, contentVersion, submittedAt, operator);
+  }
+
+  async cloneOutfitReservations(input: {
+    sourceDraftId: string;
+    targetDraftId: string;
+    actorId: string;
+    requestId: string;
+    reason: string;
+    occurredAt: string;
+  }): Promise<void> {
+    await cloneOutfitReservations(this.client, input.sourceDraftId, input.targetDraftId, input);
   }
 
   async selectDraftImageAssetForSlot(selection: StoredDraftImageSlotSelection): Promise<void> {
     const result = await this.client.query(
       `INSERT INTO draft_image_slot_selections (
-         draft_id, image_slot, asset_id, selection_revision, selection_source,
+         draft_id, image_slot, audience_code, asset_id, selection_revision, selection_source,
          source_job_id, actor_id, reason, request_id, selected_at
-       ) VALUES ($1, $2, $3, 1, $4, NULL, $5, $6, $7, $8)
-       ON CONFLICT (draft_id, image_slot) DO UPDATE
+       ) VALUES ($1, $2, $3, $4, 1, $5, NULL, $6, $7, $8, $9)
+       ON CONFLICT (draft_id, image_slot, audience_code) DO UPDATE
          SET asset_id = EXCLUDED.asset_id,
              selection_revision = draft_image_slot_selections.selection_revision + 1,
              selection_source = EXCLUDED.selection_source,
@@ -814,6 +937,7 @@ class PostgresContentLifecycleTransaction implements ContentLifecycleTransaction
       [
         selection.draftId,
         selection.imageSlot,
+        draftImageAudienceCode(selection.audience),
         selection.assetId,
         selection.selectionSource,
         selection.actorId,
@@ -1041,7 +1165,9 @@ export class PostgresContentLifecycleStore implements ContentLifecycleStore, Ima
         [draftId],
       );
       return {
-        candidates: candidateResult.rows.map(mapDraftImageAsset),
+        candidates: (await withCurrentImageInspections(client, candidateResult.rows)).map(
+          mapDraftImageAsset,
+        ),
         draft: mapDraft(draftRow).draft,
       };
     });
@@ -1056,7 +1182,7 @@ export class PostgresContentLifecycleStore implements ContentLifecycleStore, Ima
         ORDER BY candidate.uploaded_at, candidate.asset_id`,
       [draftId],
     );
-    return result.rows.map(mapDraftImageAsset);
+    return (await withCurrentImageInspections(this.pool, result.rows)).map(mapDraftImageAsset);
   }
 
   readDailyImageSet(contentVersion: string): Promise<StoredDailyImageSet | null> {
@@ -1109,18 +1235,23 @@ export class PostgresContentLifecycleStore implements ContentLifecycleStore, Ima
     });
   }
 
-  async readImageAsset(assetId: string): Promise<StoredDraftImageAsset | null> {
-    const result = await this.pool.query<DraftImageAssetRow>(
-      `SELECT ${DRAFT_IMAGE_ASSET_COLUMNS}
-         FROM draft_image_candidates AS candidate
-         JOIN daily_image_assets AS asset USING (asset_id)
-        WHERE candidate.asset_id = $1
-        ORDER BY candidate.uploaded_at, candidate.draft_id
-        LIMIT 1`,
-      [assetId],
-    );
+  async readImageAsset(assetId: string): Promise<StoredImageAsset | null> {
+    const result = await this.pool.query<{
+      asset_json: unknown;
+      storage_key: string;
+      uploaded_at: Date | string;
+    }>("SELECT asset_json,storage_key,uploaded_at FROM daily_image_assets WHERE asset_id=$1", [
+      assetId,
+    ]);
     const row = result.rows[0];
-    return row === undefined ? null : mapDraftImageAsset(row);
+    if (!row) return null;
+    if (!isAdminImageAsset(row.asset_json))
+      throw new Error("Stored image asset violates its contract");
+    return {
+      asset: row.asset_json,
+      storageKey: row.storage_key,
+      uploadedAt: new Date(row.uploaded_at).toISOString(),
+    };
   }
 
   async readPublicImageAsset(assetId: string): Promise<StoredDraftImageAsset | null> {

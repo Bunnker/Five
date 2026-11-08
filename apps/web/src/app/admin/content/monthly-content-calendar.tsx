@@ -78,7 +78,8 @@ function dayStatus(
   draft: ContentDraftList["items"][number] | undefined,
 ): string {
   if (production === undefined) return draft === undefined ? "未准备" : "草稿待完善";
-  if (production.status === "failed") return "生成失败";
+  if (production.status === "failed")
+    return production.imagePreparationMode === "library_reuse" ? "图库待补齐" : "生成失败";
   if (production.status === "awaiting_review") return "内容已就绪";
   return production.completedImageSlots > 0 ? "图片生成中" : "文字已生成";
 }
@@ -313,7 +314,7 @@ export function MonthlyContentCalendar({
                   aria-label={`${date}，${dayStatus(production, draft)}`}
                   aria-pressed={selected}
                   className="admin-calendar-day"
-                  data-complete={production?.completedImageSlots ?? 0}
+                  data-images-ready={production?.requiredImagesReady}
                   data-current={date === today}
                   data-in-month={inMonth}
                   data-selected={selected}
@@ -324,7 +325,11 @@ export function MonthlyContentCalendar({
                   <span>{Number(date.slice(-2))}</span>
                   <strong>{dayStatus(production, draft)}</strong>
                   <small>
-                    {production === undefined ? "—" : `${production.completedImageSlots}/3 图`}
+                    {production === undefined
+                      ? "—"
+                      : production.requiredImagesReady
+                        ? "必备图已选齐"
+                        : "必备图未选齐"}
                   </small>
                 </button>
               );

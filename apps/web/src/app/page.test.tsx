@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import HomePage from "./page";
+import { publicCalendarFixture } from "../test-fixtures/public-calendar";
 
 const mocks = vi.hoisted(() => ({
   headers: vi.fn(),
@@ -11,8 +12,20 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
 vi.mock("../lib/today", () => ({ loadTodayResult: mocks.loadTodayResult }));
 vi.mock("../components/today-page-state", () => ({
-  TodayPageState: ({ channelId, result }: { channelId: string; result: { kind: string } }) => (
-    <main data-channel-id={channelId} data-result-kind={result.kind}>
+  TodayPageState: ({
+    calendarSummary,
+    channelId,
+    result,
+  }: {
+    calendarSummary?: { days: Array<{ dayElementLabel: string }> } | null;
+    channelId: string;
+    result: { kind: string };
+  }) => (
+    <main
+      data-calendar-elements={calendarSummary?.days.map((day) => day.dayElementLabel).join("")}
+      data-channel-id={channelId}
+      data-result-kind={result.kind}
+    >
       homepage state
     </main>
   ),
@@ -21,6 +34,36 @@ vi.mock("../components/today-page-state", () => ({
 describe("HomePage", () => {
   afterEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("provides the seven server calendar elements on the first render", async () => {
+    mocks.headers.mockResolvedValue(new Headers());
+    mocks.loadTodayResult.mockResolvedValue({
+      kind: "ready",
+      snapshot: {
+        fortuneDate: "2026-09-24",
+        data: { requestContext: { civilDate: "2026-09-23" } },
+      },
+    });
+    const summary = publicCalendarFixture("2026-09-23", "2026-09-29");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(summary), {
+        headers: { "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(await HomePage({ searchParams: Promise.resolve({}) }));
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.objectContaining({ search: "?startDate=2026-09-23&endDate=2026-09-29" }),
+      expect.objectContaining({ cache: "no-store" }),
+    );
+    expect(screen.getByRole("main")).toHaveAttribute(
+      "data-calendar-elements",
+      summary.days.map((day) => day.dayElementLabel).join(""),
+    );
   });
 
   it("passes the edge request id and the complete loader result to the client state boundary", async () => {

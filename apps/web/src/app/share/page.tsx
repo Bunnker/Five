@@ -1,12 +1,11 @@
 import { headers } from "next/headers";
 
 import { FoundationAction } from "../../components/visual-foundation";
-import { PublicContentBoundaryGuard } from "../../components/public-content-boundary-guard";
-import { parsePublicChannelId, withPublicChannelId } from "../../lib/channel-links";
 import { buildPosterPagePath } from "../../lib/poster-job";
-import { loadToday } from "../../lib/today";
 import {
   resolveTodayEntry,
+  loadEntryContent,
+  entryReturnHref,
   type TodayEntrySearchParams,
   type TodayEntryResolution,
 } from "../../lib/today-entry";
@@ -19,10 +18,10 @@ interface SharePageProps {
 }
 
 function ShareNotice({
-  channelId,
   status,
+  returnHref,
 }: {
-  channelId: string | null;
+  returnHref: string;
   status: Exclude<TodayEntryResolution["status"], "ready">;
 }) {
   const notices = {
@@ -47,11 +46,8 @@ function ShareNotice({
         <p className="outfit-page__eyebrow">分享今日参考</p>
         <h1>{notice.title}</h1>
         <p>{notice.description}</p>
-        <a
-          className="outfit-page__back outfit-page__back--button"
-          href={withPublicChannelId("/", channelId)}
-        >
-          返回今日首页
+        <a className="outfit-page__back outfit-page__back--button" href={returnHref}>
+          返回当天内容
         </a>
       </section>
     </main>
@@ -60,22 +56,24 @@ function ShareNotice({
 
 export default async function SharePage({ searchParams }: SharePageProps) {
   const [params, requestHeaders] = await Promise.all([searchParams, headers()]);
-  const entryChannelId = parsePublicChannelId(params.channelId);
-  const today = await loadToday({ requestId: requestHeaders.get("x-request-id") });
+  const today = await loadEntryContent(params, { requestId: requestHeaders.get("x-request-id") });
   const resolution = resolveTodayEntry(today, params, {
     contentVersion: today?.share?.contentVersion,
     requireChannelId: true,
   });
 
   if (resolution.status !== "ready") {
-    return <ShareNotice channelId={entryChannelId} status={resolution.status} />;
+    return <ShareNotice returnHref={entryReturnHref(params)} status={resolution.status} />;
   }
 
+  const audience =
+    params.audience === "women" || params.audience === "men" ? params.audience : undefined;
   const share = resolution.today.share;
   if (share === null || share === undefined || resolution.channelId === null) {
-    return <ShareNotice channelId={entryChannelId} status="unavailable" />;
+    return <ShareNotice returnHref={entryReturnHref(params)} status="unavailable" />;
   }
   const posterHref = buildPosterPagePath({
+    ...(audience === undefined ? {} : { audience }),
     channelId: resolution.channelId,
     expectedContentVersion: resolution.contentVersion,
     fortuneDate: resolution.fortuneDate,
@@ -84,10 +82,7 @@ export default async function SharePage({ searchParams }: SharePageProps) {
   });
 
   return (
-    <PublicContentBoundaryGuard
-      effectiveTo={resolution.today.content.effectiveTo}
-      responseGeneratedAt={resolution.today.requestContext.responseGeneratedAt}
-    >
+    <>
       <main className="outfit-page">
         <article
           aria-labelledby="share-page-title"
@@ -95,9 +90,9 @@ export default async function SharePage({ searchParams }: SharePageProps) {
           data-channel-id={resolution.channelId}
           data-content-version={resolution.contentVersion}
         >
-          <a className="outfit-page__back" href={withPublicChannelId("/", resolution.channelId)}>
+          <a className="outfit-page__back" href={entryReturnHref(params)}>
             <span aria-hidden="true">←</span>
-            返回今日首页
+            返回当天内容
           </a>
 
           <header className="outfit-page__header">
@@ -107,6 +102,7 @@ export default async function SharePage({ searchParams }: SharePageProps) {
           </header>
 
           <ShareActions
+            audience={audience}
             channelId={resolution.channelId}
             contentVersion={resolution.contentVersion}
             fortuneDate={resolution.fortuneDate}
@@ -124,6 +120,6 @@ export default async function SharePage({ searchParams }: SharePageProps) {
           </aside>
         </article>
       </main>
-    </PublicContentBoundaryGuard>
+    </>
   );
 }

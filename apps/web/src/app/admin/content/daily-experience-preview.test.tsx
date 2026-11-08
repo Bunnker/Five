@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { AdminImageAsset, ContentDraft } from "../admin-api";
@@ -187,6 +187,28 @@ const modules = {
   visual_and_rights: null,
 } satisfies ContentDraft["modules"];
 
+const previewAsset = (assetId: string): AdminImageAsset => ({
+  aiLabelStatus: "not_applicable",
+  altText: `${assetId} 模特穿搭`,
+  assetId,
+  declaredModel: null,
+  fileUrl: null,
+  generatedAt: null,
+  generationMethod: "owned_upload",
+  height: 1200,
+  manualReview: null,
+  mediaType: "image/png",
+  promptVersion: null,
+  reproductionReference: null,
+  reviewStatus: "pending",
+  rightsRecordIds: [],
+  rightsStatus: "pending",
+  sha256: assetId.padEnd(64, "0").slice(0, 64),
+  sourceMaterialReferences: [`source:${assetId}`],
+  sourceType: "licensed",
+  width: 960,
+});
+
 describe("DailyExperiencePreview", () => {
   it("renders the draft through the same public-facing cards before technical JSON", () => {
     render(
@@ -201,58 +223,36 @@ describe("DailyExperiencePreview", () => {
 
     expect(screen.getByRole("heading", { name: "先看用户最终会看到什么" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "当日金日" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "今日优先" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "当日怎么搭" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "大吉" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "当日穿搭示范" })).toBeInTheDocument();
     expect(screen.getByText("黑色同色系")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "等待至少一张候选图" })).toBeInTheDocument();
+    expect(screen.getByText("穿搭示范待更新")).toBeInTheDocument();
 
-    const daJi = screen.getByRole("article", { name: "今日优先" });
-    expect(within(daJi).getByText("水", { selector: "strong" })).toBeVisible();
+    const daJi = screen.getByRole("region", { name: "大吉" });
+    expect(within(daJi).getByText("水行色")).toBeVisible();
     expect(within(daJi).queryByText("金生水")).not.toBeInTheDocument();
     expect(within(daJi).getByText("今天优先参考水色。")).toBeVisible();
   });
 
   it("keeps missing image slots clickable and only previews explicit selections in canonical order", () => {
-    const asset = (assetId: string): AdminImageAsset => ({
-      aiLabelStatus: "not_applicable",
-      altText: `${assetId} 模特穿搭`,
-      assetId,
-      declaredModel: null,
-      fileUrl: null,
-      generatedAt: null,
-      generationMethod: "owned_upload",
-      height: 1200,
-      manualReview: null,
-      mediaType: "image/png",
-      promptVersion: null,
-      reproductionReference: null,
-      reviewStatus: "pending",
-      rightsRecordIds: [],
-      rightsStatus: "pending",
-      sha256: assetId.padEnd(64, "0").slice(0, 64),
-      sourceMaterialReferences: [`source:${assetId}`],
-      sourceType: "licensed",
-      width: 960,
-    });
-
     const { container } = render(
       <AdminCorrectionPhonePreview
         fortuneDate="2026-08-03"
         images={[
           {
-            asset: asset("optional-selected"),
+            asset: previewAsset("optional-selected"),
             imageSlot: "optional",
             previewUrl: "/optional.png",
             selectedForSlot: true,
           },
           {
-            asset: asset("primary-history"),
+            asset: previewAsset("primary-history"),
             imageSlot: "required_primary",
             previewUrl: "/history.png",
             selectedForSlot: false,
           },
           {
-            asset: asset("primary-selected"),
+            asset: previewAsset("primary-selected"),
             imageSlot: "required_primary",
             previewUrl: "/primary.png",
             selectedForSlot: true,
@@ -264,14 +264,48 @@ describe("DailyExperiencePreview", () => {
       />,
     );
 
-    const placements = Array.from(container.querySelectorAll("[data-image-placement]")).map(
-      (element) => element.getAttribute("data-image-placement"),
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs).toHaveLength(2);
+    expect(container.querySelector("[data-placement]")).toHaveAttribute(
+      "data-placement",
+      "primary",
     );
-    expect(placements).toEqual(["primary", "supplemental"]);
+    fireEvent.click(tabs[1]!);
+    expect(container.querySelector("[data-placement]")).toHaveAttribute(
+      "data-placement",
+      "supplemental",
+    );
     expect(screen.queryByAltText("primary-history 模特穿搭")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /补充备选图/u })).toHaveAttribute(
       "data-admin-selection-key",
       "image.required_alternative",
     );
+  });
+  it("does not count an optional image as the missing second required image", () => {
+    render(
+      <DailyExperiencePreview
+        fortuneDate="2026-08-03"
+        mode="draft"
+        modules={modules}
+        revisionLabel="draft-count"
+        images={[
+          {
+            asset: previewAsset("primary"),
+            imageSlot: "required_primary",
+            previewUrl: "/primary.png",
+            selectedForSlot: true,
+          },
+          {
+            asset: previewAsset("optional"),
+            imageSlot: "optional",
+            previewUrl: "/optional.png",
+            selectedForSlot: true,
+          },
+        ]}
+      />,
+    );
+    const count = screen.getByText("图片预览", { selector: "dt" }).nextElementSibling;
+    expect(count).toHaveTextContent("必备 1/2 · 可选 1");
+    expect(count).toHaveAttribute("data-status", "incomplete");
   });
 });

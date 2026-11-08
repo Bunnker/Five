@@ -1,0 +1,4 @@
+{
+  "desc": "M1 本地开发阶段不开放微信搜索索引。",
+  "rules": [{ "action": "disallow", "page": "*" }]
+}

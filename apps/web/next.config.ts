@@ -5,7 +5,7 @@ const apiOrigin = (
 ).replace(/\/+$/u, "");
 
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["127.0.0.1", "localhost"],
+  allowedDevOrigins: ["127.0.0.1", "localhost", "[::1]"],
   poweredByHeader: false,
   async headers() {
     return [

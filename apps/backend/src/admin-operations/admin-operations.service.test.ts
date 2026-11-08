@@ -226,6 +226,35 @@ function serviceAt(instant: string, days: readonly AdminOperationsStoredDay[]) {
 }
 
 describe("AdminOperationsService", () => {
+  it("reports three selected pending outfits from an editing draft without treating them as public delivery", async () => {
+    const date = "2026-09-17";
+    const day = {
+      ...storedDay(date, {}),
+      pendingCorrection: {
+        correctionId: "correction-pending-images",
+        draftId: "draft-pending-images",
+        correctionRevision: 1,
+        draftRevision: 4,
+        status: "open" as const,
+        submittedContentVersion: null,
+        updatedAt: "2026-09-16T01:00:00Z",
+        calendarAlgorithm: new DeterministicDraftGenerator().generate(date).calendar_algorithm,
+        imageCandidates: (["required_primary", "required_alternative", "optional"] as const).map(
+          (slot) => selectedDraftCandidate(date, slot),
+        ),
+      },
+    };
+    const result = await serviceAt("2026-09-16T01:00:00Z", [day]).calendar("2026-09");
+    const summary = result.items.find((item) => item.fortuneDate === date)!;
+    expect(summary.outfitProgress).toEqual({
+      source: "editing",
+      targetCount: 3,
+      selectedCount: 3,
+      pendingReviewCount: 3,
+      missingSlots: [],
+    });
+    expect(summary.requiredImages.modelReadyCount).toBe(0);
+  });
   it("keeps a frozen version without an optional slot authoritative over later production", async () => {
     const service = serviceAt("2026-08-06T04:00:00.000Z", [
       storedDay("2026-08-06", { active: true }),
@@ -269,11 +298,12 @@ describe("AdminOperationsService", () => {
       switchBoundary: "18:00",
     });
     expect(overview.next.optionalImageStatus).toBe("failed");
-    expect(overview.issueCount).toBe(0);
+    expect(overview.issueCount).toBe(31);
+    expect(overview.health).toBe("attention");
     expect(overview.nextOperationalBoundaryAt).toBe("2026-08-06T13:00:00+08:00");
   });
 
-  it("marks the next day overdue at 13:00 without turning an optional-image failure into an issue", async () => {
+  it("marks the next day overdue at 13:00 and tracks the three-outfit target", async () => {
     const service = serviceAt("2026-08-06T05:00:00.000Z", [
       storedDay("2026-08-06", { active: true }),
       storedDay("2026-08-07", { optionalJob: "failed" }),
@@ -282,12 +312,16 @@ describe("AdminOperationsService", () => {
     const overview = await service.overview();
 
     expect(overview.next.operationalStatus).toBe("overdue");
-    expect(overview.next.issueCodes).toEqual(["NEXT_DAY_OVERDUE", "REQUIRED_IMAGE_MISSING"]);
+    expect(overview.next.issueCodes).toEqual([
+      "NEXT_DAY_OVERDUE",
+      "REQUIRED_IMAGE_MISSING",
+      "DAILY_OUTFIT_INCOMPLETE",
+    ]);
     expect(overview.next.issueCodes).not.toContain("REQUIRED_IMAGE_GENERATION_FAILED");
     expect(overview.nextOperationalBoundaryAt).toBe("2026-08-06T18:00:00+08:00");
   });
 
-  it("returns only human-actionable issues and never exposes the optional image failure", async () => {
+  it("reports future three-outfit gaps without exposing raw generation errors", async () => {
     const service = serviceAt("2026-08-06T05:00:00.000Z", [
       storedDay("2026-08-06", { active: true }),
       storedDay("2026-08-07", { optionalJob: "failed" }),
@@ -295,12 +329,19 @@ describe("AdminOperationsService", () => {
 
     const issues = await service.issues();
 
-    expect(issues.items.map((issue) => issue.code)).toEqual([
-      "NEXT_DAY_OVERDUE",
-      "REQUIRED_IMAGE_MISSING",
-    ]);
+    expect(
+      issues.items
+        .filter((issue) => issue.code !== "DAILY_OUTFIT_INCOMPLETE")
+        .map((issue) => issue.code),
+    ).toEqual(["NEXT_DAY_OVERDUE", "REQUIRED_IMAGE_MISSING"]);
+    const gaps = issues.items.filter((issue) => issue.code === "DAILY_OUTFIT_INCOMPLETE");
+    expect(gaps).toHaveLength(31);
+    expect(gaps[30]).toMatchObject({
+      fortuneDate: "2026-09-05",
+      actionHref: "/admin/calendar/2026-09-05",
+    });
     expect(JSON.stringify(issues)).not.toContain("optional");
-    expect(issues.items[0]).toMatchObject({
+    expect(issues.items.find((issue) => issue.code === "NEXT_DAY_OVERDUE")).toMatchObject({
       actionHref: "/admin/calendar/2026-08-07",
       actionLabel: "立即处理下一期",
       fortuneDate: "2026-08-07",
@@ -353,7 +394,10 @@ describe("AdminOperationsService", () => {
     const issues = await service.issues();
 
     expect(overview.current.operationalStatus).toBe("invariant_broken");
-    expect(overview.current.issueCodes).toEqual(["ACTIVE_VERSION_INCONSISTENT"]);
+    expect(overview.current.issueCodes).toEqual([
+      "ACTIVE_VERSION_INCONSISTENT",
+      "DAILY_OUTFIT_INCOMPLETE",
+    ]);
     expect(overview.currentPreview).toBeNull();
     expect(overview.health).toBe("unavailable");
     expect(detail.preview).toBeNull();
@@ -371,7 +415,7 @@ describe("AdminOperationsService", () => {
 
     expect(overview.current.operationalStatus).toBe("published_healthy");
     expect(overview.currentPreview?.fortuneDate).toBe("2026-08-07");
-    expect(overview.current.issueCodes).toEqual([]);
+    expect(overview.current.issueCodes).toEqual(["DAILY_OUTFIT_INCOMPLETE"]);
   });
 
   it("falls back to the real automatic production draft for an unfrozen future preview", async () => {
@@ -507,9 +551,14 @@ describe("AdminOperationsService", () => {
     const overview = await service.overview();
     const issues = await service.issues();
 
-    expect(overview.next.issueCodes).toEqual(["REQUIRED_IMAGE_GENERATION_FAILED"]);
+    expect(overview.next.issueCodes).toEqual([
+      "REQUIRED_IMAGE_GENERATION_FAILED",
+      "DAILY_OUTFIT_INCOMPLETE",
+    ]);
     expect(overview.next.issueCodes).not.toContain("CONTENT_GENERATION_FAILED");
-    expect(issues.items[0]).toMatchObject({
+    expect(
+      issues.items.find((issue) => issue.code === "REQUIRED_IMAGE_GENERATION_FAILED"),
+    ).toMatchObject({
       actionLabel: "重试必备图片",
       title: "必备模特图生成失败",
     });
@@ -534,8 +583,9 @@ describe("AdminOperationsService", () => {
       modelReadyCount: 2,
       requiredCount: 2,
     });
-    expect(overview.next.issueCodes).toEqual([]);
-    expect(issues.items).toEqual([]);
+    expect(overview.next.issueCodes).toEqual(["DAILY_OUTFIT_INCOMPLETE"]);
+    expect(issues.items).toHaveLength(31);
+    expect(issues.items.every((issue) => issue.code === "DAILY_OUTFIT_INCOMPLETE")).toBe(true);
   });
 
   it("does not report a scheduled version ready when only effectiveFrom matches the public window", async () => {
@@ -550,7 +600,7 @@ describe("AdminOperationsService", () => {
     const overview = await service.overview();
 
     expect(overview.next.operationalStatus).toBe("overdue");
-    expect(overview.next.issueCodes).toEqual(["NEXT_DAY_OVERDUE"]);
+    expect(overview.next.issueCodes).toEqual(["NEXT_DAY_OVERDUE", "DAILY_OUTFIT_INCOMPLETE"]);
   });
 
   it("reports duplicate required selections as a missing deliverable image, not content failure", async () => {
@@ -565,7 +615,7 @@ describe("AdminOperationsService", () => {
     const overview = await service.overview();
 
     expect(overview.next.requiredImages.modelReadyCount).toBe(0);
-    expect(overview.next.issueCodes).toEqual(["REQUIRED_IMAGE_MISSING"]);
+    expect(overview.next.issueCodes).toEqual(["REQUIRED_IMAGE_MISSING", "DAILY_OUTFIT_INCOMPLETE"]);
     expect(overview.next.issueCodes).not.toContain("CONTENT_GENERATION_FAILED");
   });
 
@@ -579,8 +629,11 @@ describe("AdminOperationsService", () => {
     const issues = await service.issues();
 
     expect(overview.next.operationalStatus).toBe("publication_failed");
-    expect(overview.next.issueCodes).toEqual(["AUTO_PUBLICATION_FAILED"]);
-    expect(issues.items[0]).toMatchObject({
+    expect(overview.next.issueCodes).toEqual([
+      "AUTO_PUBLICATION_FAILED",
+      "DAILY_OUTFIT_INCOMPLETE",
+    ]);
+    expect(issues.items.find((issue) => issue.code === "AUTO_PUBLICATION_FAILED")).toMatchObject({
       actionLabel: "安全重试发布",
       severity: "critical",
       title: "自动发布失败",

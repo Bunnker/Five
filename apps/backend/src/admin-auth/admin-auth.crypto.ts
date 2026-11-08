@@ -4,6 +4,7 @@ export type AdminAuthDigestDomain =
   | "account-rate-limit"
   | "csrf-token"
   | "csrf-verifier"
+  | "outfit-library-cursor"
   | "security-event-cursor"
   | "session"
   | "source-fingerprint";

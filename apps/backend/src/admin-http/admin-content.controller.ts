@@ -255,6 +255,7 @@ export class AdminContentController {
     }
     const result = await this.productionService.ensureDay({
       actorId: request.adminPrincipal.accountId,
+      ...(body.audiences === undefined ? {} : { audiences: body.audiences }),
       fortuneDate: body.fortuneDate,
       idempotencyKey,
       requestId: requestId(request),
@@ -304,6 +305,7 @@ export class AdminContentController {
     }
     const result = await this.productionService.requestImageSlotGeneration({
       actorId: request.adminPrincipal.accountId,
+      ...(body.audience === undefined ? {} : { audience: body.audience }),
       draftId,
       expectedDraftRevision,
       fortuneDate,

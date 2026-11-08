@@ -1,3 +1,4 @@
+import { IMAGE_WITHDRAWAL_ALIASES_SQL } from "../daily-images/postgres-image-withdrawals";
 import type { components } from "@five/api-contract";
 import type { Pool, PoolClient } from "pg";
 
@@ -58,6 +59,7 @@ interface ReleaseEventRow {
 type DailyContent = components["schemas"]["DailyContent"];
 type WithdrawalEvent = components["schemas"]["ImageAssetWithdrawalEvent"];
 type VersionResolutionReason = components["schemas"]["VersionResolution"]["reason"];
+type UserAudience = components["schemas"]["UserAudience"];
 
 interface PublishedSnapshot {
   content: DailyContent;
@@ -161,16 +163,20 @@ export class PostgresPublishedContentReader
 {
   constructor(private readonly pool: Pick<Pool, "connect">) {}
 
-  async findActiveByFortuneDate(fortuneDate: string): Promise<DailyContent | null> {
-    const snapshot = await this.readPublishedSnapshot(fortuneDate, null);
+  async findActiveByFortuneDate(
+    fortuneDate: string,
+    audience?: UserAudience,
+  ): Promise<DailyContent | null> {
+    const snapshot = await this.readPublishedSnapshot(fortuneDate, null, audience);
     return snapshot?.content ?? null;
   }
 
   async resolve({
     expectedContentVersion,
     fortuneDate,
+    audience,
   }: ResolveDailyContentInput): Promise<ResolvedDailyContent> {
-    const snapshot = await this.readPublishedSnapshot(fortuneDate, expectedContentVersion);
+    const snapshot = await this.readPublishedSnapshot(fortuneDate, expectedContentVersion, audience);
     if (snapshot === null) {
       return { kind: "missing" };
     }
@@ -185,6 +191,7 @@ export class PostgresPublishedContentReader
   private async readPublishedSnapshot(
     fortuneDate: string,
     expectedContentVersion: string | null,
+    audience?: UserAudience,
   ): Promise<PublishedSnapshot | null> {
     const client = await this.pool.connect();
     try {
@@ -230,21 +237,9 @@ export class PostgresPublishedContentReader
           const withdrawalRows =
             assetIds.length === 0
               ? []
-              : (
-                  await client.query<WithdrawalRow>(
-                    `SELECT withdrawal_event_id,
-                            asset_id,
-                            reason,
-                            withdrawn_at,
-                            audit_event_id
-                       FROM image_asset_withdrawal_events
-                      WHERE asset_id = ANY($1::varchar[])
-                      ORDER BY withdrawn_at, withdrawal_event_id`,
-                    [assetIds],
-                  )
-                ).rows;
+              : (await client.query<WithdrawalRow>(IMAGE_WITHDRAWAL_ALIASES_SQL, [assetIds])).rows;
           const currentImageSet = projectDailyImageSet(imageSet, withdrawalRows.map(withdrawal));
-          content = projectPublishedDailyContent(storedVersion(versionRow), currentImageSet);
+          content = projectPublishedDailyContent(storedVersion(versionRow), currentImageSet, audience);
         }
       }
       const snapshot =

@@ -1,0 +1,345 @@
+/* proposal/first-use/index.wxss */
+
+/* 全屏遮罩容器 */
+.first-use-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999;
+  pointer-events: auto;
+}
+
+/* 四块遮罩矩形：覆盖全屏，留出目标聚焦透明孔洞 */
+.mask-block {
+  position: fixed;
+  background-color: rgba(20, 28, 24, 0.68);
+  pointer-events: auto;
+  transition: all 0.22s ease-out;
+}
+
+.fullscreen-mask {
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* 浅金色聚焦高亮框：透出被解释内容并带微光 */
+.focus-highlight {
+  position: fixed;
+  pointer-events: none;
+  border: 1.5px solid rgba(212, 175, 55, 0.85);
+  border-radius: 12px;
+  box-shadow:
+    0 0 14px rgba(212, 175, 55, 0.38),
+    inset 0 0 8px rgba(212, 175, 55, 0.2);
+  transition: all 0.25s ease-out;
+}
+
+/* 胶囊步：顶部可见箭头指向真实省略号X坐标 */
+.capsule-pointer {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%);
+  z-index: 10001;
+}
+
+.capsule-triangle {
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 9px solid #d4af37;
+}
+
+.capsule-pulse {
+  width: 6px;
+  height: 6px;
+  margin-top: 2px;
+  background-color: #d4af37;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #d4af37;
+}
+
+/* 提示卡片浮层：米白宣纸与典雅阴影 */
+.guide-card {
+  position: fixed;
+  box-sizing: border-box;
+  background: #fbf9f5;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 16px;
+  padding: 16px 18px 14px 18px;
+  box-shadow:
+    0 10px 30px rgba(18, 28, 22, 0.22),
+    0 2px 8px rgba(212, 175, 55, 0.12);
+  z-index: 10002;
+  transition:
+    top 0.25s ease-out,
+    bottom 0.25s ease-out;
+}
+
+.card-capsule-mode {
+  border-color: rgba(212, 175, 55, 0.45);
+}
+
+/* 卡片边沿小尖角（指向目标） */
+.card-caret {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.caret-top {
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 8px solid #fbf9f5;
+}
+
+.caret-bottom {
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 8px solid #fbf9f5;
+}
+
+/* 卡片头部 */
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.badge-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-badge {
+  font-size: 11px;
+  line-height: 16px;
+  color: #1b3b2b;
+  background: rgba(27, 59, 43, 0.08);
+  border: 0.5px solid rgba(27, 59, 43, 0.16);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1b3b2b;
+  letter-spacing: 0.2px;
+}
+
+.skip-btn {
+  font-size: 13px;
+  color: #8c928e;
+  padding: 2px 4px;
+}
+
+/* 卡片文案主体 */
+.card-body {
+  margin-bottom: 14px;
+}
+
+.card-desc {
+  font-size: 13px;
+  line-height: 19px;
+  color: #4a514d;
+  display: block;
+}
+
+/* 步骤3专有：胶囊指引列表与安卓提示 */
+.capsule-guide-steps {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: rgba(27, 59, 43, 0.04);
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 0.5px solid rgba(212, 175, 55, 0.2);
+}
+
+.guide-step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.step-num {
+  font-size: 11px;
+  color: #fbf9f5;
+  background: #1b3b2b;
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  text-align: center;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.step-text {
+  font-size: 12.5px;
+  color: #2c312e;
+  line-height: 18px;
+}
+
+.highlight-ellipsis {
+  font-weight: 700;
+  color: #1b3b2b;
+  background: rgba(212, 175, 55, 0.22);
+  padding: 0 4px;
+  border-radius: 3px;
+}
+
+.highlight-action {
+  font-weight: 600;
+  color: #1b3b2b;
+}
+
+.android-spec-box {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 0.5px dashed rgba(27, 59, 43, 0.15);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.android-spec-tag {
+  font-size: 10px;
+  color: #1b3b2b;
+  background: rgba(212, 175, 55, 0.25);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.android-spec-text {
+  font-size: 11.5px;
+  color: #555d57;
+  line-height: 16px;
+}
+.points-hint {
+  margin-top: 8px;
+  color: #927a51;
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.points-hint text {
+  color: #1b3b2b;
+  font-weight: 700;
+}
+
+/* 卡片底栏 */
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.progress-box {
+  display: flex;
+  align-items: baseline;
+}
+
+.progress-current {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1b3b2b;
+}
+
+.progress-total {
+  font-size: 12px;
+  color: #929894;
+  margin-left: 1px;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-prev {
+  font-size: 13px;
+  color: #646a66;
+  padding: 6px 8px;
+}
+
+.btn-next {
+  background: #1b3b2b;
+  color: #fbf9f5;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(27, 59, 43, 0.25);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+
+/* Integration corrections: readable copy, native button hit areas and narrow-phone wrapping. */
+.badge-title-wrap {
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1;
+  gap: 6px;
+}
+.card-header {
+  align-items: flex-start;
+}
+.card-title {
+  font-size: 18px;
+  line-height: 1.5;
+}
+.card-desc {
+  font-size: 15px;
+  line-height: 1.8;
+}
+.skip-btn,
+.btn-prev,
+.btn-next {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  line-height: 44px;
+  padding: 0 12px;
+  margin: 0;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.skip-btn,
+.btn-prev {
+  background: transparent;
+}
+.skip-btn::after,
+.btn-prev::after,
+.btn-next::after {
+  border: 0;
+}
+.btn-next {
+  padding: 0 20px;
+}
+.step-text {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.android-spec-box {
+  align-items: flex-start;
+}
+.card-capsule-mode .card-body {
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+}

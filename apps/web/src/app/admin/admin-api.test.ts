@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { adminApi } from "./admin-api";
 
@@ -103,6 +105,109 @@ function zeroAnalyticsReport() {
 }
 
 describe("adminApi response boundary", () => {
+  it("accepts the actual text-save response and readback while rejecting internal workflow fields", async () => {
+    const fixture = JSON.parse(
+      readFileSync(resolve(process.cwd(), "../../docs/api/examples/admin-copy-save.json"), "utf8"),
+    );
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(adminJsonResponse(fixture.patch.data, { ETag: fixture.patch.etag }))
+      .mockResolvedValueOnce(
+        adminJsonResponse(fixture.after.workingCopy, { ETag: fixture.after.etag }),
+      )
+      .mockResolvedValueOnce(
+        adminJsonResponse({ ...fixture.patch.data, kind: "updated" }, { ETag: fixture.patch.etag }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const input = {
+      correctionId: fixture.before.workingCopy.correctionId,
+      command: fixture.command,
+      csrfToken: validSession.csrfToken,
+      etag: fixture.before.etag,
+    };
+    expect((await adminApi.patchDayCorrection(input)).ok).toBe(true);
+    expect((await adminApi.getDayCorrection(input.correctionId)).ok).toBe(true);
+    expect((await adminApi.patchDayCorrection(input)).ok).toBe(false);
+  });
+  it("accepts the actual operational snapshots with a manual publication and a separate pending edit", async () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), "../../docs/api/examples/admin-calendar-basis.json"),
+        "utf8",
+      ),
+    );
+    fixture.detail.summary.outfitProgress = {
+      source: "editing",
+      targetCount: 3,
+      selectedCount: 3,
+      pendingReviewCount: 3,
+      missingSlots: [],
+    };
+    fixture.detail.summary.pendingCorrection.primaryColors = [{ colorCode: "green", name: "绿色" }];
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(adminJsonResponse(fixture.overview))
+      .mockResolvedValueOnce(adminJsonResponse(fixture.calendar))
+      .mockResolvedValueOnce(adminJsonResponse(fixture.detail));
+    vi.stubGlobal("fetch", fetch);
+    expect((await adminApi.getOperationsOverview()).ok).toBe(true);
+    expect((await adminApi.getOperationsCalendar("2026-09")).ok).toBe(true);
+    expect((await adminApi.getOperationsDay("2026-09-18")).ok).toBe(true);
+    fixture.detail.preview.colorBasis.actorId = "private-field";
+    fetch.mockResolvedValueOnce(adminJsonResponse(fixture.detail));
+    expect((await adminApi.getOperationsDay("2026-09-18")).ok).toBe(false);
+  });
+  it.each([
+    "valid",
+    "legacy",
+    "none",
+    "terminal",
+    "false_editable",
+    "bad_color",
+    "private_field",
+    "missing_editable",
+  ])("validates calendar display and editing metadata: %s", async (scenario) => {
+    const pending: Record<string, unknown> = {
+      correctionId: "calendar-edit",
+      draftId: "calendar-draft",
+      correctionRevision: 1,
+      draftRevision: 2,
+      status: "open",
+      canContinueEditing: true,
+      updatedAt: "2026-08-06T17:00:00+08:00",
+      colorBasis: { mode: "automatic", element: "metal", elementLabel: "金" },
+    };
+    if (scenario === "terminal") pending.status = "applied";
+    if (scenario === "false_editable") pending.status = "submitted";
+    if (scenario === "bad_color")
+      pending.colorBasis = { mode: "manual", element: "wood", elementLabel: "金" };
+    if (scenario === "private_field") pending.reason = "not part of calendar summaries";
+    if (scenario === "missing_editable") delete pending.canContinueEditing;
+    const day = {
+      ...validDaySummary,
+      ...(scenario === "legacy"
+        ? {}
+        : {
+            colorBasis: { mode: "manual", element: "wood", elementLabel: "木" },
+            pendingCorrection: scenario === "none" ? null : pending,
+          }),
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        adminJsonResponse({
+          month: "2026-08",
+          items: Array.from({ length: 42 }, () => day),
+          requestContext,
+          publicContentContext,
+          nextOperationalBoundaryAt: "2026-08-06T18:00:00+08:00",
+        }),
+      ),
+    );
+    expect((await adminApi.getOperationsCalendar("2026-08")).ok).toBe(
+      ["valid", "legacy", "none"].includes(scenario),
+    );
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();

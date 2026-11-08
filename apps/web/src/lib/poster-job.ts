@@ -27,8 +27,8 @@ const posterJobKeys = [
 function hasOnlyPosterJobKeys(value: Record<string, unknown>): boolean {
   const keys = Object.keys(value);
   return (
-    keys.length === posterJobKeys.length &&
-    keys.every((key) => posterJobKeys.includes(key as never))
+    keys.length === posterJobKeys.length + (value.audience === undefined ? 0 : 1) &&
+    keys.every((key) => key === "audience" || posterJobKeys.includes(key as never))
   );
 }
 
@@ -63,7 +63,8 @@ function isExpectedLandingUrl(
   const entries = [...url.searchParams.entries()];
   return (
     url.pathname === `/daily/${encodeURIComponent(intent.fortuneDate)}` &&
-    entries.length === 4 &&
+    entries.length === 4 + (intent.audience === undefined ? 0 : 1) &&
+    (url.searchParams.get("audience") ?? undefined) === intent.audience &&
     url.searchParams.getAll("channelId").length === 1 &&
     url.searchParams.get("channelId") === intent.channelId &&
     url.searchParams.getAll("expectedContentVersion").length === 1 &&
@@ -93,6 +94,7 @@ export function parsePosterJob(
     value.sourceContentVersion !== intent.expectedContentVersion ||
     value.posterTemplateVersion !== intent.posterTemplateVersion ||
     value.channelId !== intent.channelId ||
+    value.audience !== intent.audience ||
     (value.currentActiveContentVersion !== null &&
       !isOpaquePublicValue(value.currentActiveContentVersion))
   ) {
@@ -116,11 +118,6 @@ export function parsePosterJob(
   } else if (
     value.status === "processing" &&
     value.currentActiveContentVersion !== intent.expectedContentVersion
-  ) {
-    return null;
-  } else if (
-    value.status === "version_changed" &&
-    value.currentActiveContentVersion === intent.expectedContentVersion
   ) {
     return null;
   }
@@ -164,12 +161,13 @@ export function isPosterVersionChangedError(
 }
 
 export function buildDailyLandingPath(
-  intent: Pick<PosterIntent, "channelId" | "expectedContentVersion" | "fortuneDate">,
+  intent: Pick<PosterIntent, "audience" | "channelId" | "expectedContentVersion" | "fortuneDate">,
 ): string {
   const searchParams = new URLSearchParams({
     channelId: intent.channelId,
     expectedContentVersion: intent.expectedContentVersion,
   });
+  if (intent.audience !== undefined) searchParams.set("audience", intent.audience);
   return `/daily/${encodeURIComponent(intent.fortuneDate)}?${searchParams.toString()}`;
 }
 
@@ -180,16 +178,18 @@ export function buildPosterPagePath(intent: PosterIntent): string {
     fortuneDate: intent.fortuneDate,
     posterTemplateVersion: intent.posterTemplateVersion,
   });
+  if (intent.audience !== undefined) searchParams.set("audience", intent.audience);
   return `/poster?${searchParams.toString()}`;
 }
 
 export function buildSharePagePath(
-  intent: Pick<PosterIntent, "channelId" | "expectedContentVersion" | "fortuneDate">,
+  intent: Pick<PosterIntent, "audience" | "channelId" | "expectedContentVersion" | "fortuneDate">,
 ): string {
   const searchParams = new URLSearchParams({
     channelId: intent.channelId,
     expectedContentVersion: intent.expectedContentVersion,
     fortuneDate: intent.fortuneDate,
   });
+  if (intent.audience !== undefined) searchParams.set("audience", intent.audience);
   return `/share?${searchParams.toString()}`;
 }

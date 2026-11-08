@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "每日五行",
+  "usingComponents": {
+    "first-use": "/components/first-use/index"
+  }
+}

@@ -1,0 +1,47 @@
+@import "../../styles/account.wxss";
+.help-item {
+  border-bottom: 1rpx solid #e1d8c6;
+}
+.help-item:last-child {
+  border-bottom: 0;
+}
+.help-question {
+  font-size: 29rpx !important;
+  gap: 20rpx;
+}
+.help-answer {
+  font-size: 28rpx;
+  line-height: 1.9;
+  padding: 8rpx 0 28rpx;
+  color: #706653;
+}
+.support-copy {
+  font-size: 29rpx;
+  line-height: 1.9;
+}
+.support-copy > view + view {
+  margin-top: 20rpx;
+}
+.about-mark {
+  width: 124rpx;
+  height: 124rpx;
+  background: #aa382a;
+  color: #fff8e8;
+  border: 5rpx double #d6bba0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 50rpx auto 24rpx;
+  font-family: var(--font-calendar);
+  font-size: 80rpx;
+}
+.about-title {
+  text-align: center;
+}
+.about-slogan {
+  font-family: var(--font-calendar);
+  font-size: 30rpx;
+  letter-spacing: 4rpx;
+  text-align: center;
+  color: #706653;
+}

@@ -1,0 +1,68 @@
+[
+  {
+    "id": "water-flow",
+    "file": "water-flow.m4a",
+    "seconds": 8,
+    "sampleRate": 16000,
+    "channels": 1,
+    "source": "JIDO 原创程序合成",
+    "pcmPeak": 0.4,
+    "bytes": 24173,
+    "sha256": "448e29f407a26740d7b8a0cd0421bc7390dac8c187ad9b65939f388e3fe6cfd5"
+  },
+  {
+    "id": "rain",
+    "file": "rain.m4a",
+    "seconds": 8,
+    "sampleRate": 16000,
+    "channels": 1,
+    "source": "JIDO 原创程序合成",
+    "pcmPeak": 0.4,
+    "bytes": 24096,
+    "sha256": "c8ecd623fdfbcf2832f87d99e299dccc5be90cbc676e45db5cccd3c3344f5ab6"
+  },
+  {
+    "id": "wind",
+    "file": "wind.m4a",
+    "seconds": 8,
+    "sampleRate": 16000,
+    "channels": 1,
+    "source": "JIDO 原创程序合成",
+    "pcmPeak": 0.4,
+    "bytes": 24208,
+    "sha256": "2a165dfd8d6e190f31b701339735403b9280c5983daeec1948320a6ea880a118"
+  },
+  {
+    "id": "morning-birds",
+    "file": "morning-birds.m4a",
+    "seconds": 8,
+    "sampleRate": 16000,
+    "channels": 1,
+    "source": "JIDO 原创程序合成",
+    "pcmPeak": 0.4,
+    "bytes": 24369,
+    "sha256": "5f7da961af1d2b0282f4a7b2c448b46baa47c02f871296238f1569e935bfdd57"
+  },
+  {
+    "id": "moonlight",
+    "file": "moonlight.m4a",
+    "seconds": 8,
+    "sampleRate": 16000,
+    "channels": 1,
+    "source": "JIDO 原创程序合成",
+    "pcmPeak": 0.4,
+    "bytes": 24164,
+    "sha256": "f5451e4409a24e05536e76816f03c9e320502d27d6879e428075be2e8ca164b6"
+  },
+  {
+    "id": "singing-bowl",
+    "file": "singing-bowl.m4a",
+    "seconds": 8,
+    "sampleRate": 16000,
+    "channels": 1,
+    "source": "JIDO 原创程序合成",
+    "pcmPeak": 0.4,
+    "bytes": 24194,
+    "sha256": "ac633c07ce6076ce1ee6801d87ab3ed2777e0334e17e7e8c1b429e79a4cb670a"
+  }
+]

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,7 +35,7 @@ function approvedAsset(assetId: string, altText: string) {
     reviewStatus: "approved" as const,
     rightsRecordIds: [`rights-${assetId}`],
     rightsStatus: "cleared" as const,
-    sha256: assetId.charCodeAt(0).toString(16).padStart(2, "0").repeat(32),
+    sha256: createHash("sha256").update(assetId).digest("hex"),
     sourceMaterialReferences: [`source:${assetId}`],
     sourceType: "licensed" as const,
     width: 1200,
@@ -132,6 +133,26 @@ describe("AdminDailyImageSetPanel", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it("marks another ID of a withdrawn file and removes its withdrawal action", async () => {
+    const alias = { ...primaryAsset, assetId: "primary-alias", altText: "同一主图的旧编号" };
+    vi.mocked(fetch).mockResolvedValueOnce(
+      createAdminJsonResponse(
+        {
+          ...fallbackSet,
+          assets: [...fallbackSet.assets, alias],
+        },
+        { headers: { ETag: '"lifecycle:4"' } },
+      ),
+    );
+    render(<AdminDailyImageSetPanel {...defaultProps} />);
+    expect(await screen.findByText("同一文件已全局停用")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "下线素材 primary-alias" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("primary-alias 下线原因")).not.toBeInTheDocument();
+    expect(screen.getByText("同一主图的旧编号")).toBeInTheDocument();
   });
 
   it("shows the server delivery projection and activates a reviewed fallback after withdrawal", async () => {

@@ -167,16 +167,19 @@ export class PostgresAdminOperationsStore implements AdminOperationsStore {
           projection: null,
           versions: [],
         };
-        return this.buildDay(
-          fortuneDate,
-          production,
-          [],
-          versionList,
-          snapshot.releaseProjectionsByDate.get(fortuneDate) ?? null,
-          snapshot.releaseEventsByDate.get(fortuneDate) ?? [],
-          production === null ? null : (snapshot.draftViewsById.get(production.draftId) ?? null),
-          snapshot.versionViewsById,
-        );
+        return {
+          ...this.buildDay(
+            fortuneDate,
+            production,
+            [],
+            versionList,
+            snapshot.releaseProjectionsByDate.get(fortuneDate) ?? null,
+            snapshot.releaseEventsByDate.get(fortuneDate) ?? [],
+            production === null ? null : (snapshot.draftViewsById.get(production.draftId) ?? null),
+            snapshot.versionViewsById,
+          ),
+          pendingCorrection: snapshot.pendingCorrectionsByDate.get(fortuneDate) ?? null,
+        };
       });
       await client.query("COMMIT");
       return days;

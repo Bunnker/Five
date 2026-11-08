@@ -7,6 +7,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { checkOutfitLibraryContract } from "./check-outfit-library-contract.mjs";
+import { generateOutfitLibrarySchema } from "./generate-outfit-library-schema.mjs";
+
 const execFileAsync = promisify(execFile);
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const contractPath = join(repositoryRoot, "docs/api/openapi.yaml");
@@ -37,6 +40,8 @@ async function main() {
       return;
     }
     process.stdout.write("Generated API contract types match docs/api/openapi.yaml.\n");
+    await checkOutfitLibraryContract();
+    await generateOutfitLibrarySchema();
   } finally {
     await rm(temporaryDirectory, { force: true, recursive: true });
   }

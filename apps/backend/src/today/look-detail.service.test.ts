@@ -1,6 +1,7 @@
 import type { components } from "@five/api-contract";
 import { describe, expect, it, vi } from "vitest";
 
+import { RequestContextResolver } from "../request-context/request-context-resolver";
 import { LookDetailService } from "./look-detail.service";
 import type { PublishedContentReader } from "./today-content.service";
 
@@ -57,11 +58,49 @@ function content(contentVersion: string, looks: PublicLook[]): DailyContent {
 
 function serviceWith(
   findActiveByFortuneDate: PublishedContentReader["findActiveByFortuneDate"],
+  at = "2026-07-15T10:00:00+08:00",
 ): LookDetailService {
-  return new LookDetailService({ findActiveByFortuneDate });
+  return new LookDetailService(
+    { findActiveByFortuneDate },
+    new RequestContextResolver({ now: () => new Date(at) }),
+  );
 }
 
 describe("LookDetailService", () => {
+  it("does not reveal a saved look beyond the 30-day future window", async () => {
+    const reader = vi.fn().mockResolvedValue(content(currentContentVersion, [look]));
+    await expect(
+      serviceWith(reader, "2026-06-14T23:59:59+08:00").read({
+        expectedContentVersion: currentContentVersion,
+        fortuneDate,
+        lookId: look.lookId,
+      }),
+    ).resolves.toEqual({ kind: "missing" });
+    expect(reader).not.toHaveBeenCalled();
+  });
+
+  it("reveals a future look as soon as its date is inside the public window", async () => {
+    const reader = vi.fn().mockResolvedValue(content(currentContentVersion, [look]));
+    const input = {
+      expectedContentVersion: currentContentVersion,
+      fortuneDate,
+      lookId: look.lookId,
+    };
+    await expect(
+      serviceWith(reader, "2026-07-14T00:00:00+08:00").read(input),
+    ).resolves.toMatchObject({
+      kind: "ready",
+    });
+    expect(reader).toHaveBeenCalledOnce();
+    reader.mockClear();
+    await expect(
+      serviceWith(reader, "2026-07-14T11:59:59.999+08:00").read(input),
+    ).resolves.toMatchObject({
+      kind: "ready",
+    });
+    expect(reader).toHaveBeenCalledOnce();
+  });
+
   it("returns one complete active snapshot when the expected version still matches", async () => {
     const reader = vi.fn().mockResolvedValue(content(currentContentVersion, [look]));
     const service = serviceWith(reader);

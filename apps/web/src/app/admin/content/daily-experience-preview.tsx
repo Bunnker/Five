@@ -1,10 +1,8 @@
-import { AttentionColorSection } from "../../../components/attention-color-section";
-import { CiJiColorCard } from "../../../components/ci-ji-color-card";
-import { DaJiColorCard } from "../../../components/da-ji-color-card";
-import { DailyDateRegion } from "../../../components/daily-date-region";
-import { OutfitPreviewSection } from "../../../components/outfit-preview-section";
-import { PingColorCard } from "../../../components/ping-color-card";
-import { TodayImagePreviewSection } from "../../../components/today-image-preview-section";
+import {
+  MiniProgramContent,
+  type ClientPreviewSurface,
+} from "../../../components/mini-program-content";
+import { COLOR_BASIS_LABELS } from "@five/api-contract/color-basis";
 import type { MouseEvent, ReactNode } from "react";
 
 import { isReviewedColorCode, reviewedColorPalette } from "../../../lib/color-palette";
@@ -50,6 +48,15 @@ function buildPublicPreview(fortuneDate: string, modules: ContentModules, revisi
       balanceSuggestion: copyModule.balanceSuggestion,
       basis: copyModule.basis,
       calendar: calendarModule.calendar,
+      ...(calendarModule.colorBasis
+        ? {
+            colorBasis: {
+              mode: calendarModule.colorBasis.mode,
+              element: calendarModule.colorBasis.element,
+              elementLabel: COLOR_BASIS_LABELS[calendarModule.colorBasis.element],
+            },
+          }
+        : {}),
       fortuneDate,
       outfitFormulas: copyModule.outfitFormulas,
       share: copyModule.share,
@@ -79,7 +86,11 @@ export function buildAdminImageSection(
 
   imageSlotOrder.forEach((imageSlot, index) => {
     const selected = images.find((image) => image.imageSlot === imageSlot && image.selectedForSlot);
-    const formula = formulas[index];
+    const look = modules.visual_and_rights?.looks.find((look) => look.imageSlot === imageSlot);
+    const formula =
+      look === undefined
+        ? formulas[index]
+        : formulas.find((formula) => formula.formulaId === look.formulaId);
     if (selected === undefined || formula === undefined) {
       return;
     }
@@ -87,14 +98,24 @@ export function buildAdminImageSection(
     const { displayLabel, placement, sortOrder } = imageSlotPresentation[imageSlot];
 
     const items: TodayImagePreviewCardData["items"] = [];
-    formula.slots.forEach((slot) => {
-      const colorCode = slot.colorCodes.find(isReviewedColorCode);
-      if (colorCode === undefined) return;
-      items.push({
-        categoryLabel: slot.garmentParts.join(" / "),
-        color: { colorCode, name: reviewedColorPalette[colorCode].name },
+    if (look !== undefined)
+      look.items.forEach((item) => {
+        if (!isReviewedColorCode(item.colorCode)) return;
+        items.push({
+          categoryLabel: item.categoryLabel,
+          description: item.description,
+          color: { colorCode: item.colorCode, name: reviewedColorPalette[item.colorCode].name },
+        });
       });
-    });
+    else
+      formula.slots.forEach((slot) => {
+        const colorCode = slot.colorCodes.find(isReviewedColorCode);
+        if (colorCode === undefined) return;
+        items.push({
+          categoryLabel: slot.garmentParts.join(" / "),
+          color: { colorCode, name: reviewedColorPalette[colorCode].name },
+        });
+      });
     if (items.length === 0) return;
 
     cards.push({
@@ -105,12 +126,13 @@ export function buildAdminImageSection(
       formulaId: formula.formulaId,
       height: asset.height,
       items,
-      lookId: `admin-preview-${asset.assetId}`,
+      audienceLabel: look?.audience.label ?? formula.audience.label,
+      lookId: look?.lookId ?? `admin-preview-${asset.assetId}`,
       mediaType: asset.mediaType,
       placement,
-      scenarioLabel: formula.scenario.label,
+      scenarioLabel: look?.scenario.label ?? formula.scenario.label,
       sortOrder,
-      title: formula.title,
+      title: look?.title ?? formula.title,
       url: previewUrl,
       width: asset.width,
     });
@@ -175,9 +197,11 @@ function SelectablePreviewSurface({
   onSelectionChange?: ((selectionKey: string) => void) | undefined;
 }) {
   function selectAdminObject(event: MouseEvent<HTMLDivElement>): void {
-    if (onSelectionChange === undefined) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
+    if (target.closest("[data-preview-navigation]")) return;
+    if (target.closest("a")) event.preventDefault();
+    if (onSelectionChange === undefined) return;
     const selectable = target.closest<HTMLElement>("[data-admin-selection-key]");
     const selectionKey = selectable?.dataset.adminSelectionKey;
     if (selectionKey === undefined) return;
@@ -191,18 +215,20 @@ function SelectablePreviewSurface({
   );
 }
 
-function AdminDailyExperienceContent({
+export function AdminDailyExperienceContent({
   fortuneDate,
   images,
   modules,
   onSelectionChange,
   revisionLabel,
+  surface = "mini-program",
 }: {
   fortuneDate: string;
   images: readonly AdminPreviewImage[];
   modules: ContentModules;
   onSelectionChange?: ((selectionKey: string) => void) | undefined;
   revisionLabel: string;
+  surface?: ClientPreviewSurface;
 }) {
   const preview = buildPublicPreview(fortuneDate, modules, revisionLabel);
   const imageSection =
@@ -210,7 +236,15 @@ function AdminDailyExperienceContent({
       ? null
       : buildAdminImageSection(images, modules, preview.daJiCard.contentVersion);
   const missingModules = missingModuleLabels(modules);
-  if (preview === null) {
+  if (
+    !preview ||
+    !preview.daJiCard ||
+    !preview.ciJiCard ||
+    !preview.pingCard ||
+    !preview.attentionSection ||
+    !preview.outfitPreviewSection ||
+    !preview.basis
+  ) {
     return (
       <div className="admin-phone-preview__empty">
         <span aria-hidden="true">未</span>
@@ -226,77 +260,62 @@ function AdminDailyExperienceContent({
 
   return (
     <SelectablePreviewSurface onSelectionChange={onSelectionChange}>
-      <div className="today-page today-page--home admin-preview-today-page">
-        <header className="today-masthead admin-preview-masthead">
-          <span className="today-help-link" aria-hidden="true">
-            <span>?</span>
-            <span>说明</span>
-          </span>
-          <div className="today-masthead__identity">
-            <p className="today-masthead__brand">
-              <span>Five</span>
-              <span>五行穿衣</span>
-            </p>
-            <p className="today-masthead__description">每日五行搭配参考</p>
-          </div>
-          <button className="today-share-link" data-admin-selection-key="share.copy" type="button">
-            <span>分享</span>
-            <span aria-hidden="true">↗</span>
-          </button>
-        </header>
-        <DailyDateRegion daily={preview} />
-        {preview.daJiCard === null ? null : <DaJiColorCard tier={preview.daJiCard} />}
-        {preview.ciJiCard === null ? null : <CiJiColorCard tier={preview.ciJiCard} />}
-        {preview.pingCard === null ? null : <PingColorCard tier={preview.pingCard} />}
-        {preview.attentionSection === null ? null : (
-          <AttentionColorSection section={preview.attentionSection} />
-        )}
-        {preview.outfitPreviewSection === null ? null : (
-          <OutfitPreviewSection
-            dateLabel="当日"
-            interactive={false}
-            section={preview.outfitPreviewSection}
-          />
-        )}
-        {imageSection === null ? (
-          <section className="admin-preview-images-empty">
-            <p>图片预览</p>
-            <h3>等待至少一张候选图</h3>
-            <span>上传或生成图片后会在这里按用户端样式展示。</span>
-          </section>
-        ) : (
-          <TodayImagePreviewSection dateLabel="当日" section={imageSection} />
-        )}
-        <MissingImageSlots images={images} interactive={onSelectionChange !== undefined} />
-        <footer className="today-reference-statement" data-admin-selection-key="basis.disclaimer">
-          <p>{preview.basis?.disclaimer ?? "内容基于传统文化规则整理，仅供穿搭参考。"}</p>
-        </footer>
-      </div>
+      <MiniProgramContent
+        surface={surface}
+        interactiveShare={false}
+        today={{
+          content: preview.content,
+          daJiCard: preview.daJiCard,
+          ciJiCard: preview.ciJiCard,
+          pingCard: preview.pingCard,
+          attentionSection: preview.attentionSection,
+          outfitPreviewSection: preview.outfitPreviewSection,
+          basis: preview.basis,
+          imagePreviewSection: imageSection ?? {
+            cards: [],
+            contentVersion: preview.daJiCard.contentVersion,
+          },
+          ...(preview.nextSteps ? { nextSteps: preview.nextSteps } : {}),
+        }}
+      />
+      <MissingImageSlots images={images} interactive={onSelectionChange !== undefined} />
     </SelectablePreviewSurface>
   );
 }
 
 export function AdminCorrectionPhonePreview({
+  hasUnsavedCopy = false,
   fortuneDate,
   images,
   modules,
   onSelectionChange,
   revisionLabel,
+  surface = "mini-program",
 }: {
   fortuneDate: string;
   images: readonly AdminPreviewImage[];
   modules: ContentModules;
-  onSelectionChange: (selectionKey: string) => void;
+  onSelectionChange?: ((selectionKey: string) => void) | undefined;
   revisionLabel: string;
+  hasUnsavedCopy?: boolean;
+  surface?: ClientPreviewSurface;
 }) {
   return (
-    <AdminDailyExperienceContent
-      fortuneDate={fortuneDate}
-      images={images}
-      modules={modules}
-      onSelectionChange={onSelectionChange}
-      revisionLabel={revisionLabel}
-    />
+    <section aria-label="本次编辑预览">
+      <p className="admin-readonly-selection">
+        {hasUnsavedCopy
+          ? "本次预览包含尚未保存的文案；保存修改后才会保留，当前展示内容尚未改变。"
+          : "本次编辑尚未生效；仅展示已保存内容，缺少的图片会单独标出。"}
+      </p>
+      <AdminDailyExperienceContent
+        fortuneDate={fortuneDate}
+        images={images}
+        modules={modules}
+        onSelectionChange={onSelectionChange}
+        revisionLabel={revisionLabel}
+        surface={surface}
+      />
+    </section>
   );
 }
 
@@ -326,6 +345,14 @@ export function DailyExperiencePreview({
     preview.attentionSection !== null &&
     preview.outfitPreviewSection !== null;
 
+  const requiredSlots = imageSlotOrder.filter((slot) => slot !== "optional");
+  const selectedRequired = requiredSlots.filter((slot) =>
+    images.some((image) => image.selectedForSlot && image.imageSlot === slot),
+  ).length;
+  const optionalSelected = images.some(
+    (image) => image.selectedForSlot && image.imageSlot === "optional",
+  );
+
   return (
     <section
       aria-labelledby="admin-experience-preview-title"
@@ -336,7 +363,7 @@ export function DailyExperiencePreview({
         <div>
           <p className="admin-kicker">01 · USER EXPERIENCE PREVIEW</p>
           <h2 id="admin-experience-preview-title">先看用户最终会看到什么</h2>
-          <p>以 375px 手机宽度模拟公开页；预览不代表已经发布。</p>
+          <p>以 375px 小程序样式核对内容；预览不代表已经发布。</p>
         </div>
         <span className={`admin-preview-mode admin-preview-mode--${mode}`}>
           {mode === "draft" ? "草稿模拟" : "不可变版本"}
@@ -379,14 +406,8 @@ export function DailyExperiencePreview({
             </div>
             <div>
               <dt>图片预览</dt>
-              <dd
-                data-status={
-                  images.filter((image) => image.selectedForSlot).length >= 2
-                    ? "ready"
-                    : "incomplete"
-                }
-              >
-                {Math.min(images.filter((image) => image.selectedForSlot).length, 3)} / 3
+              <dd data-status={selectedRequired === requiredSlots.length ? "ready" : "incomplete"}>
+                必备 {selectedRequired}/{requiredSlots.length} · 可选 {optionalSelected ? 1 : 0}
               </dd>
             </div>
           </dl>

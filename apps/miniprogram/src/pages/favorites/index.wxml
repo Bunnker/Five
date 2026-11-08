@@ -1,0 +1,53 @@
+<view class="mine-page"
+  ><button class="mine-back" bindtap="back">← 返回</button><view class="mine-title">我的收藏</view>
+  <view wx:if="{{message}}" class="mine-error"
+    >{{message}}<button bindtap="retry">重试</button></view
+  >
+  <view wx:if="{{phase !== 'authenticated'}}" class="mine-empty"
+    ><view>登录后查看收藏的穿搭</view
+    ><button class="mine-browse" bindtap="login" disabled="{{working}}">微信登录</button></view
+  >
+  <block wx:else>
+    <view class="mine-section"
+      ><text>我的收藏</text><text class="mine-count">{{total}} 套</text></view
+    >
+    <view wx:if="{{loading && !items.length}}" class="mine-empty">正在翻开收藏…</view>
+    <view wx:elif="{{!items.length && !message}}" class="mine-empty"
+      ><view class="mine-empty-symbol">♡</view><view class="mine-empty-title">留住心仪的穿搭</view
+      ><view>在穿搭详情点击“收藏”，就能在这里找到。</view
+      ><button class="mine-browse" bindtap="home">去看看日常穿搭 →</button></view
+    >
+    <view wx:for="{{items}}" wx:key="key" class="mine-card">
+      <button
+        class="mine-card-main"
+        data-key="{{item.key}}"
+        bindtap="open"
+        disabled="{{!item.preview}}"
+      >
+        <image
+          wx:if="{{item.imageUrl}}"
+          class="mine-cover"
+          data-key="{{item.key}}"
+          binderror="imageError"
+          src="{{item.imageUrl}}"
+          mode="aspectFill"
+        />
+        <view wx:else class="mine-cover mine-unavailable">暂无图片</view>
+        <view class="mine-card-copy"
+          ><view class="mine-card-title"
+            >{{item.preview ? item.preview.title : '已更新或暂不可用'}}</view
+          ><view class="mine-note">{{item.fortuneDate}} · 收藏的穿搭</view
+          ><view class="mine-image-note"
+            >{{item.preview ? item.preview.aiLabel : '原内容已变化，不再展示旧图片'}}</view
+          ><view wx:if="{{item.preview}}" class="mine-view">查看穿搭 →</view></view
+        >
+      </button>
+      <button class="mine-remove" data-key="{{item.key}}" bindtap="remove" disabled="{{working}}">
+        取消收藏
+      </button>
+    </view>
+    <button wx:if="{{nextOffset !== null}}" class="mine-more" bindtap="more" disabled="{{loading}}">
+      {{loading ? '加载中…' : '查看更多收藏'}}
+    </button></block
+  ></view
+>

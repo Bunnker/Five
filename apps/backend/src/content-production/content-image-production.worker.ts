@@ -1,16 +1,19 @@
 import { randomUUID } from "node:crypto";
 
 import type { ContentProductionStore, ImageProductionSlot } from "./content-production.store";
+import type { ProductionAudience } from "./content-production.status";
 import { buildDailyOutfitImagePrompt } from "./daily-outfit-image-prompt";
 import type { GeneratedImage, ImageGenerator } from "./openai-image.generator";
 
 export interface GeneratedImageUploader {
   upload(input: {
     readonly bytes: Buffer;
+    readonly audience?: ProductionAudience;
     readonly declaredMediaType: "image/png";
     readonly draftId: string;
     readonly expectedDraftRevision: number;
     readonly fortuneDate: string;
+    readonly generatedAt?: string;
     readonly imageSlot: ImageProductionSlot;
     readonly jobId: string;
     readonly model: string;
@@ -55,10 +58,15 @@ export class ContentImageProductionWorker {
     });
     if (job === null) return "idle";
     try {
-      const prompt = buildDailyOutfitImagePrompt(job);
+      const prompt = buildDailyOutfitImagePrompt({
+        ...(job.audience === undefined ? {} : { audience: job.audience }),
+        imageSlot: job.imageSlot,
+        modules: job.modules,
+      });
       const image: GeneratedImage = await this.generator.generate({ prompt });
       const uploaded = await this.uploader.upload({
         bytes: image.bytes,
+        ...(job.audience === undefined ? {} : { audience: job.audience }),
         declaredMediaType: image.declaredMediaType,
         draftId: job.draftId,
         expectedDraftRevision: job.draftRevision,

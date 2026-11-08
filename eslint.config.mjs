@@ -10,12 +10,13 @@ export default tseslint.config(
       "**/dist/**",
       "**/coverage/**",
       "packages/api-contract/src/generated.ts",
+      "packages/api-contract/src/outfit-library-schema.ts",
     ],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ["apps/backend/**/*.ts", "scripts/**/*.mjs"],
+    files: ["apps/backend/**/*.ts", "apps/miniprogram/scripts/**/*.mjs", "scripts/**/*.mjs"],
     languageOptions: {
       globals: globals.node,
     },
@@ -35,8 +36,42 @@ export default tseslint.config(
     },
   },
   {
+    files: ["apps/miniprogram/src/**/*.ts"],
+    languageOptions: {
+      globals: {
+        wx: "readonly",
+        App: "readonly",
+        Page: "readonly",
+        Component: "readonly",
+        setTimeout: "readonly",
+        clearTimeout: "readonly",
+      },
+    },
+  },
+  {
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
+    },
+  },
+  {
+    files: ["apps/miniprogram/src/jido/**/*.js"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: {
+        wx: "readonly",
+        Page: "readonly",
+        Component: "readonly",
+        getCurrentPages: "readonly",
+        console: "readonly",
+        setTimeout: "readonly",
+        clearTimeout: "readonly",
+        setInterval: "readonly",
+        clearInterval: "readonly",
+      },
+    },
+    rules: {
+      // The imported native subpackage keeps shared CommonJS module state.
+      "@typescript-eslint/no-require-imports": "off",
     },
   },
 );

@@ -1,4 +1,6 @@
-import type { TodayPageData } from "./today";
+import { loadToday, type PublicDailyContentData } from "./today";
+import { loadDaily } from "./daily";
+import { withPublicChannelId } from "./channel-links";
 import { parsePublicChannelId } from "./channel-links";
 
 export type TodayEntrySearchParamValue = string | string[] | undefined;
@@ -15,7 +17,7 @@ export type TodayEntryResolution =
       contentVersion: string;
       fortuneDate: string;
       status: "ready";
-      today: TodayPageData;
+      today: PublicDailyContentData;
     }
   | {
       status: "invalid" | "stale" | "unavailable";
@@ -24,7 +26,14 @@ export type TodayEntryResolution =
 const fortuneDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
 function isBoundedValue(value: string, maxLength: number): boolean {
-  return value.length >= 1 && value.length <= maxLength;
+  return (
+    value.length >= 1 &&
+    value.length <= maxLength &&
+    !Array.from(value).some((character) => {
+      const code = character.codePointAt(0)!;
+      return code <= 31 || code === 127;
+    })
+  );
 }
 
 function isFortuneDate(value: string): boolean {
@@ -55,7 +64,7 @@ function getSingleParam(
 }
 
 export function resolveTodayEntry(
-  today: TodayPageData | null,
+  today: PublicDailyContentData | null,
   params: TodayEntrySearchParams,
   { contentVersion, requireChannelId = false }: ResolveTodayEntryOptions,
 ): TodayEntryResolution {
@@ -64,9 +73,11 @@ export function resolveTodayEntry(
     isBoundedValue(value, 128),
   );
   const carriesChannelId = params.channelId !== undefined;
-  const channelId = carriesChannelId ? parsePublicChannelId(params.channelId) : null;
+  const channelId = carriesChannelId ? parsePublicChannelId(params.channelId) : "organic";
 
   if (
+    (params.audience !== undefined &&
+      !["all", "women", "men"].includes(params.audience as string)) ||
     fortuneDate === null ||
     expectedContentVersion === null ||
     ((requireChannelId || carriesChannelId) && channelId === null)
@@ -82,11 +93,7 @@ export function resolveTodayEntry(
     return { status: "unavailable" };
   }
 
-  if (
-    today.content.fortuneDate !== fortuneDate ||
-    today.publicContentContext.servedFortuneDate !== fortuneDate ||
-    contentVersion !== expectedContentVersion
-  ) {
+  if (today.content.fortuneDate !== fortuneDate || contentVersion !== expectedContentVersion) {
     return { status: "stale" };
   }
 
@@ -97,4 +104,48 @@ export function resolveTodayEntry(
     status: "ready",
     today,
   };
+}
+
+/** Date-specific pages use the public daily reader; only a context-free help
+ * entry resolves the server's current date. Never manufacture a today clock. */
+export async function loadEntryContent(
+  params: TodayEntrySearchParams,
+  { requestId, allowCurrent = false }: { requestId: string | null; allowCurrent?: boolean },
+): Promise<PublicDailyContentData | null> {
+  if (
+    params.fortuneDate === undefined &&
+    params.expectedContentVersion === undefined &&
+    allowCurrent
+  ) {
+    return loadToday({ requestId });
+  }
+  if (
+    (params.audience !== undefined &&
+      !["all", "women", "men"].includes(params.audience as string)) ||
+    typeof params.fortuneDate !== "string" ||
+    !isFortuneDate(params.fortuneDate) ||
+    typeof params.expectedContentVersion !== "string" ||
+    !isBoundedValue(params.expectedContentVersion, 128)
+  )
+    return null;
+  return loadDaily({
+    fortuneDate: params.fortuneDate,
+    expectedContentVersion: params.expectedContentVersion,
+    requestId,
+    ...(params.audience === "women" || params.audience === "men" || params.audience === "all"
+      ? { audience: params.audience }
+      : {}),
+  });
+}
+
+export function entryReturnHref(params: TodayEntrySearchParams): string {
+  const path =
+    typeof params.fortuneDate === "string" && isFortuneDate(params.fortuneDate)
+      ? `/daily/${params.fortuneDate}`
+      : "/";
+  const selected =
+    params.audience === "women" || params.audience === "men" || params.audience === "all"
+      ? `${path}?audience=${params.audience}`
+      : path;
+  return withPublicChannelId(selected, params.channelId);
 }

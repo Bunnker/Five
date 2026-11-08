@@ -20,6 +20,7 @@ export type LoadDailyResult =
 
 export interface LoadDailyOptions {
   apiOrigin?: string;
+  audience?: "all" | "women" | "men";
   expectedContentVersion?: string | null;
   fortuneDate: string;
   requestId?: string | null;
@@ -98,6 +99,7 @@ function isHistoricalContentExpiredEnvelope(
 
 export async function loadDailyResult({
   apiOrigin = getPublicApiOrigin(),
+  audience,
   expectedContentVersion = null,
   fortuneDate,
   requestId,
@@ -118,6 +120,7 @@ export async function loadDailyResult({
     if (expectedContentVersion !== null) {
       endpoint.searchParams.set("expectedContentVersion", expectedContentVersion);
     }
+    if (audience !== undefined) endpoint.searchParams.set("audience", audience);
 
     const sentRequestId = resolvePublicRequestId(requestId);
     const response = await fetch(endpoint.toString(), {

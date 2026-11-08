@@ -1,6 +1,11 @@
+import {
+  IMAGE_WITHDRAWAL_ALIASES_SQL,
+  withdrawnImageAssetIds,
+} from "../daily-images/postgres-image-withdrawals";
 import { randomUUID } from "node:crypto";
 
 import type { Pool, PoolClient } from "pg";
+import { syncReleasedOutfitUses } from "../outfit-library/postgres-outfit-lifecycle";
 
 import type {
   StoredAuditEvent,
@@ -396,13 +401,7 @@ async function readImageWithdrawals(
 ): Promise<ImageWithdrawalRow[]> {
   const assetIds = assets.map((asset) => asset.assetId);
   if (assetIds.length === 0) return [];
-  const result = await client.query<ImageWithdrawalRow>(
-    `SELECT withdrawal_event_id, asset_id, reason, withdrawn_at, audit_event_id
-       FROM image_asset_withdrawal_events
-      WHERE asset_id = ANY($1::varchar[])
-      ORDER BY withdrawn_at, withdrawal_event_id`,
-    [assetIds],
-  );
+  const result = await client.query<ImageWithdrawalRow>(IMAGE_WITHDRAWAL_ALIASES_SQL, [assetIds]);
   return result.rows;
 }
 
@@ -644,6 +643,9 @@ class PostgresContentReleaseTransaction implements ContentReleaseTransaction {
         event.scheduleTaskId,
       ],
     );
+    await syncReleasedOutfitUses(this.client, event, (version) =>
+      this.findDailyImageSetForUpdate(version),
+    );
   }
 
   async insertScheduleTask(task: StoredContentScheduleTask): Promise<void> {
@@ -696,15 +698,7 @@ class PostgresContentReleaseTransaction implements ContentReleaseTransaction {
   }
 
   async listGloballyWithdrawnAssetIds(assetIds: readonly string[]): Promise<string[]> {
-    if (assetIds.length === 0) return [];
-    const result = await this.client.query<{ asset_id: string }>(
-      `SELECT DISTINCT asset_id
-         FROM image_asset_withdrawal_events
-        WHERE asset_id = ANY($1::varchar[])
-        ORDER BY asset_id`,
-      [assetIds],
-    );
-    return result.rows.map((row) => row.asset_id);
+    return withdrawnImageAssetIds(this.client, assetIds);
   }
 
   async lockIdempotency(

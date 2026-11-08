@@ -2,21 +2,19 @@ import { Module } from "@nestjs/common";
 import type { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
-import { resolve } from "node:path";
+import { posterStoreFromEnvironment } from "../storage/asset-storage.configuration";
 
 import { DatabaseModule } from "../database/database.module";
 import { DATABASE_POOL } from "../database/postgres-pool";
 import { TodayModule } from "../today/today.module";
+import { RequestContextResolver } from "../request-context/request-context-resolver";
+import { RequestContextModule } from "../request-context/request-context.module";
 import {
   PUBLISHED_CONTENT_READER,
   type PublishedContentReader,
 } from "../today/today-content.service";
 import { PosterAssetController } from "./poster-asset.controller";
-import {
-  LocalPosterAssetStore,
-  POSTER_ASSET_STORE,
-  type PosterAssetStore,
-} from "./poster-asset.store";
+import { POSTER_ASSET_STORE, type PosterAssetStore } from "./poster-asset.store";
 import { PosterJobController } from "./poster-job.controller";
 import { POSTER_JOB_REPOSITORY, type PosterJobRepository } from "./poster-job.repository";
 import { PosterJobService } from "./poster-job.service";
@@ -28,10 +26,6 @@ import {
   type PosterRenderer,
 } from "./poster-renderer";
 import { PosterWorker } from "./poster-worker";
-
-function localAssetDirectory(): string {
-  return process.env.FIVE_POSTER_ASSET_DIR ?? resolve(process.cwd(), ".five-assets", "posters");
-}
 
 function publicWebOrigin(): string {
   return process.env.FIVE_PUBLIC_WEB_ORIGIN ?? "http://127.0.0.1:3000";
@@ -87,7 +81,7 @@ function workerInstanceId(): string {
 @Module({
   controllers: [PosterAssetController, PosterJobController],
   exports: [PosterWorker],
-  imports: [DatabaseModule, TodayModule],
+  imports: [DatabaseModule, RequestContextModule, TodayModule],
   providers: [
     {
       inject: [DATABASE_POOL],
@@ -97,7 +91,7 @@ function workerInstanceId(): string {
     },
     {
       provide: POSTER_ASSET_STORE,
-      useFactory: (): PosterAssetStore => new LocalPosterAssetStore(localAssetDirectory()),
+      useFactory: (): PosterAssetStore => posterStoreFromEnvironment(),
     },
     {
       provide: POSTER_RENDERER,
@@ -108,12 +102,20 @@ function workerInstanceId(): string {
         ),
     },
     {
-      inject: [POSTER_JOB_REPOSITORY, PUBLISHED_CONTENT_READER],
+      inject: [POSTER_JOB_REPOSITORY, PUBLISHED_CONTENT_READER, RequestContextResolver],
       provide: PosterJobService,
       useFactory: (
         repository: PosterJobRepository,
         publishedContentReader: PublishedContentReader,
-      ) => new PosterJobService(repository, publishedContentReader, undefined, publicWebOrigin()),
+        requestContextResolver: RequestContextResolver,
+      ) =>
+        new PosterJobService(
+          repository,
+          publishedContentReader,
+          requestContextResolver,
+          undefined,
+          publicWebOrigin(),
+        ),
     },
     {
       inject: [

@@ -6,6 +6,7 @@ type PosterJob = components["schemas"]["PosterJob"];
 export const POSTER_JOB_REPOSITORY = Symbol("POSTER_JOB_REPOSITORY");
 
 export interface PosterJobRecord extends PosterJob {
+  deliveryIdentity?: string;
   assetKey: string | null;
   attemptToken: string | null;
   attempts: number;
@@ -17,13 +18,15 @@ export interface PosterJobRecord extends PosterJob {
 export function hasCurrentPosterLandingContract(
   record: Pick<
     PosterJobRecord,
-    "channelId" | "fortuneDate" | "jobId" | "landingUrl" | "sourceContentVersion"
+    "audience" | "channelId" | "fortuneDate" | "jobId" | "landingUrl" | "sourceContentVersion"
   >,
 ): boolean {
   try {
     const url = new URL(record.landingUrl);
     const parameters = url.searchParams;
     return (
+      parameters.getAll("audience").length === (record.audience === undefined ? 0 : 1) &&
+      (parameters.get("audience") ?? undefined) === record.audience &&
       url.pathname === `/daily/${record.fortuneDate}` &&
       parameters.getAll("channelId").length === 1 &&
       parameters.get("channelId") === record.channelId &&
@@ -40,6 +43,7 @@ export function hasCurrentPosterLandingContract(
 }
 
 export interface CreatePosterJobRecordInput extends CreatePosterJobRequest {
+  deliveryIdentity?: string;
   currentActiveContentVersion: string;
   idempotencyKey: string;
   jobId: string;
@@ -65,11 +69,13 @@ export interface PosterJobRepository {
   claimNext(input: ClaimPosterJobInput): Promise<PosterJobRecord | null>;
   completeReady(input: CompletePosterJobInput): Promise<boolean>;
   createOrReuse(input: CreatePosterJobRecordInput): Promise<CreateOrReusePosterJobResult>;
+  findByAssetKey(assetKey: string): Promise<PosterJobRecord | null>;
   findById(jobId: string): Promise<PosterJobRecord | null>;
   findRetainedAssetKeys(assetKeys: readonly string[]): Promise<string[]>;
   findByIdempotency(
     idempotencyKey: string,
     requestHash: string,
+    requireDeliveryIdentity?: boolean,
   ): Promise<FindIdempotentPosterJobResult>;
   markVersionChanged(input: MarkPosterVersionChangedInput): Promise<boolean>;
   recordFailure(input: RecordPosterFailureInput): Promise<"failed" | "lost" | "retrying">;
@@ -153,7 +159,10 @@ export class InMemoryPosterJobRepository implements PosterJobRepository {
       if (record === undefined) {
         throw new Error("Poster idempotency record points to a missing job");
       }
-      if (hasCurrentPosterLandingContract(record)) {
+      if (
+        hasCurrentPosterLandingContract(record) &&
+        (input.deliveryIdentity === undefined || record.deliveryIdentity === input.deliveryIdentity)
+      ) {
         return Promise.resolve({ kind: "existing", record });
       }
       this.invalidateLegacyLandingJob(record);
@@ -164,9 +173,14 @@ export class InMemoryPosterJobRepository implements PosterJobRepository {
         candidate.sourceContentVersion === input.expectedContentVersion &&
         candidate.posterTemplateVersion === input.posterTemplateVersion &&
         candidate.channelId === input.channelId &&
+        candidate.audience === input.audience &&
         (candidate.status === "processing" || candidate.status === "ready"),
     );
-    if (reusable !== undefined && !hasCurrentPosterLandingContract(reusable)) {
+    if (
+      reusable !== undefined &&
+      (!hasCurrentPosterLandingContract(reusable) ||
+        reusable.deliveryIdentity !== input.deliveryIdentity)
+    ) {
       this.invalidateLegacyLandingJob(reusable);
       reusable = undefined;
     }
@@ -186,6 +200,8 @@ export class InMemoryPosterJobRepository implements PosterJobRepository {
     }
 
     const record: PosterJobRecord = {
+      ...(input.deliveryIdentity === undefined ? {} : { deliveryIdentity: input.deliveryIdentity }),
+      ...(input.audience === undefined ? {} : { audience: input.audience }),
       assetKey: null,
       assetUrl: null,
       attemptToken: null,
@@ -208,6 +224,13 @@ export class InMemoryPosterJobRepository implements PosterJobRepository {
       requestHash: input.requestHash,
     });
     return Promise.resolve({ kind: "created", record });
+  }
+
+  findByAssetKey(assetKey: string): Promise<PosterJobRecord | null> {
+    const matches = [...this.jobs.values()].filter(
+      (job) => job.assetKey === assetKey && job.status === "ready",
+    );
+    return Promise.resolve(matches.length === 1 ? matches[0]! : null);
   }
 
   findById(jobId: string): Promise<PosterJobRecord | null> {
@@ -233,6 +256,7 @@ export class InMemoryPosterJobRepository implements PosterJobRepository {
   findByIdempotency(
     idempotencyKey: string,
     requestHash: string,
+    requireDeliveryIdentity?: boolean,
   ): Promise<FindIdempotentPosterJobResult> {
     const previous = this.idempotency.get(idempotencyKey);
     if (previous === undefined) {
@@ -245,7 +269,10 @@ export class InMemoryPosterJobRepository implements PosterJobRepository {
     if (record === undefined) {
       throw new Error("Poster idempotency record points to a missing job");
     }
-    if (!hasCurrentPosterLandingContract(record)) {
+    if (
+      !hasCurrentPosterLandingContract(record) ||
+      (requireDeliveryIdentity && record.deliveryIdentity === undefined)
+    ) {
       return Promise.resolve({ kind: "missing" });
     }
     return Promise.resolve({ kind: "existing", record });

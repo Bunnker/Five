@@ -1,0 +1,6 @@
+@import "../../styles/account.wxss";
+.settings-logout {
+  color: #8b3a2e;
+  background: #fbf9f1;
+  border: 1rpx solid #dfd5c3;
+}

@@ -16,6 +16,11 @@ import {
 } from "./admin-content.validation";
 import { adminErrorEnvelope, type AdminHttpReply } from "./admin-http";
 import { DAILY_IMAGE_ASSET_SERVICE } from "./admin-http.providers";
+import {
+  parseImageAudienceField,
+  readImageUpload,
+  type AdminImageMultipartRequest,
+} from "./admin-image-multipart";
 import type { AdminProtectionRequest } from "./admin-request-protection";
 
 type AdminDailyImageSet = components["schemas"]["AdminDailyImageSet"];
@@ -25,24 +30,7 @@ type ErrorCode = components["schemas"]["ErrorCode"];
 type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
 type ImageAssetWithdrawalResult = components["schemas"]["ImageAssetWithdrawalResult"];
 
-interface MultipartFilePart {
-  readonly fieldname: string;
-  readonly mimetype: string;
-  readonly type: "file";
-  toBuffer(): Promise<Buffer>;
-}
-
-interface MultipartFieldPart {
-  readonly fieldname: string;
-  readonly mimetype?: string;
-  readonly type: "field";
-  readonly value: unknown;
-  readonly valueTruncated?: boolean;
-}
-
-interface AdminMultipartRequest extends AdminProtectionRequest {
-  parts(): AsyncIterable<MultipartFieldPart | MultipartFilePart>;
-}
+type AdminMultipartRequest = AdminProtectionRequest & AdminImageMultipartRequest;
 
 interface BinaryReply extends AdminHttpReply {
   send(payload: Buffer | ErrorEnvelope): unknown;
@@ -77,14 +65,6 @@ function revisionMismatch(
 function singleHeader(request: AdminProtectionRequest, name: string): string | undefined {
   const value = request.headers[name];
   return typeof value === "string" ? value : undefined;
-}
-
-function multipartErrorCode(error: unknown): string | null {
-  const code =
-    typeof error === "object" && error !== null
-      ? (error as { readonly code?: unknown }).code
-      : null;
-  return typeof code === "string" ? code : null;
 }
 
 @Controller("admin/api/v1")
@@ -130,50 +110,19 @@ export class AdminImageController {
       return fail(request, reply, 400, "INVALID_ARGUMENT", "图片上传参数无效。");
     }
 
-    let bytes: Buffer | null = null;
-    let mediaType: string | null = null;
-    let metadata: unknown = null;
-    let imageSlot: unknown = null;
-    try {
-      for await (const part of request.parts()) {
-        if (part.type === "file" && part.fieldname === "file" && bytes === null) {
-          bytes = await part.toBuffer();
-          mediaType = part.mimetype;
-        } else if (
-          part.type === "field" &&
-          part.fieldname === "metadata" &&
-          metadata === null &&
-          part.valueTruncated !== true &&
-          (part.mimetype === undefined ||
-            part.mimetype === "text/plain" ||
-            part.mimetype.startsWith("application/json"))
-        ) {
-          metadata =
-            typeof part.value === "string" ? (JSON.parse(part.value) as unknown) : part.value;
-        } else if (
-          part.type === "field" &&
-          part.fieldname === "imageSlot" &&
-          imageSlot === null &&
-          part.valueTruncated !== true &&
-          typeof part.value === "string"
-        ) {
-          imageSlot = part.value;
-        } else {
-          return fail(request, reply, 400, "IMAGE_FILE_INVALID", "multipart 结构无效。");
-        }
-      }
-    } catch (error) {
-      const code = multipartErrorCode(error);
-      if (code === "FST_REQ_FILE_TOO_LARGE") {
-        return fail(request, reply, 413, "IMAGE_FILE_TOO_LARGE", "图片超过 8MiB 限制。");
-      }
-      return fail(request, reply, 400, "IMAGE_FILE_INVALID", "图片或 multipart 结构无效。");
-    }
+    const upload = await readImageUpload(request, true);
+    if (!upload.ok)
+      return upload.tooLarge
+        ? fail(request, reply, 413, "IMAGE_FILE_TOO_LARGE", "图片超过 8MiB 限制。")
+        : fail(request, reply, 400, "IMAGE_FILE_INVALID", "图片或 multipart 结构无效。");
+    const { bytes, mediaType, metadata, imageSlot, audience: audienceField } = upload;
+    const audience = parseImageAudienceField(audienceField);
     if (
       bytes === null ||
       mediaType === null ||
       !isImageAssetUploadMetadata(metadata) ||
-      !isDailyImageSlot(imageSlot)
+      !isDailyImageSlot(imageSlot) ||
+      audience === null
     ) {
       return fail(request, reply, 400, "IMAGE_FILE_INVALID", "图片文件、槽位或元数据缺失。");
     }
@@ -185,6 +134,7 @@ export class AdminImageController {
       expectedDraftRevision: revision,
       idempotencyKey,
       imageSlot,
+      ...(audience === undefined ? {} : { audience }),
       metadata,
       requestId: requestId(request),
     });
@@ -250,6 +200,7 @@ export class AdminImageController {
       expectedDraftRevision: revision,
       idempotencyKey,
       imageSlot: body.imageSlot,
+      ...(body.audience === undefined ? {} : { audience: body.audience }),
       reason: body.reason,
       requestId: requestId(request),
     });

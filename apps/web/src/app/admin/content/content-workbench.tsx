@@ -12,6 +12,7 @@ import {
   type ContentVersionList,
   type DailyContentProduction,
 } from "../admin-api";
+import { versionStateLabels } from "../admin-content-labels";
 import { formatAdminDateTime } from "../admin-date-time";
 import { AdminSessionGate } from "../admin-session-gate";
 import { useAdminSession } from "../admin-session-context";
@@ -22,17 +23,6 @@ type RequestState =
   | { kind: "loading" }
   | { kind: "success"; message: string }
   | { kind: "error"; message: string };
-
-const versionStateLabels: Record<string, string> = {
-  approved: "可以发布",
-  changes_requested: "需要修改",
-  draft: "草稿",
-  in_review: "待大师核对",
-  published: "已上线",
-  scheduled: "已安排上线",
-  superseded: "已被新版本替换",
-  withdrawn: "已下线",
-};
 
 function ContentWorkbenchContent({ session }: { session: AdminSession }) {
   const { clearSession } = useAdminSession();
@@ -201,11 +191,15 @@ function ContentWorkbenchContent({ session }: { session: AdminSession }) {
                 <div>
                   <strong>{production.fortuneDate}</strong>
                   <small>
-                    {production.status === "awaiting_review"
-                      ? "文字和模特图已生成，可以检查"
-                      : production.status === "failed"
-                        ? `生成失败：${production.lastError ?? "等待重试"}`
-                        : "正在生成模特图"}
+                    {production.imagePreparationMode === "library_reuse"
+                      ? production.status === "awaiting_review"
+                        ? "图库搭配已准备，可以检查"
+                        : `图库待补齐：${production.lastError ?? "等待可用搭配"}`
+                      : production.status === "awaiting_review"
+                        ? "文字和模特图已生成，可以检查"
+                        : production.status === "failed"
+                          ? `生成失败：${production.lastError ?? "等待重试"}`
+                          : "正在生成模特图"}
                   </small>
                 </div>
                 <Link href={`/admin/content/drafts/${encodeURIComponent(production.draftId)}`}>

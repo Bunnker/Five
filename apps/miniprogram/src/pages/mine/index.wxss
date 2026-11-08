@@ -1,0 +1,443 @@
+@import "../../styles/healing-tab.wxss";
+
+.mine-page {
+  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+  color: #30291e;
+}
+.mine-back {
+  min-height: 88rpx;
+  text-align: left;
+  color: #286b56;
+  font-size: 26rpx;
+}
+.mine-heading {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 30rpx 0 44rpx;
+}
+.mine-seal {
+  width: 80rpx;
+  height: 80rpx;
+  background: #aa382a;
+  color: #fff8e8;
+  border: 4rpx double #d6bba0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-calendar);
+  font-size: 54rpx;
+}
+.mine-title {
+  font-family: var(--font-calendar);
+  font-size: 54rpx;
+  line-height: 1.2;
+}
+.mine-subtitle,
+.mine-note {
+  font-size: 25rpx;
+  color: #7e7667;
+}
+.mine-subtitle {
+  margin-top: 14rpx;
+}
+.mine-account {
+  border-top: 1rpx solid #c7bba0;
+  border-bottom: 1rpx solid #c7bba0;
+  padding: 32rpx 0;
+  display: flex;
+  gap: 16rpx;
+  align-items: center;
+  justify-content: space-between;
+}
+.mine-account-title {
+  font-size: 30rpx;
+  margin-bottom: 6rpx;
+}
+.mine-login {
+  background: #286b56;
+  color: #fff9e9;
+  padding: 18rpx 22rpx;
+  min-height: 88rpx;
+  flex-shrink: 0;
+  border-radius: 8rpx;
+  font-size: 26rpx;
+}
+.mine-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 42rpx 0 22rpx;
+  font-family: var(--font-calendar);
+  font-size: 38rpx;
+}
+.mine-count {
+  font-family: inherit;
+  font-size: 25rpx;
+  color: #7e7667;
+}
+.mine-empty {
+  background: #f8f4e8;
+  border: 1rpx solid #d7cdb7;
+  padding: 48rpx 26rpx;
+  text-align: center;
+  font-size: 26rpx;
+  color: #807866;
+}
+.mine-empty-symbol {
+  color: #8d9b84;
+  font-size: 78rpx;
+  line-height: 1.1;
+}
+.mine-empty-title {
+  color: #342d23;
+  font-family: var(--font-calendar);
+  font-size: 38rpx;
+  margin: 20rpx 0 12rpx;
+}
+.mine-browse,
+.mine-more {
+  color: #286b56;
+  min-height: 88rpx;
+  margin-top: 22rpx !important;
+}
+.mine-card {
+  border: 1rpx solid #d7cdb7;
+  background: #f8f4e8;
+  margin-bottom: 24rpx;
+}
+.mine-card-main {
+  display: flex;
+  gap: 24rpx;
+  width: 100% !important;
+  padding: 22rpx;
+  text-align: left;
+}
+.mine-cover {
+  width: 164rpx;
+  height: 214rpx;
+  flex-shrink: 0;
+  background: #eae3d4;
+}
+.mine-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23rpx;
+  color: #817968;
+}
+.mine-card-copy {
+  min-width: 0;
+  flex: 1;
+}
+.mine-card-title {
+  font-family: var(--font-calendar);
+  font-size: 32rpx;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.mine-image-note {
+  font-size: 22rpx;
+  color: #8a8070;
+  margin-top: 10rpx;
+}
+.mine-view {
+  color: #286b56;
+  margin-top: 14rpx;
+  font-size: 26rpx;
+}
+.mine-remove {
+  display: block;
+  min-height: 88rpx;
+  padding: 16rpx 24rpx;
+  border-top: 1rpx solid #e0d7c5;
+  width: 100% !important;
+  color: #7b6c55;
+  text-align: right;
+  font-size: 24rpx;
+}
+.mine-logout {
+  min-height: 88rpx;
+  width: 100% !important;
+  margin-top: 36rpx !important;
+  color: #6f675b;
+  border-top: 1rpx solid #c7bba0;
+  padding: 24rpx;
+}
+.mine-footer {
+  text-align: center;
+  color: #958a75;
+  font-family: var(--font-calendar);
+  font-size: 24rpx;
+  letter-spacing: 4rpx;
+  margin-top: 34rpx;
+}
+.mine-error {
+  padding: 22rpx 0;
+  color: #8b4d3c;
+  font-size: 26rpx;
+}
+.mine-error button {
+  color: #286b56;
+  min-height: 88rpx;
+}
+
+.mine-user-avatar {
+  width: 100rpx;
+  height: 100rpx;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.mine-services {
+  margin: 28rpx 0;
+  background: #fbf9f1;
+  border: 2rpx solid #ded4c1;
+  border-radius: 20rpx;
+  overflow: hidden;
+}
+.mine-services button {
+  min-height: 100rpx;
+  margin: 0;
+  padding: 22rpx 28rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  color: #385847;
+  font-size: 28rpx;
+  text-align: left;
+}
+.mine-services button::after {
+  border: none;
+}
+.mine-services button + button {
+  border-top: 2rpx solid #e7dfd0;
+}
+.mine-hub {
+  min-height: 100vh;
+  padding: 24rpx 32rpx calc(164rpx + env(safe-area-inset-bottom));
+}
+.mine-identity {
+  display: flex;
+  align-items: center;
+  gap: 30rpx;
+  width: 100% !important;
+  text-align: left;
+  padding: 32rpx 8rpx;
+  min-height: 180rpx;
+}
+.mine-avatar {
+  width: 128rpx;
+  height: 128rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.mine-avatar-default {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ebddc6;
+  color: #a43528;
+  border: 1rpx solid #bda783;
+  font-family: var(--font-calendar);
+  font-size: 58rpx;
+}
+.mine-identity-copy {
+  min-width: 0;
+  flex: 1;
+}
+.mine-name {
+  font-family: var(--font-calendar);
+  font-size: 40rpx;
+  color: #30291e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mine-identity-note {
+  font-size: 27rpx;
+  color: #706653;
+  line-height: 1.6;
+  margin-top: 6rpx;
+}
+.mine-points {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin: 0 8rpx 16rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 12rpx;
+  background: #f2eee5;
+  color: #81755e;
+  font-size: 22rpx;
+}
+.mine-points-number {
+  color: #315641;
+  font-size: 36rpx;
+  font-weight: 700;
+}
+.mine-collection-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 100rpx;
+  width: 100% !important;
+  font-size: 34rpx;
+  font-weight: 600;
+  text-align: left;
+  margin-top: 16rpx !important;
+}
+.mine-collection-heading .mine-note {
+  font-size: 25rpx;
+  font-weight: 400;
+}
+.mine-loading {
+  padding: 28rpx 0;
+}
+.mine-recent-grid {
+  display: flex;
+  gap: 24rpx;
+  margin: 12rpx 0 40rpx;
+}
+.mine-recent-card {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 1rpx solid #d7cdb7;
+  background: #f8f4e8;
+  border-radius: 20rpx;
+  padding: 22rpx;
+}
+.mine-recent-image {
+  display: block;
+  width: 100%;
+  height: 280rpx;
+  object-fit: cover;
+  border-radius: 12rpx;
+}
+.mine-recent-title {
+  font-size: 28rpx;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 12rpx;
+}
+.mine-recent-date {
+  color: #706653;
+  font-size: 24rpx;
+  margin-top: 8rpx;
+}
+.mine-hub .mine-image-note {
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+.mine-hub-empty {
+  font-size: 28rpx;
+  line-height: 1.7;
+  padding: 30rpx 22rpx;
+}
+.mine-hub-empty text {
+  font-size: 25rpx;
+}
+.mine-service-list {
+  border: 1rpx solid #d7cdb7;
+  border-radius: 20rpx;
+  background: #f8f4e8;
+  margin-top: 32rpx;
+  overflow: hidden;
+}
+.mine-service {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  min-height: 112rpx;
+  width: 100% !important;
+  padding: 20rpx 30rpx;
+  font-size: 32rpx;
+  text-align: left;
+  border-bottom: 1rpx solid #e1d8c6;
+}
+.mine-service:last-child {
+  border-bottom: 0;
+}
+.mine-chevron {
+  margin-left: auto;
+  color: #706653;
+  font-size: 38rpx;
+  line-height: 1;
+}
+.mine-icon {
+  display: block;
+  width: 46rpx;
+  height: 46rpx;
+  flex-shrink: 0;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.mine-tabbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 10rpx 0 calc(10rpx + env(safe-area-inset-bottom));
+  background: #f2eddc;
+  border-top: 1rpx solid #c7bba0;
+}
+.mine-tabbar button {
+  flex: 1;
+  min-height: 100rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  font-size: 25rpx;
+  color: #746d5e;
+}
+.mine-tabbar .mine-tab-current {
+  color: #286b56;
+}
+.mine-tab-home,
+.mine-tab-calendar,
+.mine-tab-person {
+  width: 44rpx;
+  height: 44rpx;
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: center;
+}
+
+.mine-icon-help {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23746d5e%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M9%209a3%203%200%200%201%206%200c0%202-3%202-3%204m0%203v.1%22/%3E%3C/svg%3E");
+}
+
+.mine-icon-feedback {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23746d5e%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%204h14a2%202%200%200%201%202%202v11H7l-4%204V6a2%202%200%200%201%202-2z%22/%3E%3C/svg%3E");
+}
+
+.mine-icon-about {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23746d5e%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M12%2011v6m0-10v.1%22/%3E%3C/svg%3E");
+}
+
+.mine-icon-settings {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23746d5e%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M4%2017h16%22/%3E%3Ccircle%20cx%3D%229%22%20cy%3D%227%22%20r%3D%223%22/%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%2217%22%20r%3D%223%22/%3E%3C/svg%3E");
+}
+
+.mine-tab-home {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23746d5e%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m3%2010%209-7%209%207v10H3zM9%2020v-7h6v7%22/%3E%3C/svg%3E");
+}
+
+.mine-tab-calendar {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23746d5e%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2216%22%20rx%3D%221%22/%3E%3Cpath%20d%3D%22M7%202v6m10-6v6M3%2011h18%22/%3E%3C/svg%3E");
+}
+
+.mine-tab-person {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23286b56%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%227%22%20r%3D%224%22/%3E%3Cpath%20d%3D%22M4%2021v-3a8%208%200%200%201%2016%200v3%22/%3E%3C/svg%3E");
+}

@@ -9,6 +9,11 @@ const { Client } = pg;
 const databaseName = `five_integration_test_${process.pid}_${randomUUID().replaceAll("-", "")}`;
 const productionDatabaseName = `five_prod_test_${process.pid}_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
 const rebaseDatabaseName = `five_rebase_test_${process.pid}_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+const outfitDatabaseName = `five_outfit_test_${process.pid}_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+const outfitOperationsDatabaseName = `five_outfit_ops_test_${process.pid}_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+const imageInspectionDatabaseName = `five_image_inspection_test_${process.pid}_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+const imageIntakeDatabaseName = `five_image_intake_test_${process.pid}_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+const colorBasisDatabaseName = `five_color_basis_test_${process.pid}_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
 const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const createdDatabaseNames = new Set();
 let activeChild = null;
@@ -133,7 +138,7 @@ async function createDisposableDatabase(baseUrl, targetDatabaseName) {
   }
 }
 
-async function assertEmptyAppliedRebaseMigration(databaseUrl) {
+async function emptyAuditMigrationCount(databaseUrl) {
   const client = new Client({ connectionString: databaseUrl.toString() });
   try {
     await client.connect();
@@ -142,13 +147,120 @@ async function assertEmptyAppliedRebaseMigration(databaseUrl) {
         (SELECT count(*)::text FROM content_draft_rebase_events) AS event_count,
         (SELECT count(*)::text
            FROM pgmigrations
-          WHERE name = '000019_create_content_draft_rebase_events') AS migration_count
+          WHERE name = '000019_create_content_draft_rebase_events') AS migration_count,
+        (SELECT count(*)::text FROM pgmigrations WHERE name >= '000019_') AS successor_count
     `);
     if (result.rows[0]?.event_count !== "0" || result.rows[0]?.migration_count !== "1") {
       throw new Error("Refusing to roll back a non-empty or unapplied rebase audit migration");
     }
+    return Number(result.rows[0].successor_count);
   } finally {
     await client.end();
+  }
+}
+
+async function checkOutfitLibrary(baseUrl) {
+  const outfitUrl = new URL(baseUrl);
+  outfitUrl.pathname = `/${outfitDatabaseName}`;
+  setupPromise = createDisposableDatabase(baseUrl, outfitDatabaseName);
+  await setupPromise;
+  assertNotInterrupted();
+  await run(
+    [
+      "--filter",
+      "@five/backend",
+      "exec",
+      "vitest",
+      "run",
+      "src/outfit-library/outfit-library-migration.integration.test.ts",
+    ],
+    { FIVE_OUTFIT_LIBRARY_TEST_DATABASE_URL: outfitUrl.toString() },
+  );
+  await dropDisposableDatabase(baseUrl, outfitDatabaseName);
+  const operationsUrl = new URL(baseUrl);
+  operationsUrl.pathname = `/${outfitOperationsDatabaseName}`;
+  setupPromise = createDisposableDatabase(baseUrl, outfitOperationsDatabaseName);
+  await setupPromise;
+  assertNotInterrupted();
+  await run(
+    [
+      "--filter",
+      "@five/backend",
+      "exec",
+      "vitest",
+      "run",
+      "src/outfit-library/outfit-library-http.integration.test.ts",
+    ],
+    { FIVE_OUTFIT_LIBRARY_OPERATIONS_TEST_DATABASE_URL: operationsUrl.toString() },
+  );
+  await dropDisposableDatabase(baseUrl, outfitOperationsDatabaseName);
+}
+
+async function checkImageInspection(baseUrl) {
+  const url = new URL(baseUrl);
+  url.pathname = `/${imageInspectionDatabaseName}`;
+  setupPromise = createDisposableDatabase(baseUrl, imageInspectionDatabaseName);
+  await setupPromise;
+  assertNotInterrupted();
+  await run(
+    [
+      "--filter",
+      "@five/backend",
+      "exec",
+      "vitest",
+      "run",
+      "src/outfit-library/image-inspection.integration.test.ts",
+    ],
+    { FIVE_IMAGE_INSPECTION_TEST_DATABASE_URL: url.toString() },
+  );
+  await dropDisposableDatabase(baseUrl, imageInspectionDatabaseName);
+}
+
+async function checkImageIntake(baseUrl) {
+  const url = new URL(baseUrl);
+  url.pathname = `/${imageIntakeDatabaseName}`;
+  setupPromise = createDisposableDatabase(baseUrl, imageIntakeDatabaseName);
+  await setupPromise;
+  assertNotInterrupted();
+  await run(
+    [
+      "--filter",
+      "@five/backend",
+      "exec",
+      "vitest",
+      "run",
+      "src/outfit-library/outfit-image-intake.integration.test.ts",
+    ],
+    {
+      FIVE_IMAGE_INTAKE_TEST_DATABASE_URL: url.toString(),
+    },
+  );
+  await dropDisposableDatabase(baseUrl, imageIntakeDatabaseName);
+}
+
+async function checkDayColorBasis(baseUrl) {
+  for (const [suffix, file, variable] of [
+    [
+      "store",
+      "src/day-correction/postgres-day-color-basis.integration.test.ts",
+      "FIVE_COLOR_BASIS_TEST_DATABASE_URL",
+    ],
+    [
+      "http",
+      "src/day-correction/day-color-basis-http.integration.test.ts",
+      "FIVE_COLOR_BASIS_HTTP_TEST_DATABASE_URL",
+    ],
+  ]) {
+    const targetName = `${colorBasisDatabaseName}_${suffix}`;
+    const url = new URL(baseUrl);
+    url.pathname = `/${targetName}`;
+    setupPromise = createDisposableDatabase(baseUrl, targetName);
+    await setupPromise;
+    assertNotInterrupted();
+    await run(["--filter", "@five/backend", "exec", "vitest", "run", file], {
+      [variable]: url.toString(),
+    });
+    await dropDisposableDatabase(baseUrl, targetName);
   }
 }
 
@@ -159,12 +271,46 @@ async function main() {
   testUrl.pathname = `/${databaseName}`;
 
   try {
+    if (process.argv.includes("--image-inspection-only")) {
+      await checkImageInspection(baseUrl);
+      return;
+    }
+    if (process.argv.includes("--image-intake-only")) {
+      await checkImageIntake(baseUrl);
+      return;
+    }
+    if (process.argv.includes("--day-color-basis-only")) {
+      await checkDayColorBasis(baseUrl);
+      return;
+    }
+    if (process.argv.includes("--outfit-library-only")) {
+      await checkOutfitLibrary(baseUrl);
+      await checkImageIntake(baseUrl);
+      await checkImageInspection(baseUrl);
+      return;
+    }
     setupPromise = createDisposableDatabase(baseUrl, databaseName);
     await setupPromise;
     assertNotInterrupted();
     await run(["--filter", "@five/backend", "exec", "node-pg-migrate", "-j", "mts", "up"], {
       DATABASE_URL: testUrl.toString(),
     });
+    if (process.argv.includes("--image-withdrawal-only")) {
+      await run(
+        [
+          "--filter",
+          "@five/backend",
+          "exec",
+          "vitest",
+          "run",
+          "src/daily-images/postgres-daily-image-assets.integration.test.ts",
+          "src/day-correction/postgres-day-correction.integration.test.ts",
+          "--maxWorkers=1",
+        ],
+        { FIVE_CONTENT_LIFECYCLE_TEST_DATABASE_URL: testUrl.toString() },
+      );
+      return;
+    }
     // This test intentionally rolls the migration chain back to 000005. Run it
     // before repository tests create valid password-only administrator rows,
     // which 000014 must refuse to convert back into legacy TOTP accounts.
@@ -198,10 +344,22 @@ async function main() {
     // parent-table CASCADE. Older repository fixtures own this disposable database and reset
     // parent tables between tests, so keep them on their pre-rebase schema. Migration 000019 and
     // its rollback refusal are exercised below in a dedicated isolated database.
-    await assertEmptyAppliedRebaseMigration(testUrl);
-    await run(["--filter", "@five/backend", "exec", "node-pg-migrate", "-j", "mts", "down"], {
-      DATABASE_URL: testUrl.toString(),
-    });
+    const sharedAuditCount = await emptyAuditMigrationCount(testUrl);
+    await run(
+      [
+        "--filter",
+        "@five/backend",
+        "exec",
+        "node-pg-migrate",
+        "-j",
+        "mts",
+        "down",
+        String(sharedAuditCount),
+      ],
+      {
+        DATABASE_URL: testUrl.toString(),
+      },
+    );
     await run(
       [
         "--filter",
@@ -241,6 +399,11 @@ async function main() {
         FIVE_ANALYTICS_TEST_DATABASE_URL: testUrl.toString(),
       },
     );
+    // Account suites require the current schema, while legacy fixtures above
+    // deliberately run before the append-only library migrations.
+    await run(["exec", "node", "apps/backend/scripts/check-user-operations.mjs"], {
+      DATABASE_URL: baseUrl.toString(),
+    });
     // The production-current suite intentionally leaves historical production rows behind and
     // expects an otherwise empty business database. Give it a separately migrated disposable
     // database so neither it nor the shared repository suites can contaminate the other.
@@ -250,10 +413,22 @@ async function main() {
     await run(["--filter", "@five/backend", "exec", "node-pg-migrate", "-j", "mts", "up"], {
       DATABASE_URL: productionTestUrl.toString(),
     });
-    await assertEmptyAppliedRebaseMigration(productionTestUrl);
-    await run(["--filter", "@five/backend", "exec", "node-pg-migrate", "-j", "mts", "down"], {
-      DATABASE_URL: productionTestUrl.toString(),
-    });
+    const productionAuditCount = await emptyAuditMigrationCount(productionTestUrl);
+    await run(
+      [
+        "--filter",
+        "@five/backend",
+        "exec",
+        "node-pg-migrate",
+        "-j",
+        "mts",
+        "down",
+        String(productionAuditCount),
+      ],
+      {
+        DATABASE_URL: productionTestUrl.toString(),
+      },
+    );
     await run(
       [
         "--filter",
@@ -293,9 +468,13 @@ async function main() {
       },
     );
     await dropDisposableDatabase(baseUrl, rebaseDatabaseName);
+    await checkOutfitLibrary(baseUrl);
+    await checkImageIntake(baseUrl);
+    await checkImageInspection(baseUrl);
+    await checkDayColorBasis(baseUrl);
     assertNotInterrupted();
     process.stdout.write(
-      "Poster, feedback, admin-security, content-lifecycle, daily-image, content-release, content-production-rebase, and anonymous-analytics PostgreSQL integration checks passed in isolated disposable databases.\n",
+      "Poster, feedback, admin-security, content-lifecycle, daily-image, content-release, content-production-rebase, outfit-library, and anonymous-analytics PostgreSQL integration checks passed in isolated disposable databases.\n",
     );
   } finally {
     await cleanupDisposableDatabase();

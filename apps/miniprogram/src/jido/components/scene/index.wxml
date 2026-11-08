@@ -1,0 +1,8 @@
+<view class="scene {{visual}} {{variant}} {{paused || hidden ? 'paused' : ''}}" aria-hidden="true">
+  <image wx:if="{{path && !failed}}" class="art" src="{{path}}" mode="aspectFill" binderror="imageError" />
+  <view wx:if="{{rain}}" class="rain rain-left" /><view wx:if="{{rain}}" class="rain rain-right" />
+  <view wx:if="{{wind}}" class="mist" />
+  <view wx:if="{{water}}" class="water water-one" /><view wx:if="{{water}}" class="water water-two" />
+  <view wx:if="{{visual === 'lamp-light'}}" class="lamp" />
+  <view class="veil" />
+</view>

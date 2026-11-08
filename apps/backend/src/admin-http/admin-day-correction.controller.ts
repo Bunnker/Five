@@ -18,6 +18,7 @@ import type {
   OpenDayCorrectionResult,
   PatchDayCorrectionResult,
 } from "../day-correction/day-correction.workflow";
+import type { AdminOperationsService } from "../admin-operations/admin-operations.service";
 import {
   formatDayCorrectionEtag,
   isApplyDayCorrectionRequest,
@@ -27,7 +28,7 @@ import {
   parseDayCorrectionEtag,
 } from "./admin-content.validation";
 import { adminErrorEnvelope, type AdminHttpReply } from "./admin-http";
-import { DAY_CORRECTION_WORKFLOW } from "./admin-http.providers";
+import { ADMIN_OPERATIONS_SERVICE, DAY_CORRECTION_WORKFLOW } from "./admin-http.providers";
 import type { AdminProtectionRequest } from "./admin-request-protection";
 
 type DayCorrectionApplyResult = components["schemas"]["DayCorrectionApplyResult"];
@@ -113,6 +114,7 @@ function dayCorrectionRevisionMismatch(
 
 export function mapDayCorrectionWorkingCopy(
   result: Extract<OpenDayCorrectionResult, { readonly kind: "ready" }>,
+  preview?: DayCorrectionWorkingCopy["preview"],
 ): DayCorrectionWorkingCopy {
   return {
     applyMode: result.correction.applyMode,
@@ -128,6 +130,7 @@ export function mapDayCorrectionWorkingCopy(
     status: result.correction.status,
     submittedContentVersion: result.correction.submittedContentVersion,
     updatedAt: result.draft.updatedAt,
+    ...(preview === undefined ? {} : { preview }),
   };
 }
 
@@ -135,6 +138,7 @@ function openResponse(
   result: OpenDayCorrectionResult,
   request: AdminProtectionRequest,
   reply: AdminHttpReply,
+  operations: AdminOperationsService,
 ): DayCorrectionWorkingCopy | ErrorEnvelope {
   if (result.kind === "ready") {
     reply.header(
@@ -144,7 +148,7 @@ function openResponse(
         draftRevision: result.draft.draftRevision,
       }),
     );
-    return mapDayCorrectionWorkingCopy(result);
+    return mapDayCorrectionWorkingCopy(result, operations.previewWorkingCopy(result.draft));
   }
   if (result.kind === "invalid_argument") {
     return failure(request, reply, 400, "INVALID_ARGUMENT", "命理日或订正请求格式无效。");
@@ -165,7 +169,13 @@ function patchResponse(
         draftRevision: result.draftRevision,
       }),
     );
-    return result;
+    return {
+      correctionId: result.correctionId,
+      fortuneDate: result.fortuneDate,
+      correctionRevision: result.correctionRevision,
+      draftRevision: result.draftRevision,
+      moduleCode: result.moduleCode,
+    };
   }
   if (result.kind === "revision_mismatch") {
     return dayCorrectionRevisionMismatch(request, reply, result.currentRevision);
@@ -312,6 +322,8 @@ export class AdminDayCorrectionController {
   constructor(
     @Inject(DAY_CORRECTION_WORKFLOW)
     private readonly workflow: DayCorrectionWorkflow,
+    @Inject(ADMIN_OPERATIONS_SERVICE)
+    private readonly operations: AdminOperationsService,
   ) {}
 
   @Post()
@@ -333,6 +345,7 @@ export class AdminDayCorrectionController {
       }),
       request,
       reply,
+      this.operations,
     );
   }
 
@@ -346,7 +359,12 @@ export class AdminDayCorrectionController {
     if (!isOpaqueAdminId(correctionId)) {
       return failure(request, reply, 400, "INVALID_ARGUMENT", "订正编号格式无效。");
     }
-    return openResponse(await this.workflow.getWorkingCopy(correctionId), request, reply);
+    return openResponse(
+      await this.workflow.getWorkingCopy(correctionId),
+      request,
+      reply,
+      this.operations,
+    );
   }
 
   @Patch(":correctionId")

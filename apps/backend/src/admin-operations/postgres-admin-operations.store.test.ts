@@ -109,6 +109,16 @@ describe("PostgresAdminOperationsStore", () => {
     );
     expect(query.mock.calls.at(-1)?.[0]).toBe("COMMIT");
     expect(query.mock.calls.length).toBeLessThanOrEqual(10);
+    const correctionCalls = query.mock.calls.filter(([statement]) =>
+      String(statement).includes("WITH wanted_drafts"),
+    );
+    expect(correctionCalls).toHaveLength(1);
+    expect(correctionCalls[0]?.[1]).toEqual([[], fortuneDates]);
+    expect(
+      query.mock.calls.some(([statement]) =>
+        /\b(?:INSERT|UPDATE|DELETE)\b/iu.test(String(statement)),
+      ),
+    ).toBe(false);
     const productionCall = query.mock.calls.find(([statement]) =>
       String(statement).includes("FROM daily_content_productions AS production"),
     );
@@ -237,7 +247,7 @@ describe("PostgresAdminOperationsStore", () => {
           ],
         });
       }
-      if (sql.includes("FROM image_asset_withdrawal_events")) {
+      if (sql.includes("JOIN image_asset_withdrawal_events")) {
         const queriedAssetIds = (parameters?.[0] as string[] | undefined) ?? [];
         return Promise.resolve({
           rows: queriedAssetIds.includes("asset-shared-withdrawn")

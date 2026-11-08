@@ -1,0 +1,58 @@
+<view class="account-page"
+  ><button class="account-back" bindtap="back">← 返回</button>
+  <block wx:if="{{section === 'help'}}"
+    ><view class="account-note" wx:if="{{date}}">当前查看：{{date}}</view
+    ><view class="account-panel"
+      ><view wx:for="{{questions}}" wx:key="title" class="help-item"
+        ><button
+          class="account-row help-question"
+          data-index="{{index}}"
+          bindtap="toggle"
+          aria-expanded="{{opened === index}}"
+        >
+          <text>{{item.title}}</text
+          ><text class="account-arrow">{{opened === index ? '−' : '+'}}</text></button
+        ><view wx:if="{{opened === index}}" class="help-answer">{{item.answer}}</view></view
+      ></view
+    ><button class="account-secondary" bindtap="feedback">意见反馈与处理记录 →</button
+    ><view class="account-panel">
+      <button class="text-button" data-mode="intro" bindtap="guide">重看功能介绍</button
+      ><button class="text-button" data-mode="add" bindtap="guide">添加到我的小程序与桌面</button>
+    </view></block
+  >
+  <block wx:elif="{{section === 'about'}}"
+    ><view class="about-mark">五</view><view class="account-title about-title">每日五行</view
+    ><view class="about-slogan">国学智慧 吉祥穿衣</view
+    ><view class="account-panel support-copy"
+      ><view>每日五行提供基于传统文化的公共配色参考和日常穿搭示意。</view
+      ><view
+        >你可以查看所选日期的完整五档配色，寻找穿搭灵感，收藏喜欢的方案，并按自己的偏好浏览安全可用的穿搭。</view
+      ><view class="account-note"
+        >内容仅供传统文化与穿搭参考，不构成效果保证。AI生成图片会显示相应标识。</view
+      ></view
+    ></block
+  >
+  <block wx:else
+    ><view class="account-title">资料与隐私</view
+    ><view class="account-panel support-copy"
+      ><view class="account-section-title">自愿完善资料</view
+      ><view
+        >头像和昵称由你主动选择、填写或确认。穿搭偏好由你自行设置，不从性别或出生信息推断。</view
+      ><view>当前个人资料不收集生日、性别或手机号。不填写资料不影响匿名浏览。</view></view
+    ><view class="account-panel support-copy"
+      ><view class="account-section-title">账号内的数据</view
+      ><view
+        >登录后可查看和修改自己的资料、收藏与反馈。小程序在本地保存恢复登录所需的会话凭证，不将资料与收藏列表写入本地持久化缓存。</view
+      ><view>退出后清空当前页面的私人展示。普通退出不会删除账号内保存的资料或收藏。</view></view
+    ><view class="account-panel support-copy"
+      ><view class="account-section-title">修改与注销申请</view
+      ><view
+        >你可以在资料页更换或清空头像昵称，修改穿搭偏好。若不再使用，可在设置中申请注销；管理员处理前可撤回。</view
+      ><view
+        >注销处理完成后，头像昵称、偏好、收藏及关联反馈会被清除，原微信身份关联解除。</view
+      ></view
+    ><view class="account-note"
+      >本页说明当前功能的数据处理方式，平台隐私保护指引与正式用户协议另行提供。</view
+    ></block
+  >
+  <view class="account-footer">顺应五行 · 日有所宜</view></view>

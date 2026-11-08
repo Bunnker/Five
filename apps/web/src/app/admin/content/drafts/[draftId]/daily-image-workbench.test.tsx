@@ -150,7 +150,7 @@ describe("DailyImageWorkbench", () => {
     );
   });
 
-  it("does not label an approved asset safe when the file or full evidence is missing", async () => {
+  it("recognizes a fully reviewed local asset without requiring a separate public URL", async () => {
     const manualReview = {
       aiLabelCompliance: "passed" as const,
       colorAndCopyConsistency: "passed" as const,
@@ -196,7 +196,7 @@ describe("DailyImageWorkbench", () => {
     );
 
     await screen.findByRole("img", { name: "墨绿外套日常穿搭" });
-    expect(screen.queryByText("已审核安全")).not.toBeInTheDocument();
+    expect(screen.getByText("已审核安全")).toBeInTheDocument();
     expect(screen.getAllByText("等待人工检查").length).toBeGreaterThan(0);
   });
 

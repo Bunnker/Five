@@ -14,12 +14,15 @@ import {
 } from "../lib/today-cache";
 import type { TodaySnapshotCacheHit } from "../lib/today-cache";
 import { trackAnalyticsEvent } from "../lib/analytics";
+import type { PublicCalendarSummary } from "../lib/public-calendar-summary";
 import type { LoadTodayResult, TodaySnapshot } from "../lib/today";
 import { resolveTodayRefreshSchedule } from "../lib/today-refresh-policy";
 import { DailyExperienceView } from "./daily-experience-view";
+import { MiniProgramBrand } from "./mini-program-brand";
 import { TodayPageSkeleton } from "./today-page-skeleton";
 
 export interface TodayPageStateProps {
+  calendarSummary?: PublicCalendarSummary | null;
   channelId?: string;
   result: LoadTodayResult;
 }
@@ -123,14 +126,8 @@ function formatGeneratedAt(value: string): string {
 
 function PageMasthead() {
   return (
-    <header className="today-masthead">
-      <div className="today-masthead__identity">
-        <p className="today-masthead__brand">
-          <span>Five</span>
-          <span>五行穿衣</span>
-        </p>
-        <p className="today-masthead__description">每日五行搭配参考</p>
-      </div>
+    <header className="fh-header">
+      <MiniProgramBrand />
     </header>
   );
 }
@@ -155,7 +152,11 @@ function RetryButton({ isRetrying, onRetry }: RetryButtonProps) {
   );
 }
 
-export function TodayPageState({ channelId = "organic", result }: TodayPageStateProps) {
+export function TodayPageState({
+  calendarSummary,
+  channelId = "organic",
+  result,
+}: TodayPageStateProps) {
   const router = useRouter();
   const routerRef = useRef(router);
   routerRef.current = router;
@@ -437,7 +438,11 @@ export function TodayPageState({ channelId = "organic", result }: TodayPageState
               </div>
             </aside>
           )}
-          <DailyExperienceView channelId={channelId} today={activeSnapshot.snapshot.data} />
+          <DailyExperienceView
+            calendarSummary={calendarSummary}
+            channelId={channelId}
+            today={activeSnapshot.snapshot.data}
+          />
         </>
       );
     }
@@ -454,7 +459,11 @@ export function TodayPageState({ channelId = "organic", result }: TodayPageState
             {isRetrying ? "正在重试…" : "重新获取"}
           </button>
         </aside>
-        <DailyExperienceView channelId={channelId} today={activeSnapshot.snapshot.data} />
+        <DailyExperienceView
+          calendarSummary={calendarSummary}
+          channelId={channelId}
+          today={activeSnapshot.snapshot.data}
+        />
       </>
     );
   }
@@ -476,8 +485,8 @@ export function TodayPageState({ channelId = "organic", result }: TodayPageState
       ? "请检查网络后重新加载，页面不会展示不完整或过期内容。"
       : "请稍后重新加载，页面不会展示不完整或过期内容。";
   return (
-    <main className="page-shell">
-      <div className="today-page today-page--home">
+    <main className="mini-client fh-page">
+      <div className="fh-content">
         <PageMasthead />
         <section className="today-load-error" role="status">
           <p>

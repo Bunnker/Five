@@ -1,7 +1,10 @@
+import { hasDailyImageCoverage } from "@five/api-contract/runtime";
 import type {
   components as FiveApiComponents,
   operations as FiveApiOperations,
 } from "@five/api-contract";
+import { isPublicColorBasis } from "@five/api-contract/color-basis";
+import { isOutfitSchema } from "@five/api-contract/outfit-library";
 import {
   DRAFT_MODULE_CODES,
   DRAFT_MODULE_REQUIRED_KEYS,
@@ -284,6 +287,7 @@ const adminIssueCodes = new Set([
   "ACTIVE_VERSION_INCONSISTENT",
   "REQUIRED_IMAGE_DEGRADED",
   "SAFE_FALLBACK_EXHAUSTED",
+  "DAILY_OUTFIT_INCOMPLETE",
 ]);
 const optionalImageStatuses = new Set(["not_requested", "pending", "ready", "failed", "omitted"]);
 const elementCodes = new Set(["wood", "fire", "earth", "metal", "water"]);
@@ -368,7 +372,9 @@ function isDailyContentPreview(value: unknown): boolean {
         "basis",
         "share",
         "versions",
+        ...("colorBasis" in value ? ["colorBasis"] : []),
       ]) &&
+      (!("colorBasis" in value) || isPublicColorBasis(value.colorBasis)) &&
       isFortuneDate(value.fortuneDate) &&
       isZonedDateTime(value.effectiveFrom) &&
       isZonedDateTime(value.effectiveTo) &&
@@ -388,6 +394,45 @@ function isRequiredImageReadiness(value: unknown): boolean {
     Number.isInteger(value.deliverySafeCount) &&
     Number(value.deliverySafeCount) >= 0 &&
     Number(value.deliverySafeCount) <= 2
+  );
+}
+
+function isPendingCorrection(value: unknown): boolean {
+  return (
+    value === null ||
+    (isRecord(value) &&
+      hasExactKeys(value, [
+        "correctionId",
+        "draftId",
+        "correctionRevision",
+        "draftRevision",
+        "status",
+        "canContinueEditing",
+        "updatedAt",
+        ...("colorBasis" in value ? ["colorBasis"] : []),
+        ...("primaryColors" in value ? ["primaryColors"] : []),
+      ]) &&
+      isBoundedString(value.correctionId, 1, 128) &&
+      isBoundedString(value.draftId, 1, 128) &&
+      Number.isSafeInteger(value.correctionRevision) &&
+      Number(value.correctionRevision) >= 1 &&
+      Number.isSafeInteger(value.draftRevision) &&
+      Number(value.draftRevision) >= 1 &&
+      ["open", "applying", "submitted"].includes(String(value.status)) &&
+      typeof value.canContinueEditing === "boolean" &&
+      (!value.canContinueEditing || value.status === "open") &&
+      isZonedDateTime(value.updatedAt) &&
+      (!("primaryColors" in value) ||
+        (Array.isArray(value.primaryColors) &&
+          value.primaryColors.length <= 12 &&
+          value.primaryColors.every(
+            (color) =>
+              isRecord(color) &&
+              hasExactKeys(color, ["colorCode", "name"]) &&
+              isBoundedString(color.colorCode, 1, 64) &&
+              isBoundedString(color.name, 1, 32),
+          ))) &&
+      (!("colorBasis" in value) || isPublicColorBasis(value.colorBasis)))
   );
 }
 
@@ -411,6 +456,9 @@ function isAdminDaySummary(value: unknown): value is AdminOperationsOverview["cu
       "lifecycleRevision",
       "scheduleSlotRevision",
       "updatedAt",
+      ...("colorBasis" in value ? ["colorBasis"] : []),
+      ...("pendingCorrection" in value ? ["pendingCorrection"] : []),
+      ...("outfitProgress" in value ? ["outfitProgress"] : []),
     ]) &&
     isFortuneDate(value.fortuneDate) &&
     adminDayRelations.has(value.relation as string) &&
@@ -419,6 +467,9 @@ function isAdminDaySummary(value: unknown): value is AdminOperationsOverview["cu
     isZonedDateTime(value.prepareBy) &&
     elementCodes.has(value.dayElement as string) &&
     elementLabels.has(value.dayElementLabel as string) &&
+    (!("colorBasis" in value) || isPublicColorBasis(value.colorBasis)) &&
+    (!("pendingCorrection" in value) || isPendingCorrection(value.pendingCorrection)) &&
+    (!("outfitProgress" in value) || isOutfitSchema("AdminOutfitProgress", value.outfitProgress)) &&
     Array.isArray(value.primaryColors) &&
     value.primaryColors.length <= 12 &&
     value.primaryColors.every(
@@ -866,6 +917,7 @@ function isDayCorrectionWorkingCopy(value: unknown): value is DayCorrectionWorki
       "status",
       "submittedContentVersion",
       "updatedAt",
+      ...(Object.prototype.hasOwnProperty.call(value, "preview") ? ["preview"] : []),
     ]) &&
     isOpaqueId(value.correctionId) &&
     isOpaqueId(value.draftId) &&
@@ -886,7 +938,26 @@ function isDayCorrectionWorkingCopy(value: unknown): value is DayCorrectionWorki
     (value.submittedContentVersion === null || isContentVersion(value.submittedContentVersion)) &&
     isZonedDateTime(value.createdAt) &&
     isZonedDateTime(value.updatedAt) &&
-    isDraftModules(value.modules)
+    isDraftModules(value.modules) &&
+    (value.preview === undefined ||
+      (isRecord(value.preview) &&
+        hasExactKeys(value.preview, [
+          "draftId",
+          "draftRevision",
+          "content",
+          "requestContext",
+          "publicContentContext",
+        ]) &&
+        value.preview.draftId === value.draftId &&
+        value.preview.draftRevision === value.draftRevision &&
+        isRequestContext(value.preview.requestContext) &&
+        isPublicContentContext(value.preview.publicContentContext) &&
+        value.preview.publicContentContext.servedFortuneDate === value.fortuneDate &&
+        isDailyContentPreview(value.preview.content) &&
+        isPreviewAlignedWithPublicContext(
+          value.preview.content,
+          value.preview.publicContentContext,
+        )))
   );
 }
 
@@ -1065,81 +1136,37 @@ function isContentDraftList(value: unknown): value is ContentDraftList {
   );
 }
 
-function isDailyContentProductionSlot(value: unknown, imageSlot: DailyImageSlot): boolean {
-  const allowedStatuses =
-    imageSlot === "optional"
-      ? new Set(["not_requested", "pending", "ready", "failed"])
-      : new Set(["pending", "ready", "failed"]);
-  return (
-    isRecord(value) &&
-    hasExactKeys(value, [
-      "attemptLimit",
-      "attempts",
-      "canRetry",
-      "deliveryReady",
-      "imageSlot",
-      "lastError",
-      "nextAttemptAt",
-      "status",
-    ]) &&
-    value.imageSlot === imageSlot &&
-    allowedStatuses.has(value.status as string) &&
-    Number.isSafeInteger(value.attempts) &&
-    Number(value.attempts) >= 0 &&
-    Number.isSafeInteger(value.attemptLimit) &&
-    Number(value.attemptLimit) >= 0 &&
-    Number(value.attempts) <= Number(value.attemptLimit) &&
-    typeof value.deliveryReady === "boolean" &&
-    typeof value.canRetry === "boolean" &&
-    (value.lastError === null || isBoundedString(value.lastError, 1, 500)) &&
-    (value.nextAttemptAt === null || isZonedDateTime(value.nextAttemptAt))
-  );
-}
-
 function isDailyContentProduction(value: unknown): value is DailyContentProduction {
+  if (!isOutfitSchema("DailyContentProduction", value)) return false;
+  const production = value as DailyContentProduction;
+  const required = production.imageSlots.filter((slot) => slot.imageSlot !== "optional");
+  const groups = new Map<string, Set<string>>();
+  for (const slot of production.imageSlots) {
+    const key = slot.audience?.code ?? "legacy";
+    const group = groups.get(key) ?? new Set<string>();
+    if (group.has(slot.imageSlot)) return false;
+    group.add(slot.imageSlot);
+    groups.set(key, group);
+  }
+  if (groups.size > 2 || [...groups.values()].some((group) => group.size !== 3)) return false;
+  const library = production.imagePreparationMode === "library_reuse";
   return (
-    isRecord(value) &&
-    hasExactKeys(value, [
-      "completedImageSlots",
-      "draftId",
-      "draftRevision",
-      "fortuneDate",
-      "imageSlots",
-      "lastError",
-      "optionalImageStatus",
-      "pendingImageSlots",
-      "requiredGenerationComplete",
-      "requiredImagesReady",
-      "status",
-      "updatedAt",
-    ]) &&
-    isOpaqueId(value.draftId) &&
-    isFortuneDate(value.fortuneDate) &&
-    isPositiveInteger(value.draftRevision) &&
-    Number.isInteger(value.completedImageSlots) &&
-    Number(value.completedImageSlots) >= 0 &&
-    Number(value.completedImageSlots) <= 2 &&
-    Number.isInteger(value.pendingImageSlots) &&
-    Number(value.pendingImageSlots) >= 0 &&
-    Number(value.pendingImageSlots) <= 2 &&
-    Array.isArray(value.imageSlots) &&
-    value.imageSlots.length === 3 &&
-    isDailyContentProductionSlot(value.imageSlots[0], "required_primary") &&
-    isDailyContentProductionSlot(value.imageSlots[1], "required_alternative") &&
-    isDailyContentProductionSlot(value.imageSlots[2], "optional") &&
-    typeof value.requiredGenerationComplete === "boolean" &&
-    value.requiredGenerationComplete ===
-      (value.imageSlots[0]?.status === "ready" && value.imageSlots[1]?.status === "ready") &&
-    typeof value.requiredImagesReady === "boolean" &&
-    value.requiredImagesReady ===
-      (value.imageSlots[0]?.deliveryReady === true &&
-        value.imageSlots[1]?.deliveryReady === true) &&
-    value.optionalImageStatus === value.imageSlots[2]?.status &&
-    (value.status === "generating" ||
-      value.status === "awaiting_review" ||
-      value.status === "failed") &&
-    (value.lastError === null || isBoundedString(value.lastError, 1, 500)) &&
-    isZonedDateTime(value.updatedAt)
+    production.requiredGenerationComplete ===
+      (!library && required.every((slot) => slot.status === "ready")) &&
+    production.requiredImagesReady ===
+      (library
+        ? [...groups.keys()].every((code) =>
+            hasDailyImageCoverage(
+              production.imageSlots
+                .filter((slot) => (slot.audience?.code ?? "legacy") === code && slot.deliveryReady)
+                .map((slot) => slot.imageSlot),
+            ),
+          )
+        : required.every((slot) => slot.deliveryReady)) &&
+    (!library ||
+      (production.completedImageSlots === 0 &&
+        production.pendingImageSlots === 0 &&
+        production.imageSlots.every((slot) => !slot.canRetry && slot.attempts === 0)))
   );
 }
 
@@ -1387,10 +1414,10 @@ async function readContractError(
   return { code: error.code, details: error.details, retryable: error.retryable };
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   path: string,
   init: RequestInit,
-  expectedStatus: number,
+  expectedStatus: number | readonly number[],
   validator: Validator<T>,
   headerRequirements: SuccessHeaderRequirements = {},
 ): Promise<AdminApiResult<T>> {
@@ -1413,7 +1440,8 @@ async function requestJson<T>(
   }
 
   const requestId = readValidRequestId(response);
-  if (response.status !== expectedStatus) {
+  const expected = typeof expectedStatus === "number" ? [expectedStatus] : expectedStatus;
+  if (!expected.includes(response.status)) {
     const contractError = await readContractError(response, requestId);
     const etag = readOpaqueEtag(response);
     return {

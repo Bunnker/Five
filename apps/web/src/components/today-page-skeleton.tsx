@@ -1,3 +1,5 @@
+import { MiniProgramBrand } from "./mini-program-brand";
+
 type SkeletonLineWidth = "compact" | "medium" | "wide";
 
 interface SkeletonLineProps {
@@ -91,19 +93,10 @@ function ImageSkeleton() {
 
 export function TodayPageSkeleton() {
   return (
-    <main aria-busy="true" className="page-shell">
+    <main aria-busy="true" className="mini-client fh-page">
       <div className="today-page today-page--home today-page-skeleton">
-        <header className="today-masthead">
-          <div className="today-masthead__identity">
-            <p className="today-masthead__brand">
-              <span>Five</span>
-              <span>五行穿衣</span>
-            </p>
-            <p className="today-masthead__description">每日五行搭配参考</p>
-          </div>
-          <div aria-hidden="true" className="today-masthead__actions">
-            <span className="today-page-skeleton__share" />
-          </div>
+        <header className="fh-header">
+          <MiniProgramBrand />
         </header>
 
         <p aria-atomic="true" aria-live="polite" className="visually-hidden" role="status">

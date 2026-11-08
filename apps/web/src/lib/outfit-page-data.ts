@@ -1,11 +1,12 @@
 import { loadLookDetail, type LookDetailData, type LookDetailLoadResult } from "./look-detail";
 import { parsePublicChannelId } from "./channel-links";
+import { loadDaily } from "./daily";
 import {
-  loadToday,
+  isPublicFortuneDate,
   resolveOutfitPreviewImages,
   type OutfitPreviewCardData,
   type TodayImagePreviewCardData,
-  type TodayPageData,
+  type PublicDailyContentData,
 } from "./today";
 
 export type OutfitSearchParamValue = string | string[] | undefined;
@@ -14,12 +15,10 @@ export interface SelectedOutfit {
   cards: OutfitPreviewCardData[];
   channelId: string;
   contentVersion: string;
-  effectiveTo?: string;
   fortuneDate: string;
   imagesByFormula: ReadonlyMap<string, TodayImagePreviewCardData>;
   selectedCard: OutfitPreviewCardData;
   shareHref: string | null;
-  responseGeneratedAt?: string;
   view: "all" | "plan";
 }
 
@@ -70,7 +69,7 @@ function getSingleSearchParam(value: OutfitSearchParamValue): string | null {
 }
 
 function selectOutfit(
-  today: TodayPageData | null,
+  today: PublicDailyContentData | null,
   params: Record<string, OutfitSearchParamValue>,
 ): OutfitSelectionResult {
   const expectedContentVersion = getSingleSearchParam(params.expectedContentVersion);
@@ -112,7 +111,6 @@ function selectOutfit(
       cards: section.cards,
       channelId,
       contentVersion: section.contentVersion,
-      effectiveTo: today.content.effectiveTo,
       fortuneDate,
       imagesByFormula: resolveOutfitPreviewImages(section, today.imagePreviewSection),
       selectedCard,
@@ -120,7 +118,6 @@ function selectOutfit(
         today.nextSteps?.contentVersion === section.contentVersion
           ? today.nextSteps.shareHref
           : null,
-      responseGeneratedAt: today.requestContext.responseGeneratedAt,
       view,
     },
     status: "selected",
@@ -187,7 +184,16 @@ export async function loadOutfitPageData({
   params,
   requestId,
 }: LoadOutfitPageDataOptions): Promise<OutfitPageDataResult> {
-  const today = await loadToday({ requestId });
+  const fortuneDate = getSingleSearchParam(params.fortuneDate);
+  if (fortuneDate === null || !isPublicFortuneDate(fortuneDate)) {
+    return { reason: "invalid", status: "selection-error" };
+  }
+  // A calendar selection is date-scoped; today's automatic switch must not invalidate it.
+  const today = await loadDaily({
+    fortuneDate,
+    expectedContentVersion: getSingleSearchParam(params.expectedContentVersion),
+    requestId,
+  });
   const resolution = selectOutfit(today, params);
   if (resolution.status !== "selected") {
     return { reason: resolution.status, status: "selection-error" };

@@ -14,7 +14,6 @@ import { CONTENT_LIFECYCLE_IDEMPOTENCY_KEY_PATTERN } from "../content-lifecycle/
 import type { ContentReleaseActionResult } from "../content-release/content-release.service";
 import type { AdminImageAsset } from "../daily-images/daily-image-asset.store";
 import { PublicContentContextResolver } from "../public-content/public-content-context-resolver";
-import { PublicContentWindowResolver } from "../public-content/public-content-window-resolver";
 import type { RequestContext } from "../request-context/request-context-resolver";
 import type { DayCorrectionStore, StoredDayCorrection } from "./day-correction.store";
 
@@ -262,7 +261,6 @@ export class DayCorrectionWorkflow {
     private readonly clock: DayCorrectionClock = SYSTEM_CLOCK,
     private readonly identifiers: DayCorrectionIdentifiers = SYSTEM_IDENTIFIERS,
     private readonly publicContentContextResolver = new PublicContentContextResolver(),
-    private readonly publicContentWindowResolver = new PublicContentWindowResolver(),
   ) {}
 
   async apply(input: ApplyDayCorrectionInput): Promise<ApplyDayCorrectionResult> {
@@ -283,15 +281,8 @@ export class DayCorrectionWorkflow {
     let applyMode = existing.applyMode;
     let scheduledEffectiveFrom = existing.scheduledEffectiveFrom;
     if (applyMode === null) {
-      const requestContext = this.requestContextResolver.resolve();
-      const servedFortuneDate =
-        this.publicContentContextResolver.resolve(requestContext).servedFortuneDate;
-      if (existing.fortuneDate < servedFortuneDate) return { kind: "past_date" };
-      applyMode = existing.fortuneDate === servedFortuneDate ? "immediate" : "scheduled";
-      scheduledEffectiveFrom =
-        applyMode === "scheduled"
-          ? this.publicContentWindowResolver.resolve(existing.fortuneDate).effectiveFrom
-          : null;
+      applyMode = "immediate";
+      scheduledEffectiveFrom = null;
     }
     const applyRequestHash = correctionApplyRequestHash({
       ...input,

@@ -59,6 +59,7 @@ export type LookDetailLoadResult =
 
 export interface LoadLookDetailOptions {
   apiOrigin?: string;
+  audience?: "all" | "women" | "men";
   expectedContentVersion: string;
   fortuneDate: string;
   lookId: string;
@@ -227,6 +228,7 @@ function toLookDetail(
 
 export async function loadLookDetail({
   apiOrigin = getPublicApiOrigin(),
+  audience,
   expectedContentVersion,
   fortuneDate,
   lookId,
@@ -248,6 +250,7 @@ export async function loadLookDetail({
     const pathname = `/api/v1/daily/${encodeURIComponent(fortuneDate)}/looks/${encodeURIComponent(lookId)}`;
     const endpoint = new URL(pathname, apiOrigin);
     endpoint.searchParams.set("expectedContentVersion", expectedContentVersion);
+    if (audience !== undefined) endpoint.searchParams.set("audience", audience);
     const response = await fetch(endpoint.toString(), {
       cache: "no-store",
       headers: {

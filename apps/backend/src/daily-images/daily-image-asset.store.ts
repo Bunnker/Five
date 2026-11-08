@@ -13,22 +13,28 @@ export type StoredDraftImageSelectionSource =
   | "correction_library"
   | "manual_selection"
   | "manual_upload"
+  | "outfit_generation"
   | "migration_unique"
   | "version_copy";
 
-export interface StoredDraftImageAsset {
+export interface StoredImageAsset {
   readonly asset: AdminImageAsset;
+  readonly storageKey: string;
+  readonly uploadedAt: string;
+}
+
+export interface StoredDraftImageAsset extends StoredImageAsset {
+  readonly audience?: components["schemas"]["Audience"];
   readonly draftId: string;
   readonly fortuneDate: string;
   readonly imageSlot: components["schemas"]["DailyImageSlot"] | null;
   readonly reviewLocked: boolean;
   readonly selectionSource: StoredDraftImageSelectionSource | null;
   readonly selectedForSlot: boolean;
-  readonly storageKey: string;
-  readonly uploadedAt: string;
 }
 
 export interface StoredDraftImageSlotSelection {
+  readonly audience?: components["schemas"]["Audience"];
   readonly actorId: string;
   readonly assetId: string;
   readonly draftId: string;
@@ -42,6 +48,7 @@ export interface StoredDraftImageSlotSelection {
     | "correction_library"
     | "manual_selection"
     | "manual_upload"
+    | "outfit_generation"
     | "version_copy"
   >;
 }

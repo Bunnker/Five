@@ -1,0 +1,190 @@
+<view wx:if="{{look && presentation}}" class="look-card {{expanded ? 'look-card--detail' : ''}}">
+  <view class="look-photo-shell">
+    <button
+      wx:if="{{!expanded}}"
+      class="look-photo-button"
+      data-lookid="{{look.lookId}}"
+      bindtap="openLook"
+      aria-label="查看{{presentation.title}}穿搭详情"
+    >
+      <image
+        wx:if="{{look.imageUrl && !failed}}"
+        class="look-photo"
+        src="{{look.imageUrl}}"
+        mode="widthFix"
+        lazy-load
+        bindload="imageLoaded"
+        binderror="imageFailed"
+        aria-label="{{look.coverImage.altText || presentation.title}}"
+      />
+      <view wx:else class="look-photo-fallback">
+        <view class="look-block-title">配色参考</view>
+        <view class="look-colors">
+          <view wx:for="{{look.colors}}" wx:key="colorCode" class="look-color">
+            <view
+              class="look-color-dot {{item.isLight ? 'look-color-dot--light' : ''}}"
+              style="background-color: {{item.value}};"
+            ></view>
+            <text>{{item.name}}</text>
+          </view>
+        </view>
+        <view class="look-note">图片暂不可用，点此查看单品搭配。</view>
+      </view>
+    </button>
+    <block wx:else>
+      <image
+        wx:if="{{look.imageUrl && !failed}}"
+        class="look-photo"
+        src="{{look.imageUrl}}"
+        mode="widthFix"
+        bindload="imageLoaded"
+        binderror="imageFailed"
+        aria-label="{{look.coverImage.altText || presentation.title}}"
+      />
+      <view wx:else class="look-photo-fallback">
+        <view class="look-block-title">配色参考</view>
+        <view class="look-colors">
+          <view wx:for="{{look.colors}}" wx:key="colorCode" class="look-color">
+            <view
+              class="look-color-dot {{item.isLight ? 'look-color-dot--light' : ''}}"
+              style="background-color: {{item.value}};"
+            ></view>
+            <text>{{item.name}}</text>
+          </view>
+        </view>
+        <view class="look-note">图片暂不可用，可参考下方单品搭配。</view>
+      </view>
+    </block>
+    <button wx:if="{{failed}}" class="look-image-retry" bindtap="retryImage">重新加载图片</button>
+    <view wx:if="{{look.imageUrl && !loaded && !failed}}" class="look-image-loading" role="status">图片加载中…</view>
+    <text
+      wx:if="{{look.imageUrl && loaded && !failed && look.coverImage.aiGenerated}}"
+      class="look-ai-tag"
+      >{{look.coverImage.aiDisclosure || 'AI 生成穿搭示意图'}}</text
+    >
+  </view>
+
+  <view class="look-content">
+    <view class="look-heading">
+      <view class="look-title">{{presentation.title}}</view>
+      <view class="look-tags">
+        <text wx:if="{{presentation.scenario}}" class="look-scenario"
+          >{{presentation.scenario}}</text
+        >
+        <text wx:if="{{presentation.audience}}" class="look-audience"
+          >{{presentation.audience}}</text
+        >
+      </view>
+    </view>
+
+    <view wx:if="{{formula && formula.title !== look.title}}" class="look-note"
+      >{{formula.title}}</view
+    >
+    <block wx:if="{{expanded}}">
+      <view class="look-reference">
+        <view class="look-reference-heading">
+          <view class="look-block-title">配色参考</view>
+          <text wx:if="{{presentation.slots.length}}" class="look-kind"
+            >{{presentation.ratioLabel}}</text
+          >
+        </view>
+        <view wx:if="{{presentation.mono || !presentation.slots.length}}" class="look-colors">
+          <view wx:for="{{presentation.colors}}" wx:key="colorCode" class="look-color">
+            <view
+              class="look-color-dot {{item.isLight ? 'look-color-dot--light' : ''}}"
+              style="background-color: {{item.value}};"
+            ></view>
+            <text>{{item.name}}</text>
+          </view>
+        </view>
+        <block wx:else>
+          <view wx:if="{{presentation.showRatioBar}}" class="look-ratio-bar" aria-hidden="true">
+            <view
+              wx:for="{{presentation.slots}}"
+              wx:key="key"
+              class="look-ratio-segment {{item.isLight ? 'look-ratio-segment--light' : ''}}"
+              style="width: {{item.ratioPercent}}%; background-color: {{item.value}};"
+            ></view>
+          </view>
+          <view class="look-ratio-legend">
+            <view wx:for="{{presentation.slots}}" wx:key="key" class="look-ratio-row">
+              <view class="look-colors">
+                <view
+                  wx:for="{{item.colors}}"
+                  wx:for-item="color"
+                  wx:key="colorCode"
+                  class="look-color"
+                >
+                  <view
+                    class="look-color-dot {{color.isLight ? 'look-color-dot--light' : ''}}"
+                    style="background-color: {{color.value}};"
+                  ></view>
+                  <text>{{color.name}}</text>
+                </view>
+              </view>
+              <text class="look-ratio-label">{{item.ratioLabel || item.roleLabel}}</text>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <view
+        wx:if="{{presentation.slots.length || presentation.otherItems.length}}"
+        class="look-parts"
+      >
+        <view class="look-block-title">颜色用在哪</view>
+        <view wx:for="{{presentation.slots}}" wx:key="key" class="look-part">
+          <view class="look-part-row">
+            <text class="look-part-name">{{item.partLabel}}</text>
+            <view class="look-part-colors">
+              <view
+                wx:for="{{item.colors}}"
+                wx:for-item="color"
+                wx:key="colorCode"
+                class="look-color"
+              >
+                <view
+                  class="look-color-dot {{color.isLight ? 'look-color-dot--light' : ''}}"
+                  style="background-color: {{color.value}};"
+                ></view>
+                <text>{{color.name}}</text>
+              </view>
+            </view>
+          </view>
+          <view
+            wx:for="{{item.descriptions}}"
+            wx:for-item="description"
+            wx:key="*this"
+            class="look-item-description"
+            >{{description}}</view
+          >
+        </view>
+        <view wx:for="{{presentation.otherItems}}" wx:key="*this" class="look-other-item"
+          >{{item}}</view
+        >
+      </view>
+      <view wx:if="{{presentation.alternatives.length}}" class="look-alternatives">
+        <view class="look-block-title">替换灵感</view>
+        <view wx:for="{{presentation.alternatives}}" wx:key="*this" class="look-item-description"
+          >{{item}}</view
+        >
+      </view>
+      <view wx:if="{{presentation.disclaimer}}" class="look-note">{{presentation.disclaimer}}</view>
+    </block>
+    <block wx:else>
+      <view wx:if="{{presentation.summaryItems.length}}" class="look-summary-items">
+        <text wx:for="{{presentation.summaryItems}}" wx:key="*this" class="look-summary-item"
+          >{{item}}</text
+        >
+      </view>
+      <button
+        class="look-detail-button"
+        data-lookid="{{look.lookId}}"
+        bindtap="openLook"
+        aria-label="查看{{presentation.title}}穿搭详情"
+      >
+        <text>查看穿搭详情</text><text aria-hidden="true">→</text>
+      </button>
+    </block>
+  </view>
+</view>

@@ -57,7 +57,7 @@ export class DailyImageCandidateUploader implements GeneratedImageUploader {
             ? `${input.fortuneDate} ${input.imageSlot} 自动生成模特穿搭候选`
             : `${input.fortuneDate} ${input.imageSlot} 订正重生成模特穿搭候选`,
         declaredModel: input.model,
-        generatedAt: this.clock.now().toISOString(),
+        generatedAt: input.generatedAt ?? this.clock.now().toISOString(),
         generationMethod: "external_tool",
         promptVersion: input.promptVersion,
         reproductionReference: input.reproductionReference,

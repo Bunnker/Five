@@ -1,0 +1,2957 @@
+{
+  "description": "Synthetic operational read-model fixture. Displayed manual publication and an unsubmitted automatic edit are separate. No real operator or image provider.",
+  "detail": {
+    "concurrency": {
+      "activeContentVersion": "content-7c5000f2-ccc0-4870-8be3-d4c59b24e79d",
+      "lifecycleRevision": 2,
+      "scheduleSlotRevision": 0
+    },
+    "editableSelectionKeys": [
+      "tier.da_ji.explanation",
+      "tier.ci_ji.explanation",
+      "tier.ping.explanation",
+      "tier.jiao_cha.explanation",
+      "tier.bu_li.explanation",
+      "formula.formula-triple-01.title",
+      "formula.formula-triple-01.disclaimer",
+      "formula.formula-dual-01.title",
+      "formula.formula-dual-01.disclaimer",
+      "formula.formula-mono-01.title",
+      "formula.formula-mono-01.disclaimer",
+      "balanceSuggestion.description",
+      "basis.disclaimer",
+      "share.copy",
+      "image.required_primary",
+      "image.required_alternative",
+      "image.optional"
+    ],
+    "nextOperationalBoundaryAt": "2026-09-18T18:00:00+08:00",
+    "preview": {
+      "colorBasis": {
+        "mode": "manual",
+        "element": "wood",
+        "elementLabel": "木"
+      },
+      "balanceSuggestion": {
+        "title": "已经穿了注意色",
+        "description": "可以用当日大吉色的普通配饰做小面积补充，不需要整套换衣。",
+        "accessoryExamples": ["丝巾", "包", "鞋", "耳饰"],
+        "preferredTierCode": "da_ji"
+      },
+      "basis": {
+        "steps": [
+          "今日干支为乙未",
+          "日柱地支取未",
+          "未属土，因此今日为土日",
+          "本日由维护者将配色依据设为木，以下五档按此依据推导；原始历法结果保留。"
+        ],
+        "disclaimer": "内容基于传统文化规则整理，仅供穿搭参考。"
+      },
+      "calendar": {
+        "branch": "未",
+        "ganzhiDay": "乙未",
+        "dayElement": "earth",
+        "ganzhiYear": "丙午",
+        "ganzhiMonth": "丁酉",
+        "weekdayText": "星期五",
+        "lunarDateText": "八月初八",
+        "dayElementLabel": "土"
+      },
+      "effectiveFrom": "2026-09-17T10:00:00.000Z",
+      "effectiveTo": "2026-09-18T10:00:00.000Z",
+      "fortuneDate": "2026-09-18",
+      "looks": [
+        {
+          "alternatives": [
+            {
+              "description": "可换相同颜色的宽松连衣裙。",
+              "replaceCategory": "dress"
+            }
+          ],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "coverImage": {
+            "aiDisclosure": "AI 生成穿搭示意图",
+            "aiGenerated": true,
+            "altText": "2026-09-18 required_primary 订正重生成模特穿搭候选",
+            "assetId": "asset-5a8e397c-b546-4cd0-b633-dfc84d36406e",
+            "height": 1000,
+            "mediaType": "image/png",
+            "url": "/admin/api/v1/image-assets/asset-5a8e397c-b546-4cd0-b633-dfc84d36406e/preview",
+            "width": 800
+          },
+          "detailImages": [],
+          "formulaId": "formula-mono-01",
+          "items": [
+            {
+              "category": "dress",
+              "colorCode": "red",
+              "description": "宽松连衣裙：直身宽松、棉质、及踝；自然垂落",
+              "categoryLabel": "连身衣物"
+            },
+            {
+              "category": "bag",
+              "colorCode": "orange",
+              "description": "日常手提包：小方包、织物、小号；手提",
+              "categoryLabel": "包"
+            }
+          ],
+          "lookId": "look-alt-01",
+          "requiredForPublish": true,
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "sortOrder": 1,
+          "title": "人工木日mono方案"
+        },
+        {
+          "alternatives": [
+            {
+              "description": "可选择相同颜色与宽松版型的棉质上衣。",
+              "replaceCategory": "top"
+            }
+          ],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "coverImage": {
+            "aiDisclosure": "AI 生成穿搭示意图",
+            "aiGenerated": true,
+            "altText": "2026-09-18 required_alternative 订正重生成模特穿搭候选",
+            "assetId": "asset-7317a37b-a616-4da9-830e-01a39a381796",
+            "height": 1000,
+            "mediaType": "image/png",
+            "url": "/admin/api/v1/image-assets/asset-7317a37b-a616-4da9-830e-01a39a381796/preview",
+            "width": 800
+          },
+          "detailImages": [],
+          "formulaId": "formula-dual-01",
+          "items": [
+            {
+              "category": "top",
+              "colorCode": "red",
+              "description": "宽松衬衫：直身宽松、棉质、及髋；自然垂落",
+              "categoryLabel": "上衣"
+            },
+            {
+              "category": "bottom",
+              "colorCode": "green",
+              "description": "高腰直筒裤：直筒、挺括棉质、及踝；裤腰保留活动量",
+              "categoryLabel": "下装"
+            }
+          ],
+          "lookId": "look-alt-02",
+          "requiredForPublish": true,
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "sortOrder": 2,
+          "title": "人工木日dual方案"
+        }
+      ],
+      "outfitFormulas": [
+        {
+          "kind": "triple",
+          "slots": [
+            {
+              "role": "primary",
+              "tierCode": "da_ji",
+              "roleLabel": "主色",
+              "colorCodes": ["red"],
+              "garmentParts": ["上衣"],
+              "ratioPercent": 60
+            },
+            {
+              "role": "secondary",
+              "tierCode": "ci_ji",
+              "roleLabel": "辅助色",
+              "colorCodes": ["green"],
+              "garmentParts": ["下装"],
+              "ratioPercent": 30
+            },
+            {
+              "role": "accent",
+              "tierCode": "ping",
+              "roleLabel": "点缀色",
+              "colorCodes": ["white"],
+              "garmentParts": ["鞋包", "配饰"],
+              "ratioPercent": 10
+            }
+          ],
+          "title": "60/30/10 通勤搭配",
+          "lookIds": ["look-main-01"],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "scenario": {
+            "code": "commute",
+            "label": "通勤"
+          },
+          "formulaId": "formula-triple-01",
+          "disclaimer": "60/30/10 为穿搭参考，不是五行推算规则。"
+        },
+        {
+          "kind": "dual",
+          "slots": [
+            {
+              "role": "primary",
+              "tierCode": "da_ji",
+              "roleLabel": "主色",
+              "colorCodes": ["red"],
+              "garmentParts": ["上衣"],
+              "ratioPercent": null
+            },
+            {
+              "role": "secondary",
+              "tierCode": "ci_ji",
+              "roleLabel": "辅助色",
+              "colorCodes": ["green"],
+              "garmentParts": ["下装"],
+              "ratioPercent": null
+            }
+          ],
+          "title": "人工木日dual方案",
+          "lookIds": ["look-alt-02"],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "formulaId": "formula-dual-01",
+          "disclaimer": "腰腹穿着更宽松。衣摆自然垂落，保留裤装直线条。"
+        },
+        {
+          "kind": "mono",
+          "slots": [
+            {
+              "role": "primary",
+              "tierCode": "da_ji",
+              "roleLabel": "主色",
+              "colorCodes": ["red", "orange"],
+              "garmentParts": ["连身衣物", "包"],
+              "ratioPercent": null
+            }
+          ],
+          "title": "人工木日mono方案",
+          "lookIds": ["look-alt-01"],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "formulaId": "formula-mono-01",
+          "disclaimer": "腰腹穿着更宽松。连衣裙保留活动量，手提包简洁点缀。"
+        }
+      ],
+      "share": {
+        "copyText": "2026年9月18日 · 本日人工配色依据：木\n大吉：红色、橙色、紫色、粉色系\n次吉：绿色、青色、翠色、湖蓝、浅绿系\n平：白色、乳白、银色、金色、浅色系\n较差：黑色、藏青、宝蓝、墨绿、深灰系\n不利：黄色、咖色、棕色、卡其、褐色系\n内容基于传统文化规则整理，仅供穿搭参考。",
+        "summaryText": "本日人工配色依据：木，优先参考红色、橙色、紫色、粉色系；绿色、青色、翠色、湖蓝、浅绿系可作为稳妥选择。",
+        "posterJobEndpoint": "/api/v1/poster-jobs",
+        "posterTemplateVersion": "poster-template-v3"
+      },
+      "tiers": [
+        {
+          "rank": 1,
+          "colors": [
+            {
+              "name": "红色",
+              "colorCode": "red"
+            },
+            {
+              "name": "橙色",
+              "colorCode": "orange"
+            },
+            {
+              "name": "紫色",
+              "colorCode": "purple"
+            },
+            {
+              "name": "粉色系",
+              "colorCode": "pink_family"
+            }
+          ],
+          "element": "fire",
+          "tierCode": "da_ji",
+          "explanation": "今日木日，木生火，火为大吉。",
+          "displayLabel": "今日优先",
+          "elementLabel": "火",
+          "relationText": "木生火",
+          "algorithmLabel": "大吉",
+          "displaySection": "primary"
+        },
+        {
+          "rank": 2,
+          "colors": [
+            {
+              "name": "绿色",
+              "colorCode": "green"
+            },
+            {
+              "name": "青色",
+              "colorCode": "cyan"
+            },
+            {
+              "name": "翠色",
+              "colorCode": "emerald"
+            },
+            {
+              "name": "湖蓝",
+              "colorCode": "lake_blue"
+            },
+            {
+              "name": "浅绿系",
+              "colorCode": "light_green_family"
+            }
+          ],
+          "element": "wood",
+          "tierCode": "ci_ji",
+          "explanation": "与今日五行相同，作为稳妥选择。",
+          "displayLabel": "稳妥选择",
+          "elementLabel": "木",
+          "relationText": "木与木同类",
+          "algorithmLabel": "次吉",
+          "displaySection": "primary"
+        },
+        {
+          "rank": 3,
+          "colors": [
+            {
+              "name": "白色",
+              "colorCode": "white"
+            },
+            {
+              "name": "乳白",
+              "colorCode": "ivory"
+            },
+            {
+              "name": "银色",
+              "colorCode": "silver"
+            },
+            {
+              "name": "金色",
+              "colorCode": "gold"
+            },
+            {
+              "name": "浅色系",
+              "colorCode": "light_family"
+            }
+          ],
+          "element": "metal",
+          "tierCode": "ping",
+          "explanation": "适合作为日常穿搭参考。",
+          "displayLabel": "日常可穿",
+          "elementLabel": "金",
+          "relationText": "金克木",
+          "algorithmLabel": "平",
+          "displaySection": "primary"
+        },
+        {
+          "rank": 4,
+          "colors": [
+            {
+              "name": "黑色",
+              "colorCode": "black"
+            },
+            {
+              "name": "藏青",
+              "colorCode": "navy"
+            },
+            {
+              "name": "宝蓝",
+              "colorCode": "royal_blue"
+            },
+            {
+              "name": "墨绿",
+              "colorCode": "dark_green"
+            },
+            {
+              "name": "深灰系",
+              "colorCode": "dark_gray_family"
+            }
+          ],
+          "element": "water",
+          "tierCode": "jiao_cha",
+          "explanation": "今日建议降低大面积使用比例；已经穿了可用大吉色小配饰做平衡。",
+          "displayLabel": "注意",
+          "elementLabel": "水",
+          "relationText": "水生木",
+          "algorithmLabel": "较差",
+          "displaySection": "attention"
+        },
+        {
+          "rank": 5,
+          "colors": [
+            {
+              "name": "黄色",
+              "colorCode": "yellow"
+            },
+            {
+              "name": "咖色",
+              "colorCode": "coffee"
+            },
+            {
+              "name": "棕色",
+              "colorCode": "brown"
+            },
+            {
+              "name": "卡其",
+              "colorCode": "khaki"
+            },
+            {
+              "name": "褐色系",
+              "colorCode": "dark_brown_family"
+            }
+          ],
+          "element": "earth",
+          "tierCode": "bu_li",
+          "explanation": "今日建议减少使用；已经穿了可用大吉色小配饰做平衡。",
+          "displayLabel": "注意",
+          "elementLabel": "土",
+          "relationText": "木克土",
+          "algorithmLabel": "不利",
+          "displaySection": "attention"
+        }
+      ],
+      "versions": {
+        "algorithmVersion": "gbt-33661-2017-anchor-1949-10-01-jiazi",
+        "assetManifestVersion": "automatic-first-publication-v1",
+        "calendarDataVersion": "calendar-golden-fortune-date-23h-v1",
+        "calendarRuleVersion": "fortune-date-23h-v1",
+        "contentVersion": "content-7c5000f2-ccc0-4870-8be3-d4c59b24e79d",
+        "copyVersion": "structured-copy-template-v1",
+        "outfitVersion": "outfit-library-projection-v1",
+        "posterTemplateVersion": "poster-template-v3"
+      }
+    },
+    "previewPublicContentContext": {
+      "advancedFromCivilDate": false,
+      "servedFortuneDate": "2026-09-18",
+      "switchBoundary": "18:00"
+    },
+    "previewRequestContext": {
+      "civilDate": "2026-09-18",
+      "crossedDayBoundary": false,
+      "dayBoundary": "23:00",
+      "fortuneDate": "2026-09-18",
+      "responseGeneratedAt": "2026-09-18T14:00:00+08:00",
+      "shichen": "未",
+      "timezone": "Asia/Shanghai"
+    },
+    "previewSource": "published",
+    "publicContentContext": {
+      "advancedFromCivilDate": false,
+      "servedFortuneDate": "2026-09-18",
+      "switchBoundary": "18:00"
+    },
+    "readonlySelectionKeys": [
+      "calendar.summary",
+      "tier.da_ji.algorithm",
+      "tier.ci_ji.algorithm",
+      "tier.ping.algorithm",
+      "tier.jiao_cha.algorithm",
+      "tier.bu_li.algorithm"
+    ],
+    "requestContext": {
+      "civilDate": "2026-09-18",
+      "crossedDayBoundary": false,
+      "dayBoundary": "23:00",
+      "fortuneDate": "2026-09-18",
+      "responseGeneratedAt": "2026-09-18T14:00:00+08:00",
+      "shichen": "未",
+      "timezone": "Asia/Shanghai"
+    },
+    "summary": {
+      "dayElement": "earth",
+      "dayElementLabel": "土",
+      "colorBasis": {
+        "mode": "manual",
+        "element": "wood",
+        "elementLabel": "木"
+      },
+      "pendingCorrection": {
+        "correctionId": "correction-f83f8f8b-731f-4c0e-9dcf-0e3fbd376d38",
+        "draftId": "correction-draft-e4401a0e-3881-4bd9-8cc4-38086a19412e",
+        "correctionRevision": 2,
+        "draftRevision": 2,
+        "status": "open",
+        "updatedAt": "2026-09-18T06:00:00.000Z",
+        "canContinueEditing": true,
+        "colorBasis": {
+          "mode": "automatic",
+          "element": "earth",
+          "elementLabel": "土"
+        }
+      },
+      "effectiveFrom": "2026-09-17T18:00:00+08:00",
+      "effectiveTo": "2026-09-18T18:00:00+08:00",
+      "fortuneDate": "2026-09-18",
+      "issueCodes": [],
+      "lifecycleRevision": 2,
+      "operationalStatus": "published_healthy",
+      "optionalImageStatus": "not_requested",
+      "prepareBy": "2026-09-17T13:00:00+08:00",
+      "previewAvailable": true,
+      "primaryColors": [
+        {
+          "name": "红色",
+          "colorCode": "red"
+        },
+        {
+          "name": "橙色",
+          "colorCode": "orange"
+        },
+        {
+          "name": "紫色",
+          "colorCode": "purple"
+        },
+        {
+          "name": "粉色系",
+          "colorCode": "pink_family"
+        }
+      ],
+      "relation": "current",
+      "requiredImages": {
+        "deliverySafeCount": 2,
+        "modelReadyCount": 2,
+        "requiredCount": 2
+      },
+      "scheduleSlotRevision": 0,
+      "updatedAt": "2026-09-18T06:00:00.000Z"
+    }
+  },
+  "calendar": {
+    "items": [
+      {
+        "dayElement": "water",
+        "dayElementLabel": "水",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-08-29T18:00:00+08:00",
+        "effectiveTo": "2026-08-30T18:00:00+08:00",
+        "fortuneDate": "2026-08-30",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-08-29T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-08-30T18:00:00+08:00",
+        "effectiveTo": "2026-08-31T18:00:00+08:00",
+        "fortuneDate": "2026-08-31",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-08-30T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "wood",
+        "dayElementLabel": "木",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-08-31T18:00:00+08:00",
+        "effectiveTo": "2026-09-01T18:00:00+08:00",
+        "fortuneDate": "2026-09-01",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-08-31T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "wood",
+        "dayElementLabel": "木",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-01T18:00:00+08:00",
+        "effectiveTo": "2026-09-02T18:00:00+08:00",
+        "fortuneDate": "2026-09-02",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-01T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-02T18:00:00+08:00",
+        "effectiveTo": "2026-09-03T18:00:00+08:00",
+        "fortuneDate": "2026-09-03",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-02T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "fire",
+        "dayElementLabel": "火",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-03T18:00:00+08:00",
+        "effectiveTo": "2026-09-04T18:00:00+08:00",
+        "fortuneDate": "2026-09-04",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-03T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "fire",
+        "dayElementLabel": "火",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-04T18:00:00+08:00",
+        "effectiveTo": "2026-09-05T18:00:00+08:00",
+        "fortuneDate": "2026-09-05",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-04T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-05T18:00:00+08:00",
+        "effectiveTo": "2026-09-06T18:00:00+08:00",
+        "fortuneDate": "2026-09-06",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-05T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "metal",
+        "dayElementLabel": "金",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-06T18:00:00+08:00",
+        "effectiveTo": "2026-09-07T18:00:00+08:00",
+        "fortuneDate": "2026-09-07",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-06T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "metal",
+        "dayElementLabel": "金",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-07T18:00:00+08:00",
+        "effectiveTo": "2026-09-08T18:00:00+08:00",
+        "fortuneDate": "2026-09-08",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-07T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-08T18:00:00+08:00",
+        "effectiveTo": "2026-09-09T18:00:00+08:00",
+        "fortuneDate": "2026-09-09",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-08T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "water",
+        "dayElementLabel": "水",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-09T18:00:00+08:00",
+        "effectiveTo": "2026-09-10T18:00:00+08:00",
+        "fortuneDate": "2026-09-10",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-09T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "water",
+        "dayElementLabel": "水",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-10T18:00:00+08:00",
+        "effectiveTo": "2026-09-11T18:00:00+08:00",
+        "fortuneDate": "2026-09-11",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-10T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-11T18:00:00+08:00",
+        "effectiveTo": "2026-09-12T18:00:00+08:00",
+        "fortuneDate": "2026-09-12",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-11T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "wood",
+        "dayElementLabel": "木",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-12T18:00:00+08:00",
+        "effectiveTo": "2026-09-13T18:00:00+08:00",
+        "fortuneDate": "2026-09-13",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-12T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "wood",
+        "dayElementLabel": "木",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-13T18:00:00+08:00",
+        "effectiveTo": "2026-09-14T18:00:00+08:00",
+        "fortuneDate": "2026-09-14",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-13T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-14T18:00:00+08:00",
+        "effectiveTo": "2026-09-15T18:00:00+08:00",
+        "fortuneDate": "2026-09-15",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-14T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "fire",
+        "dayElementLabel": "火",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-15T18:00:00+08:00",
+        "effectiveTo": "2026-09-16T18:00:00+08:00",
+        "fortuneDate": "2026-09-16",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-15T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "fire",
+        "dayElementLabel": "火",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-16T18:00:00+08:00",
+        "effectiveTo": "2026-09-17T18:00:00+08:00",
+        "fortuneDate": "2026-09-17",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "missing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-16T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "past",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "colorBasis": {
+          "mode": "manual",
+          "element": "wood",
+          "elementLabel": "木"
+        },
+        "pendingCorrection": {
+          "correctionId": "correction-f83f8f8b-731f-4c0e-9dcf-0e3fbd376d38",
+          "draftId": "correction-draft-e4401a0e-3881-4bd9-8cc4-38086a19412e",
+          "correctionRevision": 2,
+          "draftRevision": 2,
+          "status": "open",
+          "updatedAt": "2026-09-18T06:00:00.000Z",
+          "canContinueEditing": true,
+          "colorBasis": {
+            "mode": "automatic",
+            "element": "earth",
+            "elementLabel": "土"
+          }
+        },
+        "effectiveFrom": "2026-09-17T18:00:00+08:00",
+        "effectiveTo": "2026-09-18T18:00:00+08:00",
+        "fortuneDate": "2026-09-18",
+        "issueCodes": [],
+        "lifecycleRevision": 2,
+        "operationalStatus": "published_healthy",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-17T13:00:00+08:00",
+        "previewAvailable": true,
+        "primaryColors": [
+          {
+            "name": "红色",
+            "colorCode": "red"
+          },
+          {
+            "name": "橙色",
+            "colorCode": "orange"
+          },
+          {
+            "name": "紫色",
+            "colorCode": "purple"
+          },
+          {
+            "name": "粉色系",
+            "colorCode": "pink_family"
+          }
+        ],
+        "relation": "current",
+        "requiredImages": {
+          "deliverySafeCount": 2,
+          "modelReadyCount": 2,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": "2026-09-18T06:00:00.000Z"
+      },
+      {
+        "dayElement": "metal",
+        "dayElementLabel": "金",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-18T18:00:00+08:00",
+        "effectiveTo": "2026-09-19T18:00:00+08:00",
+        "fortuneDate": "2026-09-19",
+        "issueCodes": ["NEXT_DAY_OVERDUE", "REQUIRED_IMAGE_MISSING"],
+        "lifecycleRevision": 0,
+        "operationalStatus": "overdue",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-18T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "next",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "metal",
+        "dayElementLabel": "金",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-19T18:00:00+08:00",
+        "effectiveTo": "2026-09-20T18:00:00+08:00",
+        "fortuneDate": "2026-09-20",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-19T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-20T18:00:00+08:00",
+        "effectiveTo": "2026-09-21T18:00:00+08:00",
+        "fortuneDate": "2026-09-21",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-20T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "water",
+        "dayElementLabel": "水",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-21T18:00:00+08:00",
+        "effectiveTo": "2026-09-22T18:00:00+08:00",
+        "fortuneDate": "2026-09-22",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-21T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "water",
+        "dayElementLabel": "水",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-22T18:00:00+08:00",
+        "effectiveTo": "2026-09-23T18:00:00+08:00",
+        "fortuneDate": "2026-09-23",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-22T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-23T18:00:00+08:00",
+        "effectiveTo": "2026-09-24T18:00:00+08:00",
+        "fortuneDate": "2026-09-24",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-23T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "wood",
+        "dayElementLabel": "木",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-24T18:00:00+08:00",
+        "effectiveTo": "2026-09-25T18:00:00+08:00",
+        "fortuneDate": "2026-09-25",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-24T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "wood",
+        "dayElementLabel": "木",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-25T18:00:00+08:00",
+        "effectiveTo": "2026-09-26T18:00:00+08:00",
+        "fortuneDate": "2026-09-26",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-25T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-26T18:00:00+08:00",
+        "effectiveTo": "2026-09-27T18:00:00+08:00",
+        "fortuneDate": "2026-09-27",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-26T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "fire",
+        "dayElementLabel": "火",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-27T18:00:00+08:00",
+        "effectiveTo": "2026-09-28T18:00:00+08:00",
+        "fortuneDate": "2026-09-28",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-27T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "fire",
+        "dayElementLabel": "火",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-28T18:00:00+08:00",
+        "effectiveTo": "2026-09-29T18:00:00+08:00",
+        "fortuneDate": "2026-09-29",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-28T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-29T18:00:00+08:00",
+        "effectiveTo": "2026-09-30T18:00:00+08:00",
+        "fortuneDate": "2026-09-30",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-29T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "metal",
+        "dayElementLabel": "金",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-09-30T18:00:00+08:00",
+        "effectiveTo": "2026-10-01T18:00:00+08:00",
+        "fortuneDate": "2026-10-01",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-09-30T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "metal",
+        "dayElementLabel": "金",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-10-01T18:00:00+08:00",
+        "effectiveTo": "2026-10-02T18:00:00+08:00",
+        "fortuneDate": "2026-10-02",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-10-01T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-10-02T18:00:00+08:00",
+        "effectiveTo": "2026-10-03T18:00:00+08:00",
+        "fortuneDate": "2026-10-03",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-10-02T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "water",
+        "dayElementLabel": "水",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-10-03T18:00:00+08:00",
+        "effectiveTo": "2026-10-04T18:00:00+08:00",
+        "fortuneDate": "2026-10-04",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-10-03T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "water",
+        "dayElementLabel": "水",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-10-04T18:00:00+08:00",
+        "effectiveTo": "2026-10-05T18:00:00+08:00",
+        "fortuneDate": "2026-10-05",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-10-04T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-10-05T18:00:00+08:00",
+        "effectiveTo": "2026-10-06T18:00:00+08:00",
+        "fortuneDate": "2026-10-06",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-10-05T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "wood",
+        "dayElementLabel": "木",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-10-06T18:00:00+08:00",
+        "effectiveTo": "2026-10-07T18:00:00+08:00",
+        "fortuneDate": "2026-10-07",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-10-06T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "wood",
+        "dayElementLabel": "木",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-10-07T18:00:00+08:00",
+        "effectiveTo": "2026-10-08T18:00:00+08:00",
+        "fortuneDate": "2026-10-08",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-10-07T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "earth",
+        "dayElementLabel": "土",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-10-08T18:00:00+08:00",
+        "effectiveTo": "2026-10-09T18:00:00+08:00",
+        "fortuneDate": "2026-10-09",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-10-08T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      },
+      {
+        "dayElement": "fire",
+        "dayElementLabel": "火",
+        "pendingCorrection": null,
+        "effectiveFrom": "2026-10-09T18:00:00+08:00",
+        "effectiveTo": "2026-10-10T18:00:00+08:00",
+        "fortuneDate": "2026-10-10",
+        "issueCodes": [],
+        "lifecycleRevision": 0,
+        "operationalStatus": "preparing",
+        "optionalImageStatus": "not_requested",
+        "prepareBy": "2026-10-09T13:00:00+08:00",
+        "previewAvailable": false,
+        "primaryColors": [],
+        "relation": "future",
+        "requiredImages": {
+          "deliverySafeCount": 0,
+          "modelReadyCount": 0,
+          "requiredCount": 2
+        },
+        "scheduleSlotRevision": 0,
+        "updatedAt": null
+      }
+    ],
+    "month": "2026-09",
+    "nextOperationalBoundaryAt": "2026-09-18T18:00:00+08:00",
+    "publicContentContext": {
+      "advancedFromCivilDate": false,
+      "servedFortuneDate": "2026-09-18",
+      "switchBoundary": "18:00"
+    },
+    "requestContext": {
+      "civilDate": "2026-09-18",
+      "crossedDayBoundary": false,
+      "dayBoundary": "23:00",
+      "fortuneDate": "2026-09-18",
+      "responseGeneratedAt": "2026-09-18T14:00:00+08:00",
+      "shichen": "未",
+      "timezone": "Asia/Shanghai"
+    }
+  },
+  "overview": {
+    "current": {
+      "dayElement": "earth",
+      "dayElementLabel": "土",
+      "colorBasis": {
+        "mode": "manual",
+        "element": "wood",
+        "elementLabel": "木"
+      },
+      "pendingCorrection": {
+        "correctionId": "correction-f83f8f8b-731f-4c0e-9dcf-0e3fbd376d38",
+        "draftId": "correction-draft-e4401a0e-3881-4bd9-8cc4-38086a19412e",
+        "correctionRevision": 2,
+        "draftRevision": 2,
+        "status": "open",
+        "updatedAt": "2026-09-18T06:00:00.000Z",
+        "canContinueEditing": true,
+        "colorBasis": {
+          "mode": "automatic",
+          "element": "earth",
+          "elementLabel": "土"
+        }
+      },
+      "effectiveFrom": "2026-09-17T18:00:00+08:00",
+      "effectiveTo": "2026-09-18T18:00:00+08:00",
+      "fortuneDate": "2026-09-18",
+      "issueCodes": [],
+      "lifecycleRevision": 2,
+      "operationalStatus": "published_healthy",
+      "optionalImageStatus": "not_requested",
+      "prepareBy": "2026-09-17T13:00:00+08:00",
+      "previewAvailable": true,
+      "primaryColors": [
+        {
+          "name": "红色",
+          "colorCode": "red"
+        },
+        {
+          "name": "橙色",
+          "colorCode": "orange"
+        },
+        {
+          "name": "紫色",
+          "colorCode": "purple"
+        },
+        {
+          "name": "粉色系",
+          "colorCode": "pink_family"
+        }
+      ],
+      "relation": "current",
+      "requiredImages": {
+        "deliverySafeCount": 2,
+        "modelReadyCount": 2,
+        "requiredCount": 2
+      },
+      "scheduleSlotRevision": 0,
+      "updatedAt": "2026-09-18T06:00:00.000Z"
+    },
+    "currentPreview": {
+      "colorBasis": {
+        "mode": "manual",
+        "element": "wood",
+        "elementLabel": "木"
+      },
+      "balanceSuggestion": {
+        "title": "已经穿了注意色",
+        "description": "可以用当日大吉色的普通配饰做小面积补充，不需要整套换衣。",
+        "accessoryExamples": ["丝巾", "包", "鞋", "耳饰"],
+        "preferredTierCode": "da_ji"
+      },
+      "basis": {
+        "steps": [
+          "今日干支为乙未",
+          "日柱地支取未",
+          "未属土，因此今日为土日",
+          "本日由维护者将配色依据设为木，以下五档按此依据推导；原始历法结果保留。"
+        ],
+        "disclaimer": "内容基于传统文化规则整理，仅供穿搭参考。"
+      },
+      "calendar": {
+        "branch": "未",
+        "ganzhiDay": "乙未",
+        "dayElement": "earth",
+        "ganzhiYear": "丙午",
+        "ganzhiMonth": "丁酉",
+        "weekdayText": "星期五",
+        "lunarDateText": "八月初八",
+        "dayElementLabel": "土"
+      },
+      "effectiveFrom": "2026-09-17T10:00:00.000Z",
+      "effectiveTo": "2026-09-18T10:00:00.000Z",
+      "fortuneDate": "2026-09-18",
+      "looks": [
+        {
+          "alternatives": [
+            {
+              "description": "可换相同颜色的宽松连衣裙。",
+              "replaceCategory": "dress"
+            }
+          ],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "coverImage": {
+            "aiDisclosure": "AI 生成穿搭示意图",
+            "aiGenerated": true,
+            "altText": "2026-09-18 required_primary 订正重生成模特穿搭候选",
+            "assetId": "asset-5a8e397c-b546-4cd0-b633-dfc84d36406e",
+            "height": 1000,
+            "mediaType": "image/png",
+            "url": "/admin/api/v1/image-assets/asset-5a8e397c-b546-4cd0-b633-dfc84d36406e/preview",
+            "width": 800
+          },
+          "detailImages": [],
+          "formulaId": "formula-mono-01",
+          "items": [
+            {
+              "category": "dress",
+              "colorCode": "red",
+              "description": "宽松连衣裙：直身宽松、棉质、及踝；自然垂落",
+              "categoryLabel": "连身衣物"
+            },
+            {
+              "category": "bag",
+              "colorCode": "orange",
+              "description": "日常手提包：小方包、织物、小号；手提",
+              "categoryLabel": "包"
+            }
+          ],
+          "lookId": "look-alt-01",
+          "requiredForPublish": true,
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "sortOrder": 1,
+          "title": "人工木日mono方案"
+        },
+        {
+          "alternatives": [
+            {
+              "description": "可选择相同颜色与宽松版型的棉质上衣。",
+              "replaceCategory": "top"
+            }
+          ],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "coverImage": {
+            "aiDisclosure": "AI 生成穿搭示意图",
+            "aiGenerated": true,
+            "altText": "2026-09-18 required_alternative 订正重生成模特穿搭候选",
+            "assetId": "asset-7317a37b-a616-4da9-830e-01a39a381796",
+            "height": 1000,
+            "mediaType": "image/png",
+            "url": "/admin/api/v1/image-assets/asset-7317a37b-a616-4da9-830e-01a39a381796/preview",
+            "width": 800
+          },
+          "detailImages": [],
+          "formulaId": "formula-dual-01",
+          "items": [
+            {
+              "category": "top",
+              "colorCode": "red",
+              "description": "宽松衬衫：直身宽松、棉质、及髋；自然垂落",
+              "categoryLabel": "上衣"
+            },
+            {
+              "category": "bottom",
+              "colorCode": "green",
+              "description": "高腰直筒裤：直筒、挺括棉质、及踝；裤腰保留活动量",
+              "categoryLabel": "下装"
+            }
+          ],
+          "lookId": "look-alt-02",
+          "requiredForPublish": true,
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "sortOrder": 2,
+          "title": "人工木日dual方案"
+        }
+      ],
+      "outfitFormulas": [
+        {
+          "kind": "triple",
+          "slots": [
+            {
+              "role": "primary",
+              "tierCode": "da_ji",
+              "roleLabel": "主色",
+              "colorCodes": ["red"],
+              "garmentParts": ["上衣"],
+              "ratioPercent": 60
+            },
+            {
+              "role": "secondary",
+              "tierCode": "ci_ji",
+              "roleLabel": "辅助色",
+              "colorCodes": ["green"],
+              "garmentParts": ["下装"],
+              "ratioPercent": 30
+            },
+            {
+              "role": "accent",
+              "tierCode": "ping",
+              "roleLabel": "点缀色",
+              "colorCodes": ["white"],
+              "garmentParts": ["鞋包", "配饰"],
+              "ratioPercent": 10
+            }
+          ],
+          "title": "60/30/10 通勤搭配",
+          "lookIds": ["look-main-01"],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "scenario": {
+            "code": "commute",
+            "label": "通勤"
+          },
+          "formulaId": "formula-triple-01",
+          "disclaimer": "60/30/10 为穿搭参考，不是五行推算规则。"
+        },
+        {
+          "kind": "dual",
+          "slots": [
+            {
+              "role": "primary",
+              "tierCode": "da_ji",
+              "roleLabel": "主色",
+              "colorCodes": ["red"],
+              "garmentParts": ["上衣"],
+              "ratioPercent": null
+            },
+            {
+              "role": "secondary",
+              "tierCode": "ci_ji",
+              "roleLabel": "辅助色",
+              "colorCodes": ["green"],
+              "garmentParts": ["下装"],
+              "ratioPercent": null
+            }
+          ],
+          "title": "人工木日dual方案",
+          "lookIds": ["look-alt-02"],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "formulaId": "formula-dual-01",
+          "disclaimer": "腰腹穿着更宽松。衣摆自然垂落，保留裤装直线条。"
+        },
+        {
+          "kind": "mono",
+          "slots": [
+            {
+              "role": "primary",
+              "tierCode": "da_ji",
+              "roleLabel": "主色",
+              "colorCodes": ["red", "orange"],
+              "garmentParts": ["连身衣物", "包"],
+              "ratioPercent": null
+            }
+          ],
+          "title": "人工木日mono方案",
+          "lookIds": ["look-alt-01"],
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "formulaId": "formula-mono-01",
+          "disclaimer": "腰腹穿着更宽松。连衣裙保留活动量，手提包简洁点缀。"
+        }
+      ],
+      "share": {
+        "copyText": "2026年9月18日 · 本日人工配色依据：木\n大吉：红色、橙色、紫色、粉色系\n次吉：绿色、青色、翠色、湖蓝、浅绿系\n平：白色、乳白、银色、金色、浅色系\n较差：黑色、藏青、宝蓝、墨绿、深灰系\n不利：黄色、咖色、棕色、卡其、褐色系\n内容基于传统文化规则整理，仅供穿搭参考。",
+        "summaryText": "本日人工配色依据：木，优先参考红色、橙色、紫色、粉色系；绿色、青色、翠色、湖蓝、浅绿系可作为稳妥选择。",
+        "posterJobEndpoint": "/api/v1/poster-jobs",
+        "posterTemplateVersion": "poster-template-v3"
+      },
+      "tiers": [
+        {
+          "rank": 1,
+          "colors": [
+            {
+              "name": "红色",
+              "colorCode": "red"
+            },
+            {
+              "name": "橙色",
+              "colorCode": "orange"
+            },
+            {
+              "name": "紫色",
+              "colorCode": "purple"
+            },
+            {
+              "name": "粉色系",
+              "colorCode": "pink_family"
+            }
+          ],
+          "element": "fire",
+          "tierCode": "da_ji",
+          "explanation": "今日木日，木生火，火为大吉。",
+          "displayLabel": "今日优先",
+          "elementLabel": "火",
+          "relationText": "木生火",
+          "algorithmLabel": "大吉",
+          "displaySection": "primary"
+        },
+        {
+          "rank": 2,
+          "colors": [
+            {
+              "name": "绿色",
+              "colorCode": "green"
+            },
+            {
+              "name": "青色",
+              "colorCode": "cyan"
+            },
+            {
+              "name": "翠色",
+              "colorCode": "emerald"
+            },
+            {
+              "name": "湖蓝",
+              "colorCode": "lake_blue"
+            },
+            {
+              "name": "浅绿系",
+              "colorCode": "light_green_family"
+            }
+          ],
+          "element": "wood",
+          "tierCode": "ci_ji",
+          "explanation": "与今日五行相同，作为稳妥选择。",
+          "displayLabel": "稳妥选择",
+          "elementLabel": "木",
+          "relationText": "木与木同类",
+          "algorithmLabel": "次吉",
+          "displaySection": "primary"
+        },
+        {
+          "rank": 3,
+          "colors": [
+            {
+              "name": "白色",
+              "colorCode": "white"
+            },
+            {
+              "name": "乳白",
+              "colorCode": "ivory"
+            },
+            {
+              "name": "银色",
+              "colorCode": "silver"
+            },
+            {
+              "name": "金色",
+              "colorCode": "gold"
+            },
+            {
+              "name": "浅色系",
+              "colorCode": "light_family"
+            }
+          ],
+          "element": "metal",
+          "tierCode": "ping",
+          "explanation": "适合作为日常穿搭参考。",
+          "displayLabel": "日常可穿",
+          "elementLabel": "金",
+          "relationText": "金克木",
+          "algorithmLabel": "平",
+          "displaySection": "primary"
+        },
+        {
+          "rank": 4,
+          "colors": [
+            {
+              "name": "黑色",
+              "colorCode": "black"
+            },
+            {
+              "name": "藏青",
+              "colorCode": "navy"
+            },
+            {
+              "name": "宝蓝",
+              "colorCode": "royal_blue"
+            },
+            {
+              "name": "墨绿",
+              "colorCode": "dark_green"
+            },
+            {
+              "name": "深灰系",
+              "colorCode": "dark_gray_family"
+            }
+          ],
+          "element": "water",
+          "tierCode": "jiao_cha",
+          "explanation": "今日建议降低大面积使用比例；已经穿了可用大吉色小配饰做平衡。",
+          "displayLabel": "注意",
+          "elementLabel": "水",
+          "relationText": "水生木",
+          "algorithmLabel": "较差",
+          "displaySection": "attention"
+        },
+        {
+          "rank": 5,
+          "colors": [
+            {
+              "name": "黄色",
+              "colorCode": "yellow"
+            },
+            {
+              "name": "咖色",
+              "colorCode": "coffee"
+            },
+            {
+              "name": "棕色",
+              "colorCode": "brown"
+            },
+            {
+              "name": "卡其",
+              "colorCode": "khaki"
+            },
+            {
+              "name": "褐色系",
+              "colorCode": "dark_brown_family"
+            }
+          ],
+          "element": "earth",
+          "tierCode": "bu_li",
+          "explanation": "今日建议减少使用；已经穿了可用大吉色小配饰做平衡。",
+          "displayLabel": "注意",
+          "elementLabel": "土",
+          "relationText": "木克土",
+          "algorithmLabel": "不利",
+          "displaySection": "attention"
+        }
+      ],
+      "versions": {
+        "algorithmVersion": "gbt-33661-2017-anchor-1949-10-01-jiazi",
+        "assetManifestVersion": "automatic-first-publication-v1",
+        "calendarDataVersion": "calendar-golden-fortune-date-23h-v1",
+        "calendarRuleVersion": "fortune-date-23h-v1",
+        "contentVersion": "content-7c5000f2-ccc0-4870-8be3-d4c59b24e79d",
+        "copyVersion": "structured-copy-template-v1",
+        "outfitVersion": "outfit-library-projection-v1",
+        "posterTemplateVersion": "poster-template-v3"
+      }
+    },
+    "currentPreviewPublicContentContext": {
+      "advancedFromCivilDate": false,
+      "servedFortuneDate": "2026-09-18",
+      "switchBoundary": "18:00"
+    },
+    "currentPreviewRequestContext": {
+      "civilDate": "2026-09-18",
+      "crossedDayBoundary": false,
+      "dayBoundary": "23:00",
+      "fortuneDate": "2026-09-18",
+      "responseGeneratedAt": "2026-09-18T14:00:00+08:00",
+      "shichen": "未",
+      "timezone": "Asia/Shanghai"
+    },
+    "health": "attention",
+    "issueCount": 2,
+    "next": {
+      "dayElement": "metal",
+      "dayElementLabel": "金",
+      "pendingCorrection": null,
+      "effectiveFrom": "2026-09-18T18:00:00+08:00",
+      "effectiveTo": "2026-09-19T18:00:00+08:00",
+      "fortuneDate": "2026-09-19",
+      "issueCodes": ["NEXT_DAY_OVERDUE", "REQUIRED_IMAGE_MISSING"],
+      "lifecycleRevision": 0,
+      "operationalStatus": "overdue",
+      "optionalImageStatus": "not_requested",
+      "prepareBy": "2026-09-18T13:00:00+08:00",
+      "previewAvailable": false,
+      "primaryColors": [],
+      "relation": "next",
+      "requiredImages": {
+        "deliverySafeCount": 0,
+        "modelReadyCount": 0,
+        "requiredCount": 2
+      },
+      "scheduleSlotRevision": 0,
+      "updatedAt": null
+    },
+    "nextPreview": null,
+    "nextPreviewPublicContentContext": {
+      "advancedFromCivilDate": false,
+      "servedFortuneDate": "2026-09-19",
+      "switchBoundary": "18:00"
+    },
+    "nextPreviewRequestContext": {
+      "civilDate": "2026-09-19",
+      "crossedDayBoundary": false,
+      "dayBoundary": "23:00",
+      "fortuneDate": "2026-09-19",
+      "responseGeneratedAt": "2026-09-19T12:00:00+08:00",
+      "shichen": "午",
+      "timezone": "Asia/Shanghai"
+    },
+    "nextOperationalBoundaryAt": "2026-09-18T18:00:00+08:00",
+    "publicContentContext": {
+      "advancedFromCivilDate": false,
+      "servedFortuneDate": "2026-09-18",
+      "switchBoundary": "18:00"
+    },
+    "requestContext": {
+      "civilDate": "2026-09-18",
+      "crossedDayBoundary": false,
+      "dayBoundary": "23:00",
+      "fortuneDate": "2026-09-18",
+      "responseGeneratedAt": "2026-09-18T14:00:00+08:00",
+      "shichen": "未",
+      "timezone": "Asia/Shanghai"
+    }
+  },
+  "session": {
+    "etag": "\"dc:Mjoy\"",
+    "workingCopy": {
+      "applyMode": null,
+      "baselineActiveContentVersion": "content-7c5000f2-ccc0-4870-8be3-d4c59b24e79d",
+      "correctionId": "correction-f83f8f8b-731f-4c0e-9dcf-0e3fbd376d38",
+      "correctionRevision": 2,
+      "createdAt": "2026-09-18T06:00:00.000Z",
+      "draftId": "correction-draft-e4401a0e-3881-4bd9-8cc4-38086a19412e",
+      "draftRevision": 2,
+      "fortuneDate": "2026-09-18",
+      "modules": {
+        "copy_and_formula": {
+          "basis": {
+            "steps": ["今日干支为乙未", "日柱地支取未", "未属土，因此今日为土日"],
+            "disclaimer": "内容基于传统文化规则整理，仅供穿搭参考。"
+          },
+          "share": {
+            "copyText": "2026年9月18日 · 土日\n大吉：白色、乳白、银色、金色、浅色系\n次吉：黄色、咖色、棕色、卡其、褐色系\n平：绿色、青色、翠色、湖蓝、浅绿系\n较差：红色、橙色、紫色、粉色系\n不利：黑色、藏青、宝蓝、墨绿、深灰系\n内容基于传统文化规则整理，仅供穿搭参考。",
+            "summaryText": "今日土日，优先参考白色、乳白、银色、金色、浅色系；黄色、咖色、棕色、卡其、褐色系可作为稳妥选择。",
+            "posterJobEndpoint": "/api/v1/poster-jobs",
+            "posterTemplateVersion": "poster-template-v3"
+          },
+          "copyVersion": "structured-copy-template-v1",
+          "outfitVersion": "structured-outfit-template-v1",
+          "outfitFormulas": [
+            {
+              "kind": "mono",
+              "slots": [
+                {
+                  "role": "primary",
+                  "tierCode": "da_ji",
+                  "roleLabel": "主色",
+                  "colorCodes": ["white", "light_family"],
+                  "garmentParts": ["上衣", "下装"],
+                  "ratioPercent": 100
+                }
+              ],
+              "title": "大吉色同色系",
+              "lookIds": ["look-alt-01"],
+              "audience": {
+                "code": "adult_women",
+                "label": "成年女性"
+              },
+              "scenario": {
+                "code": "daily",
+                "label": "日常"
+              },
+              "formulaId": "formula-mono-01",
+              "disclaimer": "同色系深浅变化属于穿搭参考。"
+            },
+            {
+              "kind": "dual",
+              "slots": [
+                {
+                  "role": "primary",
+                  "tierCode": "da_ji",
+                  "roleLabel": "主色",
+                  "colorCodes": ["white"],
+                  "garmentParts": ["上衣"],
+                  "ratioPercent": null
+                },
+                {
+                  "role": "secondary",
+                  "tierCode": "ci_ji",
+                  "roleLabel": "辅助色",
+                  "colorCodes": ["yellow"],
+                  "garmentParts": ["下装"],
+                  "ratioPercent": null
+                }
+              ],
+              "title": "大吉 × 次吉",
+              "lookIds": ["look-alt-02"],
+              "audience": {
+                "code": "adult_women",
+                "label": "成年女性"
+              },
+              "scenario": {
+                "code": "daily",
+                "label": "日常"
+              },
+              "formulaId": "formula-dual-01",
+              "disclaimer": "双色比例可按场景灵活调整，不必固定百分比。"
+            },
+            {
+              "kind": "triple",
+              "slots": [
+                {
+                  "role": "primary",
+                  "tierCode": "da_ji",
+                  "roleLabel": "主色",
+                  "colorCodes": ["white"],
+                  "garmentParts": ["上衣"],
+                  "ratioPercent": 60
+                },
+                {
+                  "role": "secondary",
+                  "tierCode": "ci_ji",
+                  "roleLabel": "辅助色",
+                  "colorCodes": ["yellow"],
+                  "garmentParts": ["下装"],
+                  "ratioPercent": 30
+                },
+                {
+                  "role": "accent",
+                  "tierCode": "ping",
+                  "roleLabel": "点缀色",
+                  "colorCodes": ["green"],
+                  "garmentParts": ["鞋包", "配饰"],
+                  "ratioPercent": 10
+                }
+              ],
+              "title": "60/30/10 通勤搭配",
+              "lookIds": ["look-main-01"],
+              "audience": {
+                "code": "adult_women",
+                "label": "成年女性"
+              },
+              "scenario": {
+                "code": "commute",
+                "label": "通勤"
+              },
+              "formulaId": "formula-triple-01",
+              "disclaimer": "60/30/10 为穿搭参考，不是五行推算规则。"
+            }
+          ],
+          "balanceSuggestion": {
+            "title": "已经穿了注意色",
+            "description": "可以用当日大吉色的普通配饰做小面积补充，不需要整套换衣。",
+            "accessoryExamples": ["丝巾", "包", "鞋", "耳饰"],
+            "preferredTierCode": "da_ji"
+          }
+        },
+        "visual_and_rights": null,
+        "calendar_algorithm": {
+          "tiers": [
+            {
+              "rank": 1,
+              "colors": [
+                {
+                  "name": "白色",
+                  "colorCode": "white"
+                },
+                {
+                  "name": "乳白",
+                  "colorCode": "ivory"
+                },
+                {
+                  "name": "银色",
+                  "colorCode": "silver"
+                },
+                {
+                  "name": "金色",
+                  "colorCode": "gold"
+                },
+                {
+                  "name": "浅色系",
+                  "colorCode": "light_family"
+                }
+              ],
+              "element": "metal",
+              "tierCode": "da_ji",
+              "explanation": "今日土日，土生金，金为大吉。",
+              "displayLabel": "今日优先",
+              "elementLabel": "金",
+              "relationText": "土生金",
+              "algorithmLabel": "大吉",
+              "displaySection": "primary"
+            },
+            {
+              "rank": 2,
+              "colors": [
+                {
+                  "name": "黄色",
+                  "colorCode": "yellow"
+                },
+                {
+                  "name": "咖色",
+                  "colorCode": "coffee"
+                },
+                {
+                  "name": "棕色",
+                  "colorCode": "brown"
+                },
+                {
+                  "name": "卡其",
+                  "colorCode": "khaki"
+                },
+                {
+                  "name": "褐色系",
+                  "colorCode": "dark_brown_family"
+                }
+              ],
+              "element": "earth",
+              "tierCode": "ci_ji",
+              "explanation": "与今日五行相同，作为稳妥选择。",
+              "displayLabel": "稳妥选择",
+              "elementLabel": "土",
+              "relationText": "土与土同类",
+              "algorithmLabel": "次吉",
+              "displaySection": "primary"
+            },
+            {
+              "rank": 3,
+              "colors": [
+                {
+                  "name": "绿色",
+                  "colorCode": "green"
+                },
+                {
+                  "name": "青色",
+                  "colorCode": "cyan"
+                },
+                {
+                  "name": "翠色",
+                  "colorCode": "emerald"
+                },
+                {
+                  "name": "湖蓝",
+                  "colorCode": "lake_blue"
+                },
+                {
+                  "name": "浅绿系",
+                  "colorCode": "light_green_family"
+                }
+              ],
+              "element": "wood",
+              "tierCode": "ping",
+              "explanation": "适合作为日常穿搭参考。",
+              "displayLabel": "日常可穿",
+              "elementLabel": "木",
+              "relationText": "木克土",
+              "algorithmLabel": "平",
+              "displaySection": "primary"
+            },
+            {
+              "rank": 4,
+              "colors": [
+                {
+                  "name": "红色",
+                  "colorCode": "red"
+                },
+                {
+                  "name": "橙色",
+                  "colorCode": "orange"
+                },
+                {
+                  "name": "紫色",
+                  "colorCode": "purple"
+                },
+                {
+                  "name": "粉色系",
+                  "colorCode": "pink_family"
+                }
+              ],
+              "element": "fire",
+              "tierCode": "jiao_cha",
+              "explanation": "今日建议降低大面积使用比例；已经穿了可用大吉色小配饰做平衡。",
+              "displayLabel": "注意",
+              "elementLabel": "火",
+              "relationText": "火生土",
+              "algorithmLabel": "较差",
+              "displaySection": "attention"
+            },
+            {
+              "rank": 5,
+              "colors": [
+                {
+                  "name": "黑色",
+                  "colorCode": "black"
+                },
+                {
+                  "name": "藏青",
+                  "colorCode": "navy"
+                },
+                {
+                  "name": "宝蓝",
+                  "colorCode": "royal_blue"
+                },
+                {
+                  "name": "墨绿",
+                  "colorCode": "dark_green"
+                },
+                {
+                  "name": "深灰系",
+                  "colorCode": "dark_gray_family"
+                }
+              ],
+              "element": "water",
+              "tierCode": "bu_li",
+              "explanation": "今日建议减少使用；已经穿了可用大吉色小配饰做平衡。",
+              "displayLabel": "注意",
+              "elementLabel": "水",
+              "relationText": "土克水",
+              "algorithmLabel": "不利",
+              "displaySection": "attention"
+            }
+          ],
+          "calendar": {
+            "branch": "未",
+            "ganzhiDay": "乙未",
+            "dayElement": "earth",
+            "ganzhiYear": "丙午",
+            "ganzhiMonth": "丁酉",
+            "weekdayText": "星期五",
+            "lunarDateText": "八月初八",
+            "dayElementLabel": "土"
+          },
+          "colorBasis": {
+            "mode": "automatic",
+            "reason": "恢复系统配色",
+            "actorId": "basis-http-operator",
+            "element": "earth",
+            "changedAt": "2026-09-18T14:00:00+08:00",
+            "decisionId": "color-basis-0d161241-ba1d-4f91-b0f6-3fd750895ad7",
+            "fortuneDate": "2026-09-18",
+            "originalElement": "earth"
+          },
+          "algorithmVersion": "gbt-33661-2017-anchor-1949-10-01-jiazi",
+          "calendarDataVersion": "calendar-golden-fortune-date-23h-v1",
+          "calendarRuleVersion": "fortune-date-23h-v1"
+        },
+        "poster_consistency": null
+      },
+      "sourceContentVersion": "content-7c5000f2-ccc0-4870-8be3-d4c59b24e79d",
+      "status": "open",
+      "submittedContentVersion": null,
+      "updatedAt": "2026-09-18T06:00:00.000Z",
+      "preview": {
+        "draftId": "correction-draft-e4401a0e-3881-4bd9-8cc4-38086a19412e",
+        "draftRevision": 2,
+        "content": null,
+        "requestContext": {
+          "civilDate": "2026-09-18",
+          "crossedDayBoundary": false,
+          "dayBoundary": "23:00",
+          "fortuneDate": "2026-09-18",
+          "responseGeneratedAt": "2026-09-18T12:00:00+08:00",
+          "shichen": "午",
+          "timezone": "Asia/Shanghai"
+        },
+        "publicContentContext": {
+          "advancedFromCivilDate": false,
+          "servedFortuneDate": "2026-09-18",
+          "switchBoundary": "18:00"
+        }
+      }
+    }
+  },
+  "selections": {
+    "required_primary": {
+      "etag": "\"dc:Mjoy\"",
+      "data": {
+        "correctionId": "correction-f83f8f8b-731f-4c0e-9dcf-0e3fbd376d38",
+        "draftId": "correction-draft-e4401a0e-3881-4bd9-8cc4-38086a19412e",
+        "fortuneDate": "2026-09-18",
+        "imageSlot": "required_primary",
+        "currentUse": {
+          "useId": "outfit-use-c54b4537-4b87-4d2c-b37b-54d76572b234",
+          "origin": "generated",
+          "reason": "恢复系统配色",
+          "status": "replacement_required",
+          "usedAt": null,
+          "assetId": "asset-5a8e397c-b546-4cd0-b633-dfc84d36406e",
+          "draftId": "correction-draft-e4401a0e-3881-4bd9-8cc4-38086a19412e",
+          "revision": 2,
+          "createdAt": "2026-09-18T06:00:00+00:00",
+          "imageSlot": "required_primary",
+          "updatedAt": "2026-09-18T06:00:00+00:00",
+          "fortuneDate": "2026-09-18",
+          "planVersion": "outfit-plan-c0f0c2b8-8f53-4f71-b01f-be1a3cd8ba43",
+          "contentVersion": null,
+          "profileRevision": null
+        },
+        "candidates": [
+          {
+            "imageOrigin": null,
+            "plan": {
+              "planVersion": "outfit-plan-c0f0c2b8-8f53-4f71-b01f-be1a3cd8ba43",
+              "templateVersion": "outfit-template-version-d655ee06-3382-4417-b196-c25b656acd03",
+              "definition": {
+                "tip": "连衣裙保留活动量，手提包简洁点缀。",
+                "name": "人工木日mono方案",
+                "parts": [
+                  {
+                    "layer": "base",
+                    "colors": [
+                      {
+                        "role": "primary",
+                        "colorCode": "red"
+                      }
+                    ],
+                    "length": "及踝",
+                    "partId": "dress",
+                    "category": "dress",
+                    "itemName": "宽松连衣裙",
+                    "material": "棉质",
+                    "silhouette": "直身宽松",
+                    "wearingMethod": "自然垂落"
+                  },
+                  {
+                    "layer": "accessory",
+                    "colors": [
+                      {
+                        "role": "secondary",
+                        "colorCode": "orange"
+                      }
+                    ],
+                    "length": "小号",
+                    "partId": "bag",
+                    "category": "bag",
+                    "itemName": "日常手提包",
+                    "material": "织物",
+                    "silhouette": "小方包",
+                    "wearingMethod": "手提"
+                  }
+                ],
+                "weight": "medium",
+                "purpose": "腰腹穿着更宽松",
+                "audience": {
+                  "code": "adult_women",
+                  "label": "成年女性"
+                },
+                "familyId": "dress_bag",
+                "scenario": {
+                  "code": "daily",
+                  "label": "日常"
+                },
+                "themeCodes": ["relaxed_waist"],
+                "formulaKind": "mono",
+                "alternatives": [
+                  {
+                    "description": "可换相同颜色的宽松连衣裙。",
+                    "replaceCategory": "dress"
+                  }
+                ],
+                "applicableMonths": [3, 4, 5, 9, 10, 11]
+              },
+              "signature": "46a0480581b5fa9efc1d521154596070f88abb2d73c24aa0fe38f7e1cdac5993",
+              "createdAt": "2026-09-18T06:00:00.000Z"
+            },
+            "assetId": null,
+            "previewUrl": null,
+            "requiresGeneration": true,
+            "hardEligible": false,
+            "reasons": ["color_mismatch"]
+          },
+          {
+            "imageOrigin": null,
+            "plan": {
+              "planVersion": "outfit-plan-a244e367-0506-4e59-a48f-093ea7071667",
+              "templateVersion": "outfit-template-version-02239184-cd49-4066-b855-0ae7295a3bdc",
+              "definition": {
+                "tip": "衣摆自然垂落，保留裤装直线条。",
+                "name": "人工木日dual方案",
+                "parts": [
+                  {
+                    "layer": "base",
+                    "colors": [
+                      {
+                        "role": "primary",
+                        "colorCode": "red"
+                      }
+                    ],
+                    "length": "及髋",
+                    "partId": "shirt",
+                    "category": "top",
+                    "itemName": "宽松衬衫",
+                    "material": "棉质",
+                    "silhouette": "直身宽松",
+                    "wearingMethod": "自然垂落"
+                  },
+                  {
+                    "layer": "standalone",
+                    "colors": [
+                      {
+                        "role": "secondary",
+                        "colorCode": "green"
+                      }
+                    ],
+                    "length": "及踝",
+                    "partId": "trousers",
+                    "category": "bottom",
+                    "itemName": "高腰直筒裤",
+                    "material": "挺括棉质",
+                    "silhouette": "直筒",
+                    "wearingMethod": "裤腰保留活动量"
+                  }
+                ],
+                "weight": "medium",
+                "purpose": "腰腹穿着更宽松",
+                "audience": {
+                  "code": "adult_women",
+                  "label": "成年女性"
+                },
+                "familyId": "shirt_straight_trousers",
+                "scenario": {
+                  "code": "daily",
+                  "label": "日常"
+                },
+                "themeCodes": ["relaxed_waist"],
+                "formulaKind": "dual",
+                "alternatives": [
+                  {
+                    "description": "可选择相同颜色与宽松版型的棉质上衣。",
+                    "replaceCategory": "top"
+                  }
+                ],
+                "applicableMonths": [3, 4, 5, 9, 10, 11]
+              },
+              "signature": "1ba512780815e3ddf2770f0739963919b4c83020f5b78f053001a49e69eca892",
+              "createdAt": "2026-09-18T06:00:00.000Z"
+            },
+            "assetId": null,
+            "previewUrl": null,
+            "requiresGeneration": true,
+            "hardEligible": false,
+            "reasons": ["color_mismatch", "recently_used"]
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    "required_alternative": {
+      "etag": "\"dc:Mjoy\"",
+      "data": {
+        "correctionId": "correction-f83f8f8b-731f-4c0e-9dcf-0e3fbd376d38",
+        "draftId": "correction-draft-e4401a0e-3881-4bd9-8cc4-38086a19412e",
+        "fortuneDate": "2026-09-18",
+        "imageSlot": "required_alternative",
+        "currentUse": {
+          "useId": "outfit-use-21cdddfc-968b-48b3-918e-cf2469384cee",
+          "origin": "generated",
+          "reason": "恢复系统配色",
+          "status": "replacement_required",
+          "usedAt": null,
+          "assetId": "asset-7317a37b-a616-4da9-830e-01a39a381796",
+          "draftId": "correction-draft-e4401a0e-3881-4bd9-8cc4-38086a19412e",
+          "revision": 2,
+          "createdAt": "2026-09-18T06:00:00+00:00",
+          "imageSlot": "required_alternative",
+          "updatedAt": "2026-09-18T06:00:00+00:00",
+          "fortuneDate": "2026-09-18",
+          "planVersion": "outfit-plan-a244e367-0506-4e59-a48f-093ea7071667",
+          "contentVersion": null,
+          "profileRevision": null
+        },
+        "candidates": [
+          {
+            "imageOrigin": null,
+            "plan": {
+              "planVersion": "outfit-plan-a244e367-0506-4e59-a48f-093ea7071667",
+              "templateVersion": "outfit-template-version-02239184-cd49-4066-b855-0ae7295a3bdc",
+              "definition": {
+                "tip": "衣摆自然垂落，保留裤装直线条。",
+                "name": "人工木日dual方案",
+                "parts": [
+                  {
+                    "layer": "base",
+                    "colors": [
+                      {
+                        "role": "primary",
+                        "colorCode": "red"
+                      }
+                    ],
+                    "length": "及髋",
+                    "partId": "shirt",
+                    "category": "top",
+                    "itemName": "宽松衬衫",
+                    "material": "棉质",
+                    "silhouette": "直身宽松",
+                    "wearingMethod": "自然垂落"
+                  },
+                  {
+                    "layer": "standalone",
+                    "colors": [
+                      {
+                        "role": "secondary",
+                        "colorCode": "green"
+                      }
+                    ],
+                    "length": "及踝",
+                    "partId": "trousers",
+                    "category": "bottom",
+                    "itemName": "高腰直筒裤",
+                    "material": "挺括棉质",
+                    "silhouette": "直筒",
+                    "wearingMethod": "裤腰保留活动量"
+                  }
+                ],
+                "weight": "medium",
+                "purpose": "腰腹穿着更宽松",
+                "audience": {
+                  "code": "adult_women",
+                  "label": "成年女性"
+                },
+                "familyId": "shirt_straight_trousers",
+                "scenario": {
+                  "code": "daily",
+                  "label": "日常"
+                },
+                "themeCodes": ["relaxed_waist"],
+                "formulaKind": "dual",
+                "alternatives": [
+                  {
+                    "description": "可选择相同颜色与宽松版型的棉质上衣。",
+                    "replaceCategory": "top"
+                  }
+                ],
+                "applicableMonths": [3, 4, 5, 9, 10, 11]
+              },
+              "signature": "1ba512780815e3ddf2770f0739963919b4c83020f5b78f053001a49e69eca892",
+              "createdAt": "2026-09-18T06:00:00.000Z"
+            },
+            "assetId": null,
+            "previewUrl": null,
+            "requiresGeneration": true,
+            "hardEligible": false,
+            "reasons": ["color_mismatch"]
+          },
+          {
+            "imageOrigin": null,
+            "plan": {
+              "planVersion": "outfit-plan-c0f0c2b8-8f53-4f71-b01f-be1a3cd8ba43",
+              "templateVersion": "outfit-template-version-d655ee06-3382-4417-b196-c25b656acd03",
+              "definition": {
+                "tip": "连衣裙保留活动量，手提包简洁点缀。",
+                "name": "人工木日mono方案",
+                "parts": [
+                  {
+                    "layer": "base",
+                    "colors": [
+                      {
+                        "role": "primary",
+                        "colorCode": "red"
+                      }
+                    ],
+                    "length": "及踝",
+                    "partId": "dress",
+                    "category": "dress",
+                    "itemName": "宽松连衣裙",
+                    "material": "棉质",
+                    "silhouette": "直身宽松",
+                    "wearingMethod": "自然垂落"
+                  },
+                  {
+                    "layer": "accessory",
+                    "colors": [
+                      {
+                        "role": "secondary",
+                        "colorCode": "orange"
+                      }
+                    ],
+                    "length": "小号",
+                    "partId": "bag",
+                    "category": "bag",
+                    "itemName": "日常手提包",
+                    "material": "织物",
+                    "silhouette": "小方包",
+                    "wearingMethod": "手提"
+                  }
+                ],
+                "weight": "medium",
+                "purpose": "腰腹穿着更宽松",
+                "audience": {
+                  "code": "adult_women",
+                  "label": "成年女性"
+                },
+                "familyId": "dress_bag",
+                "scenario": {
+                  "code": "daily",
+                  "label": "日常"
+                },
+                "themeCodes": ["relaxed_waist"],
+                "formulaKind": "mono",
+                "alternatives": [
+                  {
+                    "description": "可换相同颜色的宽松连衣裙。",
+                    "replaceCategory": "dress"
+                  }
+                ],
+                "applicableMonths": [3, 4, 5, 9, 10, 11]
+              },
+              "signature": "46a0480581b5fa9efc1d521154596070f88abb2d73c24aa0fe38f7e1cdac5993",
+              "createdAt": "2026-09-18T06:00:00.000Z"
+            },
+            "assetId": null,
+            "previewUrl": null,
+            "requiresGeneration": true,
+            "hardEligible": false,
+            "reasons": ["color_mismatch", "recently_used"]
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    "optional": {
+      "etag": "\"dc:Mjoy\"",
+      "data": {
+        "correctionId": "correction-f83f8f8b-731f-4c0e-9dcf-0e3fbd376d38",
+        "draftId": "correction-draft-e4401a0e-3881-4bd9-8cc4-38086a19412e",
+        "fortuneDate": "2026-09-18",
+        "imageSlot": "optional",
+        "currentUse": null,
+        "candidates": [
+          {
+            "imageOrigin": null,
+            "plan": {
+              "planVersion": "outfit-plan-a244e367-0506-4e59-a48f-093ea7071667",
+              "templateVersion": "outfit-template-version-02239184-cd49-4066-b855-0ae7295a3bdc",
+              "definition": {
+                "tip": "衣摆自然垂落，保留裤装直线条。",
+                "name": "人工木日dual方案",
+                "parts": [
+                  {
+                    "layer": "base",
+                    "colors": [
+                      {
+                        "role": "primary",
+                        "colorCode": "red"
+                      }
+                    ],
+                    "length": "及髋",
+                    "partId": "shirt",
+                    "category": "top",
+                    "itemName": "宽松衬衫",
+                    "material": "棉质",
+                    "silhouette": "直身宽松",
+                    "wearingMethod": "自然垂落"
+                  },
+                  {
+                    "layer": "standalone",
+                    "colors": [
+                      {
+                        "role": "secondary",
+                        "colorCode": "green"
+                      }
+                    ],
+                    "length": "及踝",
+                    "partId": "trousers",
+                    "category": "bottom",
+                    "itemName": "高腰直筒裤",
+                    "material": "挺括棉质",
+                    "silhouette": "直筒",
+                    "wearingMethod": "裤腰保留活动量"
+                  }
+                ],
+                "weight": "medium",
+                "purpose": "腰腹穿着更宽松",
+                "audience": {
+                  "code": "adult_women",
+                  "label": "成年女性"
+                },
+                "familyId": "shirt_straight_trousers",
+                "scenario": {
+                  "code": "daily",
+                  "label": "日常"
+                },
+                "themeCodes": ["relaxed_waist"],
+                "formulaKind": "dual",
+                "alternatives": [
+                  {
+                    "description": "可选择相同颜色与宽松版型的棉质上衣。",
+                    "replaceCategory": "top"
+                  }
+                ],
+                "applicableMonths": [3, 4, 5, 9, 10, 11]
+              },
+              "signature": "1ba512780815e3ddf2770f0739963919b4c83020f5b78f053001a49e69eca892",
+              "createdAt": "2026-09-18T06:00:00.000Z"
+            },
+            "assetId": null,
+            "previewUrl": null,
+            "requiresGeneration": true,
+            "hardEligible": false,
+            "reasons": ["color_mismatch", "recently_used"]
+          },
+          {
+            "imageOrigin": null,
+            "plan": {
+              "planVersion": "outfit-plan-c0f0c2b8-8f53-4f71-b01f-be1a3cd8ba43",
+              "templateVersion": "outfit-template-version-d655ee06-3382-4417-b196-c25b656acd03",
+              "definition": {
+                "tip": "连衣裙保留活动量，手提包简洁点缀。",
+                "name": "人工木日mono方案",
+                "parts": [
+                  {
+                    "layer": "base",
+                    "colors": [
+                      {
+                        "role": "primary",
+                        "colorCode": "red"
+                      }
+                    ],
+                    "length": "及踝",
+                    "partId": "dress",
+                    "category": "dress",
+                    "itemName": "宽松连衣裙",
+                    "material": "棉质",
+                    "silhouette": "直身宽松",
+                    "wearingMethod": "自然垂落"
+                  },
+                  {
+                    "layer": "accessory",
+                    "colors": [
+                      {
+                        "role": "secondary",
+                        "colorCode": "orange"
+                      }
+                    ],
+                    "length": "小号",
+                    "partId": "bag",
+                    "category": "bag",
+                    "itemName": "日常手提包",
+                    "material": "织物",
+                    "silhouette": "小方包",
+                    "wearingMethod": "手提"
+                  }
+                ],
+                "weight": "medium",
+                "purpose": "腰腹穿着更宽松",
+                "audience": {
+                  "code": "adult_women",
+                  "label": "成年女性"
+                },
+                "familyId": "dress_bag",
+                "scenario": {
+                  "code": "daily",
+                  "label": "日常"
+                },
+                "themeCodes": ["relaxed_waist"],
+                "formulaKind": "mono",
+                "alternatives": [
+                  {
+                    "description": "可换相同颜色的宽松连衣裙。",
+                    "replaceCategory": "dress"
+                  }
+                ],
+                "applicableMonths": [3, 4, 5, 9, 10, 11]
+              },
+              "signature": "46a0480581b5fa9efc1d521154596070f88abb2d73c24aa0fe38f7e1cdac5993",
+              "createdAt": "2026-09-18T06:00:00.000Z"
+            },
+            "assetId": null,
+            "previewUrl": null,
+            "requiresGeneration": true,
+            "hardEligible": false,
+            "reasons": ["color_mismatch", "recently_used"]
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  },
+  "images": {
+    "asset-5a8e397c-b546-4cd0-b633-dfc84d36406e": {
+      "mediaType": "image/png",
+      "base64": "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"
+    },
+    "asset-7317a37b-a616-4da9-830e-01a39a381796": {
+      "mediaType": "image/png",
+      "base64": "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"
+    }
+  }
+}

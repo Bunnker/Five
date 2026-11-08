@@ -7,6 +7,7 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { PublicContentContextResolver } from "../public-content/public-content-context-resolver";
+import { SystemClock } from "../request-context/system-clock";
 import { RequestContextResolver } from "../request-context/request-context-resolver";
 import {
   DAILY_CONTENT_READER,
@@ -127,14 +128,33 @@ describe("GET /api/v1/daily/:fortuneDate", () => {
     await Promise.all([app.close(), registeredApp.close()]);
   });
 
-  it("registers the public route through the real application module and fails closed by default", async () => {
-    const response = await registeredApp.inject({
-      headers: {
-        "x-request-id": "registered-daily-route",
-      },
+  it("returns 404 for a saved date beyond the 30-day public window before reading its content", async () => {
+    resolveDailyContent.mockReset();
+    const response = await app.inject({
       method: "GET",
-      url: "/api/v1/daily/2026-07-15",
+      url: "/api/v1/daily/2026-08-30",
     });
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({
+      error: { code: "CONTENT_NOT_FOUND", details: { availability: "future" } },
+    });
+    expect(resolveDailyContent).not.toHaveBeenCalled();
+  });
+
+  it("registers the public route through the real application module and fails closed by default", async () => {
+    // Keep this routing test inside its fixed historical window as the real date advances.
+    const clock = vi
+      .spyOn(registeredApp.get(SystemClock), "now")
+      .mockReturnValue(new Date("2026-07-28T10:00:00+08:00"));
+    const response = await registeredApp
+      .inject({
+        headers: {
+          "x-request-id": "registered-daily-route",
+        },
+        method: "GET",
+        url: "/api/v1/daily/2026-07-15",
+      })
+      .finally(() => clock.mockRestore());
 
     expect(response.statusCode).toBe(404);
     expect(response.headers["cache-control"]).toBe("no-store");
@@ -197,6 +217,59 @@ describe("GET /api/v1/daily/:fortuneDate", () => {
         versionChanged: false,
       },
     });
+  });
+
+  it("projects an explicit audience without changing the shared date/version facts", async () => {
+    const channelContent = {
+      ...readyContent,
+      outfitFormulas: [
+        { formulaId: "formula-women", lookIds: ["look-women"] },
+        { formulaId: "formula-men", lookIds: ["look-men"] },
+        { formulaId: "formula-shared", lookIds: ["look-women", "look-men"] },
+      ],
+      looks: [
+        { lookId: "look-women", audience: { code: "adult_women", label: "成年女性" } },
+        { lookId: "look-men", audience: { code: "adult_men", label: "成年男性" } },
+      ],
+    } as unknown as DailyContent;
+    resolveDailyContent.mockResolvedValueOnce({
+      content: channelContent,
+      kind: "ready",
+      reason: "current",
+    });
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/daily/2026-07-15?audience=men",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      content: {
+        audience: "men",
+        fortuneDate: "2026-07-15",
+        versions: { contentVersion: "fd-20260715-r4" },
+        looks: [{ lookId: "look-men" }],
+        outfitFormulas: [
+          { formulaId: "formula-men", lookIds: ["look-men"] },
+          { formulaId: "formula-shared", lookIds: ["look-men"] },
+        ],
+      },
+    });
+  });
+
+  it("rejects an unknown audience before reading public content", async () => {
+    resolveDailyContent.mockReset();
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/v1/daily/2026-07-15?audience=children",
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      error: { code: "INVALID_ARGUMENT", details: { field: "audience" } },
+    });
+    expect(resolveDailyContent).not.toHaveBeenCalled();
   });
 
   it.each(["rolled_back", "withdrawn"] as const)(

@@ -41,11 +41,16 @@ export class ContentProductionWorker {
       const ensured = await this.service.ensureDay({
         actorId: "system-content-production-worker",
         fortuneDate,
-        idempotencyKey: `automatic-production:${fortuneDate}:v1`,
+        audiences: [
+          { code: "adult_women", label: "成年女性" },
+          { code: "adult_men", label: "成年男性" },
+        ],
+        imagePreparationMode: "library_reuse",
+        idempotencyKey: `automatic-library-production:${fortuneDate}:v1`,
         requestId: `worker-production-${fortuneDate}`,
       });
       if (ensured.kind === "accepted") result.accepted += 1;
-      else if (ensured.kind === "existing") result.existing += 1;
+      else if (ensured.kind === "existing" || ensured.kind === "protected") result.existing += 1;
       else result.failed += 1;
     }
     return result;

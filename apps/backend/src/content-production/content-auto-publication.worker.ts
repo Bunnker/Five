@@ -8,6 +8,7 @@ import type {
 } from "../content-release/content-release.store";
 import type { ContentProductionService } from "./content-production.service";
 import { PublicContentContextResolver } from "../public-content/public-content-context-resolver";
+import { PublicContentWindowResolver } from "../public-content/public-content-window-resolver";
 import { RequestContextResolver } from "../request-context/request-context-resolver";
 
 interface AutoPublicationClock {
@@ -131,7 +132,28 @@ export class ContentAutoPublicationWorker {
             return;
           }
 
+          if (
+            production.imagePreparationMode === "library_reuse" &&
+            production.status === "failed"
+          ) {
+            result.waiting += 1;
+            return;
+          }
           if (version === undefined) {
+            // Give the requested third outfit a chance before freezing. At the
+            // preparation deadline retain the minimum safe pair as a fallback.
+            const prepareBy = new PublicContentWindowResolver().resolve(
+              production.fortuneDate,
+            ).prepareBy;
+            if (
+              (production.optionalImageStatus === "pending" ||
+                (production.imagePreparationMode === "library_reuse" &&
+                  production.imageSlots.some((slot) => slot.status !== "ready"))) &&
+              windowNow.getTime() < Date.parse(prepareBy)
+            ) {
+              result.waiting += 1;
+              return;
+            }
             const [draft, candidates] = await Promise.all([
               this.store.findDraft(production.draftId),
               this.store.listDraftImageAssets(production.draftId),

@@ -4,6 +4,8 @@ import type { PublishedContentReader } from "../today/today-content.service";
 import type { PosterAssetStore } from "./poster-asset.store";
 import type { PosterJobRecord, PosterJobRepository } from "./poster-job.repository";
 import type { PosterRenderer } from "./poster-renderer";
+import { projectDailyContentAudience } from "../today/daily-content.service";
+import { posterContentIdentity } from "./poster-content-identity";
 
 export type PosterWorkerResult =
   "failed" | "idle" | "lost" | "ready" | "retrying" | "version_changed";
@@ -45,10 +47,18 @@ export class PosterWorker {
     let assetWritten = false;
     let completionAttempted = false;
     try {
-      const before = await this.publishedContentReader.findActiveByFortuneDate(job.fortuneDate);
+      const rawBefore = await this.publishedContentReader.findActiveByFortuneDate(
+        job.fortuneDate,
+        job.audience,
+      );
+      const before =
+        rawBefore === null ? null : projectDailyContentAudience(rawBefore, job.audience);
       const beforeVersion = before?.versions.contentVersion ?? null;
       if (
         before === null ||
+        (job.audience !== undefined && before.looks.length === 0) ||
+        (job.deliveryIdentity !== undefined &&
+          job.deliveryIdentity !== posterContentIdentity(before)) ||
         !activeVersion(job, beforeVersion) ||
         before.versions.posterTemplateVersion !== job.posterTemplateVersion
       ) {
@@ -81,10 +91,17 @@ export class PosterWorker {
 
       // Publication may change while the renderer is working. Never expose an artifact until
       // the same active content version has been observed again after the asset write.
-      const after = await this.publishedContentReader.findActiveByFortuneDate(job.fortuneDate);
+      const rawAfter = await this.publishedContentReader.findActiveByFortuneDate(
+        job.fortuneDate,
+        job.audience,
+      );
+      const after = rawAfter === null ? null : projectDailyContentAudience(rawAfter, job.audience);
       const afterVersion = after?.versions.contentVersion ?? null;
       if (
         after === null ||
+        (job.audience !== undefined && after.looks.length === 0) ||
+        (job.deliveryIdentity !== undefined &&
+          job.deliveryIdentity !== posterContentIdentity(after)) ||
         !activeVersion(job, afterVersion) ||
         after.versions.posterTemplateVersion !== job.posterTemplateVersion
       ) {

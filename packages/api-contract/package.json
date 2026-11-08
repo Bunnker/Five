@@ -4,17 +4,45 @@
   "private": true,
   "types": "./src/index.ts",
   "exports": {
+    "./outfit-library": {
+      "types": "./src/outfit-library.ts",
+      "default": "./src/outfit-library.ts"
+    },
+    "./outfit-library-schema": {
+      "types": "./src/outfit-library-schema.ts",
+      "default": "./src/outfit-library-schema.ts"
+    },
     ".": {
       "types": "./src/index.ts"
     },
     "./runtime": {
       "types": "./src/runtime.ts",
       "default": "./src/runtime.ts"
+    },
+    "./color-basis": {
+      "types": "./src/color-basis.ts",
+      "default": "./src/color-basis.ts"
+    },
+    "./wechat-auth": {
+      "types": "./src/wechat-auth.ts",
+      "default": "./src/wechat-auth.ts"
+    },
+    "./user-account": {
+      "types": "./src/user-account.ts",
+      "default": "./src/user-account.ts"
+    },
+    "./color-palette": {
+      "types": "./src/color-palette.ts",
+      "default": "./src/color-palette.ts"
     }
   },
   "scripts": {
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
   }
 }

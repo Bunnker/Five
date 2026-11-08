@@ -3,6 +3,13 @@ import type { components } from "@five/api-contract";
 export type DayCorrectionApplyMode = "immediate" | "scheduled";
 export type DayCorrectionStatus = "abandoned" | "applied" | "applying" | "open" | "submitted";
 
+export function canEditDayCorrection(
+  status: string,
+  submittedContentVersion: string | null,
+): boolean {
+  return status === "open" && submittedContentVersion === null;
+}
+
 export interface StoredDayCorrectionOpenIntent {
   readonly baselineActiveContentVersion: string | null;
   readonly baselineLifecycleRevision: number;

@@ -1,0 +1,226 @@
+.day-outfit-panel {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid var(--admin-line);
+  border-radius: 16px;
+  background: var(--admin-paper, #fffdf8);
+  min-width: 0;
+  color: var(--admin-ink);
+}
+.day-outfit-heading {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.day-outfit-heading p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--admin-muted);
+}
+.day-outfit-heading h3 {
+  margin: 8px 0;
+  font-size: 23px;
+}
+.day-outfit-heading span {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--admin-muted);
+}
+.day-outfit-panel .admin-button {
+  min-height: 44px;
+  min-width: 44px;
+  white-space: normal;
+}
+.day-outfit-current {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  margin-top: 18px;
+  border-left: 3px solid var(--admin-pine);
+  background: var(--admin-soft, #f0f4ee);
+  line-height: 1.7;
+  font-size: 14px;
+}
+.day-outfit-options {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+  font-size: 13px;
+}
+.day-outfit-options label,
+.day-outfit-choice-options label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  line-height: 1.65;
+}
+.day-outfit-options a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--admin-pine);
+}
+.day-outfit-choice-options {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  font-size: 13px;
+}
+.day-outfit-choice-options .day-outfit-reason {
+  display: grid;
+  gap: 6px;
+}
+.day-outfit-reason input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: var(--admin-paper, #fff);
+  color: inherit;
+  font: inherit;
+}
+.day-outfit-panel input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--admin-pine);
+}
+.day-outfit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.day-outfit-card {
+  min-width: 0;
+  border: 1px solid var(--admin-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+}
+.day-outfit-card[data-unavailable="true"] {
+  background: #f8f7f3;
+}
+.day-outfit-card > img,
+.day-outfit-image-empty {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3/4;
+  object-fit: contain;
+  background: #efeee9;
+}
+.day-outfit-image-empty {
+  display: grid;
+  place-items: center;
+  color: var(--admin-muted);
+  font-size: 14px;
+}
+.day-outfit-card-body {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.day-outfit-card-body > small {
+  color: var(--admin-pine);
+  font-weight: 650;
+}
+.day-outfit-card-body h4 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.day-outfit-card-body p {
+  margin: 0;
+}
+.day-outfit-parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day-outfit-parts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  border-bottom: 1px solid var(--admin-line);
+  padding: 6px 0;
+}
+.day-outfit-parts span {
+  text-align: right;
+  color: var(--admin-muted);
+}
+.day-outfit-tip {
+  color: var(--admin-pine);
+}
+.day-outfit-card summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.day-outfit-card details p {
+  margin: 6px 0;
+  color: var(--admin-muted);
+}
+.day-outfit-reasons {
+  padding-left: 18px;
+  margin: 0;
+  color: #8b572d;
+}
+.day-outfit-error {
+  padding: 12px;
+  background: #fff0ed;
+  color: #94392e;
+  border-radius: 8px;
+  line-height: 1.7;
+}
+.day-outfit-notice {
+  padding: 12px;
+  background: #edf4eb;
+  color: var(--admin-pine);
+  border-radius: 8px;
+  line-height: 1.7;
+}
+.day-outfit-empty {
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--admin-muted);
+  line-height: 1.7;
+}
+.day-outfit-slot-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f3eee1;
+  font-size: 13px;
+  line-height: 1.65;
+}
+@media (max-width: 640px) {
+  .day-outfit-panel {
+    padding: 14px;
+  }
+  .day-outfit-heading {
+    gap: 10px;
+  }
+  .day-outfit-heading h3 {
+    font-size: 21px;
+  }
+  .day-outfit-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .day-outfit-options {
+    align-items: stretch;
+  }
+  .day-outfit-options > label {
+    flex-basis: 100%;
+  }
+}

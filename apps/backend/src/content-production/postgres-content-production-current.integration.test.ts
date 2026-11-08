@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { ContentLifecycleService } from "../content-lifecycle/content-lifecycle.service";
 import { PostgresContentLifecycleStore } from "../content-lifecycle/postgres-content-lifecycle.store";
@@ -122,6 +122,13 @@ describeDatabase("current image generation and terminal failure", () => {
   });
 
   afterAll(async () => pool.end());
+  beforeEach(async () => {
+    // Keep historical evidence, but retire unfinished jobs owned by earlier cases.
+    // New production now requests all three slots, including a pending third.
+    await pool.query(
+      "UPDATE daily_content_image_jobs SET status = 'failed', attempts = attempt_limit, last_error = 'Previous test completed' WHERE status IN ('queued', 'retryable', 'claimed')",
+    );
+  });
 
   it("projects only the explicit current generation and keeps optional pending or failed nonblocking", async () => {
     const store = new PostgresContentProductionStore(pool);
@@ -135,6 +142,7 @@ describeDatabase("current image generation and terminal failure", () => {
     for (const [assetId, digit, token] of [
       ["asset-current-primary-v1", "a", "attempt-current-primary-v1"],
       ["asset-current-alternative-v1", "b", "attempt-current-alternative-v1"],
+      ["asset-current-third-v1", "d", "attempt-current-third-v1"],
     ] as const) {
       const claimed = await store.claimNextImageJob({
         attemptToken: token,
@@ -193,7 +201,7 @@ describeDatabase("current image generation and terminal failure", () => {
           imageSlots: [
             { imageSlot: "required_primary", status: "pending" },
             { imageSlot: "required_alternative", status: "ready" },
-            { imageSlot: "optional", status: "not_requested" },
+            { imageSlot: "optional", status: "ready" },
           ],
           pendingImageSlots: 1,
           requiredGenerationComplete: false,
@@ -236,10 +244,10 @@ describeDatabase("current image generation and terminal failure", () => {
          attempt_limit, generation_revision, available_at
        ) VALUES (
          'job-current-optional-v1', '2026-08-10', 'optional',
-         'five-look-v1', 'queued', 0, 3, 1, '2026-08-02T10:06:00.000Z'
+         'five-look-v1', 'queued', 0, 3, 2, '2026-08-02T10:06:00.000Z'
        );
        UPDATE daily_content_image_slot_currents
-          SET current_job_id = 'job-current-optional-v1', generation_revision = 1,
+          SET current_job_id = 'job-current-optional-v1', generation_revision = 2,
               updated_at = '2026-08-02T10:06:00.000Z'
         WHERE fortune_date = '2026-08-10' AND image_slot = 'optional'`,
     );
@@ -361,7 +369,7 @@ describeDatabase("current image generation and terminal failure", () => {
     await pool.query(
       `UPDATE daily_content_image_jobs
           SET status = 'completed'
-        WHERE fortune_date = '2026-08-11' AND image_slot = 'required_alternative'`,
+        WHERE fortune_date = '2026-08-11' AND image_slot IN ('required_alternative', 'optional')`,
     );
     const expected = ["retry_scheduled", "retry_scheduled", "exhausted"] as const;
     for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -778,7 +786,7 @@ describeDatabase("current image generation and terminal failure", () => {
     ).resolves.toBeNull();
   });
 
-  it("runs the real PostgreSQL two-image automatic freeze, schedule, and publish chain", async () => {
+  it("runs the real PostgreSQL three-image automatic freeze, schedule, and publish chain", async () => {
     const fortuneDate = "2026-08-18";
     const effectiveFrom = "2026-08-17T10:00:00.000Z";
     const productionStore = new PostgresContentProductionStore(pool);
@@ -795,6 +803,7 @@ describeDatabase("current image generation and terminal failure", () => {
     for (const [assetId, digit, attemptToken] of [
       ["asset-automatic-release-primary", "6", "attempt-automatic-release-primary"],
       ["asset-automatic-release-alternative", "7", "attempt-automatic-release-alternative"],
+      ["asset-automatic-release-third", "8", "attempt-automatic-release-third"],
     ] as const) {
       const claimed = await productionStore.claimNextImageJob({
         attemptToken,
@@ -825,7 +834,9 @@ describeDatabase("current image generation and terminal failure", () => {
     }
 
     const lifecycleStore = new PostgresContentLifecycleStore(pool);
-    const lifecycle = new ContentLifecycleService(lifecycleStore);
+    const lifecycle = new ContentLifecycleService(lifecycleStore, {
+      now: () => new Date("2026-08-17T09:59:00.000Z"),
+    });
     const releaseStore = new PostgresContentReleaseStore(pool);
     const release = new ContentReleaseService(releaseStore, {
       now: () => new Date("2026-08-17T09:59:00.000Z"),
@@ -859,6 +870,7 @@ describeDatabase("current image generation and terminal failure", () => {
           looks: expect.arrayContaining([
             expect.objectContaining({ imageSlot: "required_primary" }),
             expect.objectContaining({ imageSlot: "required_alternative" }),
+            expect.objectContaining({ imageSlot: "optional" }),
           ]),
         },
       },
@@ -927,6 +939,34 @@ describeDatabase("current image generation and terminal failure", () => {
       items: expect.arrayContaining([
         expect.objectContaining({ fortuneDate: "2026-08-12", status: "failed" }),
       ]),
+    });
+  });
+
+  it("projects six independent slots when women and men channels are requested", async () => {
+    const store = new PostgresContentProductionStore(pool);
+    const production = await serviceFor(store, "audience-six-slot").ensureDay({
+      actorId: "production-test",
+      audiences: [
+        { code: "adult_women", label: "成年女性" },
+        { code: "adult_men", label: "成年男性" },
+      ],
+      fortuneDate: "2099-08-19",
+      idempotencyKey: "ensure-audience-six-slot-0001",
+      requestId: "request-audience-six-slot",
+    });
+    expect(production).toMatchObject({
+      kind: "accepted",
+      production: {
+        imageSlots: [
+          { audience: { code: "adult_women" }, imageSlot: "required_primary" },
+          { audience: { code: "adult_women" }, imageSlot: "required_alternative" },
+          { audience: { code: "adult_women" }, imageSlot: "optional" },
+          { audience: { code: "adult_men" }, imageSlot: "required_primary" },
+          { audience: { code: "adult_men" }, imageSlot: "required_alternative" },
+          { audience: { code: "adult_men" }, imageSlot: "optional" },
+        ],
+        pendingImageSlots: 4,
+      },
     });
   });
 });

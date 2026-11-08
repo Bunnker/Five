@@ -57,6 +57,7 @@ describe("content image production worker", () => {
         model: "gpt-image-2",
       }),
     );
+    expect(uploader.upload.mock.calls[0]![0]).not.toHaveProperty("audience");
     expect(await service.list()).toMatchObject({
       items: [
         {
@@ -64,9 +65,9 @@ describe("content image production worker", () => {
           imageSlots: [
             { imageSlot: "required_primary", status: "ready" },
             { imageSlot: "required_alternative", status: "pending" },
-            { imageSlot: "optional", status: "not_requested" },
+            { imageSlot: "optional", status: "pending" },
           ],
-          optionalImageStatus: "not_requested",
+          optionalImageStatus: "pending",
           pendingImageSlots: 1,
           requiredGenerationComplete: false,
           status: "generating",
@@ -75,7 +76,63 @@ describe("content image production worker", () => {
     });
   });
 
-  it("becomes ready after both required slots complete without requesting an optional image", async () => {
+  it.each([
+    { code: "adult_women", label: "成年女性", model: "成年中国女性模特" },
+    { code: "adult_men", label: "成年男性", model: "成年中国男性模特" },
+  ])("uses the claimed $code in the prompt and image uploader", async (entry) => {
+    const store = new InMemoryContentProductionStore();
+    const service = new AutomaticContentProductionService(
+      store,
+      { now: () => new Date("2026-08-01T08:00:00.000Z") },
+      {
+        nextDraftId: () => "auto-draft-audience-worker",
+        nextImageJobId: (slot, audience) => `job-${audience?.code ?? "legacy"}-${slot}`,
+      },
+    );
+    const audience = { code: entry.code, label: entry.label };
+    await service.ensureDay({
+      actorId: "system-worker",
+      audiences: [audience],
+      fortuneDate: "2026-08-02",
+      idempotencyKey: "automatic-production:audience-worker",
+      requestId: "worker-production-audience",
+    });
+    const uploader = {
+      upload: vi.fn().mockImplementation((input) => {
+        const draftRevision = store.advanceDraftRevision(
+          "auto-draft-audience-worker",
+          "2026-08-01T08:00:00.000Z",
+        );
+        return Promise.resolve({
+          assetId: "asset-audience-worker",
+          draftRevision,
+          sha256: "d".repeat(64),
+          ...input,
+        });
+      }),
+    };
+    const generator = {
+      generate: vi.fn().mockResolvedValue({
+        bytes: Buffer.from("generated-png"),
+        declaredMediaType: "image/png",
+        model: "test-image-generator",
+        reproductionReference: "fake-audience-request",
+      }),
+    };
+    const worker = new ContentImageProductionWorker(store, generator, uploader, {
+      now: () => new Date("2026-08-01T08:00:00.000Z"),
+    });
+
+    expect(await worker.runOne()).toBe("generated");
+    expect(generator.generate).toHaveBeenCalledWith({
+      prompt: expect.stringContaining(entry.model),
+    });
+    expect(uploader.upload).toHaveBeenCalledWith(
+      expect.objectContaining({ audience, imageSlot: "required_primary" }),
+    );
+  });
+
+  it("keeps the minimum pair usable and completes the third requested outfit", async () => {
     const store = new InMemoryContentProductionStore();
     const service = new AutomaticContentProductionService(
       store,
@@ -120,6 +177,10 @@ describe("content image production worker", () => {
 
     expect(await worker.runOne()).toBe("generated");
     expect(await worker.runOne()).toBe("generated");
+    expect(await service.list()).toMatchObject({
+      items: [{ requiredImagesReady: true, optionalImageStatus: "pending" }],
+    });
+    expect(await worker.runOne()).toBe("generated");
     expect(await worker.runOne()).toBe("idle");
     await expect(service.list()).resolves.toMatchObject({
       items: [
@@ -128,9 +189,9 @@ describe("content image production worker", () => {
           imageSlots: [
             { imageSlot: "required_primary", status: "ready" },
             { imageSlot: "required_alternative", status: "ready" },
-            { imageSlot: "optional", status: "not_requested" },
+            { imageSlot: "optional", status: "ready" },
           ],
-          optionalImageStatus: "not_requested",
+          optionalImageStatus: "ready",
           pendingImageSlots: 0,
           requiredGenerationComplete: true,
           status: "awaiting_review",

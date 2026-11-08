@@ -1,4 +1,7 @@
+import { IMAGE_WITHDRAWAL_ALIASES_SQL } from "../daily-images/postgres-image-withdrawals";
+import { withCurrentImageInspections } from "../outfit-library/postgres-image-inspection-projection";
 import type { Pool, PoolClient } from "pg";
+import type { AdminOperationsStoredCorrection } from "./admin-operations.service";
 
 import type {
   ContentState,
@@ -68,6 +71,11 @@ interface DraftRow {
   readonly fortune_date: string;
   readonly modules: unknown;
   readonly updated_at: Date | string;
+  readonly submitted_content_version?: string | null;
+  readonly correction_id?: string | null;
+  readonly correction_revision?: string | number;
+  readonly correction_status?: AdminOperationsStoredCorrection["status"];
+  readonly pending_updated_at?: Date | string;
 }
 
 interface DraftImageAssetRow {
@@ -100,6 +108,7 @@ interface ImageWithdrawalRow {
 }
 
 export interface AdminOperationsPostgresSnapshot {
+  readonly pendingCorrectionsByDate: ReadonlyMap<string, AdminOperationsStoredCorrection>;
   readonly draftViewsById: ReadonlyMap<string, DraftImageAssetReadView>;
   readonly productionsByDate: ReadonlyMap<string, DailyContentProduction>;
   readonly releaseEventsByDate: ReadonlyMap<string, readonly StoredContentReleaseEvent[]>;
@@ -308,18 +317,21 @@ export async function readAdminOperationsPostgresSnapshot(
     ),
   ];
   const draftResult = await client.query<DraftRow>(
-    `SELECT
-         draft_id,
-         fortune_date::text,
-         draft_revision,
-         modules,
-         created_at,
-         updated_at
-       FROM content_drafts
-       WHERE draft_id = ANY($1::varchar[])
-         AND submitted_content_version IS NULL
-       ORDER BY updated_at, draft_id`,
-    [draftIds],
+    `WITH wanted_drafts AS (
+       SELECT unnest($1::varchar[]) AS draft_id
+       UNION SELECT draft_id FROM day_corrections WHERE fortune_date=ANY($2::date[])
+         AND status IN ('open','applying','submitted')
+     ) SELECT draft.draft_id,draft.fortune_date::text,draft.draft_revision,draft.modules,
+       draft.created_at,draft.updated_at,draft.submitted_content_version,
+       correction.correction_id,correction.correction_revision,correction.status AS correction_status,
+       GREATEST(correction.updated_at,draft.updated_at) AS pending_updated_at
+     FROM content_drafts draft JOIN wanted_drafts wanted ON wanted.draft_id=draft.draft_id
+     LEFT JOIN day_corrections correction ON correction.draft_id=draft.draft_id
+       AND correction.fortune_date=draft.fortune_date AND correction.fortune_date=ANY($2::date[])
+       AND correction.status IN ('open','applying','submitted')
+     WHERE draft.submitted_content_version IS NULL OR correction.correction_id IS NOT NULL
+     ORDER BY draft.updated_at,draft.draft_id`,
+    [draftIds, [...fortuneDates]],
   );
   const candidateResult = await client.query<DraftImageAssetRow>(
     `SELECT
@@ -349,23 +361,14 @@ export async function readAdminOperationsPostgresSnapshot(
        JOIN daily_image_assets AS asset USING (asset_id)
        WHERE candidate.draft_id = ANY($1::varchar[])
        ORDER BY candidate.draft_id, candidate.uploaded_at, candidate.asset_id`,
-    [draftIds],
+    [draftResult.rows.map((row) => row.draft_id)],
   );
   const assetIds = [
     ...new Set([...imageSetAssetIds, ...candidateResult.rows.map((row) => row.asset_id)]),
   ];
-  const withdrawalResult = await client.query<ImageWithdrawalRow>(
-    `SELECT
-         withdrawal_event_id,
-         asset_id,
-         reason,
-         withdrawn_at,
-         audit_event_id
-       FROM image_asset_withdrawal_events
-       WHERE asset_id = ANY($1::varchar[])
-       ORDER BY withdrawn_at, withdrawal_event_id`,
-    [assetIds],
-  );
+  const withdrawalResult = await client.query<ImageWithdrawalRow>(IMAGE_WITHDRAWAL_ALIASES_SQL, [
+    assetIds,
+  ]);
 
   const projectionsByDate = new Map(projectionResult.rows.map((row) => [row.fortune_date, row]));
   const versionsByDate = new Map<string, StoredContentVersion[]>();
@@ -385,12 +388,13 @@ export async function readAdminOperationsPostgresSnapshot(
     withdrawalResult.rows.map((withdrawal) => withdrawal.asset_id),
   );
   const candidatesByDraftId = new Map<string, StoredDraftImageAsset[]>();
-  for (const row of candidateResult.rows) {
+  for (const row of await withCurrentImageInspections(client, candidateResult.rows)) {
     if (globallyWithdrawnAssetIds.has(row.asset_id)) continue;
     appendToMap(candidatesByDraftId, row.draft_id, mapDraftImageAsset(row));
   }
   const draftViewsById = new Map<string, DraftImageAssetReadView>();
   for (const row of draftResult.rows) {
+    if (row.submitted_content_version != null) continue;
     const storedModules = structuredClone(row.modules as DraftModules);
     const modules =
       storedModules.visual_and_rights?.assets.some((asset) =>
@@ -458,6 +462,30 @@ export async function readAdminOperationsPostgresSnapshot(
   }
 
   return {
+    pendingCorrectionsByDate: new Map<string, AdminOperationsStoredCorrection>(
+      draftResult.rows.flatMap((row) =>
+        row.correction_id == null
+          ? []
+          : [
+              [
+                row.fortune_date,
+                {
+                  correctionId: row.correction_id,
+                  draftId: row.draft_id,
+                  correctionRevision: Number(row.correction_revision),
+                  draftRevision: Number(row.draft_revision),
+                  status: row.correction_status!,
+                  submittedContentVersion: row.submitted_content_version ?? null,
+                  calendarAlgorithm: structuredClone(
+                    (row.modules as DraftModules).calendar_algorithm ?? null,
+                  ),
+                  imageCandidates: structuredClone(candidatesByDraftId.get(row.draft_id) ?? []),
+                  updatedAt: asIso(row.pending_updated_at!),
+                },
+              ],
+            ],
+      ),
+    ),
     draftViewsById,
     productionsByDate: new Map(
       productions.map((production) => [production.fortuneDate, production]),

@@ -32,6 +32,17 @@ function clone<T>(value: T): T {
   return structuredClone(value);
 }
 
+function audienceCode(audience: StoredDraftImageAsset["audience"]): string | null {
+  return audience?.code ?? null;
+}
+
+function selectionMatchesAudience(
+  candidate: StoredDraftImageAsset,
+  audience: StoredDraftImageAsset["audience"],
+): boolean {
+  return audience === undefined || audienceCode(candidate.audience) === audienceCode(audience);
+}
+
 function idempotencyId(
   operation: IdempotencyOperation,
   resourceId: string,
@@ -397,6 +408,11 @@ export class InMemoryContentLifecycleStore implements ContentLifecycleStore, Ima
         return clone(candidate?.draftId === draftId ? candidate : null);
       },
       findDraftForUpdate: async (draftId) => clone(this.drafts.get(draftId) ?? null),
+      hasUnreadyOutfitSelection: async () => false,
+      // This adapter has no recorded color-basis ledger; it cannot attest to a
+      // decision supplied in a fixture. Positive verification uses PostgreSQL.
+      hasRecordedColorBasisDecision: async () => false,
+      cloneOutfitReservations: async () => undefined,
       findIdempotency: async (operation, resourceId, idempotencyKey) =>
         clone(this.idempotency.get(idempotencyId(operation, resourceId, idempotencyKey)) ?? null),
       findVersion: async (contentVersion) => clone(this.versions.get(contentVersion) ?? null),
@@ -411,7 +427,7 @@ export class InMemoryContentLifecycleStore implements ContentLifecycleStore, Ima
               const version = this.versions.get(imageSet.contentVersion);
               const projection = this.projections.get(imageSet.fortuneDate);
               return (
-                imageSet.assets.some((asset) => asset.assetId === assetId) &&
+                imageSet.assets.some((asset) => asset.sha256 === this.imageHash(assetId)) &&
                 version?.state === "published" &&
                 projection?.activeContentVersion === imageSet.contentVersion
               );
@@ -419,15 +435,21 @@ export class InMemoryContentLifecycleStore implements ContentLifecycleStore, Ima
             .map((imageSet) => this.projectImageSet(imageSet)),
         ),
       listGloballyWithdrawnAssetIds: async (assetIds) => {
-        const selected = new Set(assetIds);
-        return [
-          ...new Set(
-            this.imageWithdrawalEvents
-              .map(({ event }) => event.assetId)
-              .filter((assetId) => selected.has(assetId)),
-          ),
-        ].sort();
+        const hashes = new Set(
+          this.imageWithdrawalEvents.map(({ event }) => this.imageHash(event.assetId)),
+        );
+        return assetIds.filter((id) => hashes.has(this.imageHash(id))).sort();
       },
+      listImageAssetReferences: async (assetId) =>
+        [...this.dailyImageSets.values()].flatMap((imageSet) =>
+          imageSet.assets
+            .filter((asset) => asset.sha256 === this.imageHash(assetId))
+            .map((asset) => ({
+              assetId: asset.assetId,
+              fortuneDate: imageSet.fortuneDate,
+              contentVersion: imageSet.contentVersion,
+            })),
+        ),
       listDraftImageAssets: async (draftId) =>
         clone([...this.draftImageAssets.values()].filter((asset) => asset.draftId === draftId)),
       getOrCreateProjectionForUpdate: async (fortuneDate) => {
@@ -508,7 +530,7 @@ export class InMemoryContentLifecycleStore implements ContentLifecycleStore, Ima
       },
       listEvidence: async (contentVersion) => clone(this.evidence.get(contentVersion) ?? []),
       lockIdempotency: async () => undefined,
-      lockImageAssetWithdrawal: async () => undefined,
+      lockImageAssetWithdrawal: async (assetId) => this.imageHash(assetId) !== undefined,
       markDraftSubmitted: async (draftId, contentVersion) => {
         const stored = this.drafts.get(draftId);
         if (stored === undefined) throw new Error("draft disappeared");
@@ -517,13 +539,18 @@ export class InMemoryContentLifecycleStore implements ContentLifecycleStore, Ima
       selectDraftImageAssetForSlot: async (selection) => {
         const selectedKey = `${selection.draftId}\u0000${selection.assetId}`;
         const selected = this.draftImageAssets.get(selectedKey);
-        if (selected === undefined || selected.imageSlot !== selection.imageSlot) {
+        if (
+          selected === undefined ||
+          selected.imageSlot !== selection.imageSlot ||
+          !selectionMatchesAudience(selected, selection.audience)
+        ) {
           throw new Error("draft image selection does not match the candidate slot");
         }
         for (const [key, candidate] of this.draftImageAssets) {
           if (
             candidate.draftId === selection.draftId &&
-            candidate.imageSlot === selection.imageSlot
+            candidate.imageSlot === selection.imageSlot &&
+            selectionMatchesAudience(candidate, selection.audience)
           ) {
             this.draftImageAssets.set(key, {
               ...clone(candidate),
@@ -563,11 +590,21 @@ export class InMemoryContentLifecycleStore implements ContentLifecycleStore, Ima
   }
 
   private projectImageSet(imageSet: StoredDailyImageSet): StoredDailyImageSet {
-    const assetIds = new Set(imageSet.assets.map((asset) => asset.assetId));
-    const globalEvents = this.imageWithdrawalEvents
-      .filter(({ event }) => assetIds.has(event.assetId))
-      .map(({ event }) => event);
+    const globalEvents = this.imageWithdrawalEvents.flatMap(({ event }) =>
+      imageSet.assets
+        .filter((asset) => asset.sha256 === this.imageHash(event.assetId))
+        .map((asset) => ({ ...event, assetId: asset.assetId })),
+    );
     return projectDailyImageSet(imageSet, globalEvents);
+  }
+
+  private imageHash(assetId: string): string | undefined {
+    for (const imageSet of this.dailyImageSets.values()) {
+      const asset = imageSet.assets.find((item) => item.assetId === assetId);
+      if (asset !== undefined) return asset.sha256;
+    }
+    return [...this.draftImageAssets.values()].find((item) => item.asset.assetId === assetId)?.asset
+      .sha256;
   }
 
   private replaceImageCachePurgeIntent(intent: StoredImageCachePurgeIntent): void {

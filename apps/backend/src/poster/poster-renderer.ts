@@ -557,7 +557,7 @@ function renderPortraitTemplate({
   <text x="250" y="179" fill="#776d5f" font-family="sans-serif" font-size="28">${escapeXml(year)}年 ${escapeXml(month)}月 · ${escapeXml(content.calendar.weekdayText)}</text>
   <text x="250" y="225" fill="#776d5f" font-family="sans-serif" font-size="25">农历 ${escapeXml(content.calendar.lunarDateText)}</text>
   <text x="984" y="171" text-anchor="end" fill="#8e3028" font-family="serif" font-size="42" font-weight="700">${escapeXml(content.calendar.ganzhiDay)}日</text>
-  <text x="984" y="226" text-anchor="end" fill="#263c31" font-family="serif" font-size="42" font-weight="700">${escapeXml(content.calendar.dayElementLabel)}日</text>
+  <text x="984" y="226" text-anchor="end" fill="#263c31" font-family="serif" font-size="42" font-weight="700">${escapeXml(content.colorBasis?.mode === "manual" ? `人工配色 · ${content.colorBasis.elementLabel}` : `${content.calendar.dayElementLabel}日`)}</text>
   <defs><clipPath id="photo-clip"><rect x="72" y="270" width="936" height="452" rx="26"/></clipPath></defs>
   <image href="${embeddedImage}" x="72" y="270" width="936" height="452" preserveAspectRatio="xMidYMid slice" clip-path="url(#photo-clip)"/>
   <rect x="72" y="270" width="936" height="452" rx="26" fill="none" stroke="#d4c7b0" stroke-width="2"/>

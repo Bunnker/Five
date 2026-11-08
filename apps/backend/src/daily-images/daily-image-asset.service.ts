@@ -6,7 +6,6 @@ import {
   isDraftImageAssetResult,
   isImageAssetReviewRequest,
   isImageAssetUploadMetadata,
-  isPublicationCandidateAdminImageAsset,
   isWithdrawImageAssetRequest,
 } from "@five/api-contract/runtime";
 
@@ -24,8 +23,22 @@ import type {
 import { projectDailyImageSet } from "./image-delivery-projection";
 import { ImageFileError, inspectImageFile } from "./image-file";
 import type { BinaryImageAssetStore } from "./local-binary-image-asset.store";
+import {
+  readImagePreview,
+  type ImagePreviewStore,
+  type ImagePreviewVariant,
+} from "./image-previews";
 
 type DraftImageAssetList = components["schemas"]["DraftImageAssetList"];
+type ImageAudience = components["schemas"]["Audience"];
+
+function audienceCode(audience: ImageAudience | undefined): string | null {
+  return audience?.code ?? null;
+}
+
+function sameAudience(left: ImageAudience | undefined, right: ImageAudience | undefined): boolean {
+  return audienceCode(left) === audienceCode(right);
+}
 
 export interface DailyImageAssetClock {
   now(): Date;
@@ -144,8 +157,10 @@ export type WithdrawVersionImageAssetResult =
 
 function requiredSlotsRemainAvailableAfterWithdrawal(
   imageSet: StoredDailyImageSet,
-  assetId: string,
+  sha256: string,
 ): boolean {
+  const assetId = imageSet.assets.find((asset) => asset.sha256 === sha256)?.assetId;
+  if (assetId === undefined) return true;
   const projected = projectDailyImageSet(imageSet, [
     {
       assetId,
@@ -169,6 +184,7 @@ export class DailyImageAssetService {
     private readonly clock: DailyImageAssetClock,
     private readonly identifiers: DailyImageAssetIdentifiers = SYSTEM_IDENTIFIERS,
     assetBaseUrl: string | null = null,
+    private readonly previews?: ImagePreviewStore,
   ) {
     this.assetBaseUrl = validatedPublicAssetBaseUrl(assetBaseUrl);
   }
@@ -180,12 +196,15 @@ export class DailyImageAssetService {
       draftId,
       draftRevision: view.draft.draftRevision,
       fortuneDate: view.draft.fortuneDate,
-      items: view.candidates.map(({ asset, imageSlot, reviewLocked, selectedForSlot }) => ({
-        asset,
-        imageSlot,
-        previewUrl: previewUrl(asset.assetId),
-        reviewLocked,
-        selectedForSlot,
+      items: view.candidates.map((candidate) => ({
+        asset: candidate.asset,
+        ...(candidate.audience === undefined
+          ? {}
+          : { audience: structuredClone(candidate.audience) }),
+        imageSlot: candidate.imageSlot,
+        previewUrl: previewUrl(candidate.asset.assetId),
+        reviewLocked: candidate.reviewLocked,
+        selectedForSlot: candidate.selectedForSlot,
       })),
     };
   }
@@ -197,6 +216,7 @@ export class DailyImageAssetService {
     readonly draftId: string;
     readonly expectedDraftRevision: number;
     readonly idempotencyKey: string;
+    readonly audience?: ImageAudience;
     readonly imageSlot: components["schemas"]["DailyImageSlot"] | null;
     readonly metadata: ImageAssetUploadMetadata;
     readonly materializeImmediateVisual?: boolean;
@@ -226,11 +246,14 @@ export class DailyImageAssetService {
         : { code: "invalid", kind: "file_error" };
     }
     const imageSlot = input.imageSlot ?? null;
+    const audience = input.audience;
     const reason = input.reason ?? DEFAULT_UPLOAD_SELECTION_REASON;
+    const audienceHash = audience === undefined ? {} : { audience };
     const requestHash = hash({
       draftId: input.draftId,
       expectedDraftRevision: input.expectedDraftRevision,
       imageSlot,
+      ...audienceHash,
       metadata: input.metadata,
       materializeImmediateVisual: input.materializeImmediateVisual ?? false,
       reason,
@@ -240,6 +263,7 @@ export class DailyImageAssetService {
       draftId: input.draftId,
       expectedDraftRevision: input.expectedDraftRevision,
       imageSlot,
+      ...audienceHash,
       metadata: input.metadata,
       sha256: inspected.sha256,
     });
@@ -262,6 +286,7 @@ export class DailyImageAssetService {
           prior.requestHash === requestHash ||
           (input.reason === undefined && prior.requestHash === legacyReasonlessRequestHash) ||
           (input.reason === undefined &&
+            audience === undefined &&
             imageSlot === null &&
             prior.requestHash === legacyNullSlotRequestHash);
         return matchingRequest && response !== null
@@ -304,6 +329,7 @@ export class DailyImageAssetService {
         draftId: input.draftId,
         fortuneDate: storedDraft.draft.fortuneDate,
         imageSlot,
+        ...(audience === undefined ? {} : { audience: structuredClone(audience) }),
         reviewLocked: false,
         selectionSource: null,
         selectedForSlot: false,
@@ -313,6 +339,7 @@ export class DailyImageAssetService {
       const draftRevision = storedDraft.draft.draftRevision + 1;
       const result: DraftImageAssetResult = {
         asset: asset.asset,
+        ...(audience === undefined ? {} : { audience: structuredClone(audience) }),
         draftId: input.draftId,
         draftRevision,
         fortuneDate: storedDraft.draft.fortuneDate,
@@ -327,6 +354,7 @@ export class DailyImageAssetService {
           actorId: input.actorId,
           assetId,
           draftId: input.draftId,
+          ...(audience === undefined ? {} : { audience: structuredClone(audience) }),
           imageSlot,
           reason,
           requestId: input.requestId,
@@ -365,6 +393,7 @@ export class DailyImageAssetService {
     readonly draftId: string;
     readonly expectedDraftRevision: number;
     readonly idempotencyKey: string;
+    readonly audience?: ImageAudience;
     readonly imageSlot: components["schemas"]["DailyImageSlot"];
     readonly materializeImmediateVisual?: boolean;
     readonly reason: string;
@@ -382,6 +411,7 @@ export class DailyImageAssetService {
       assetId: input.assetId,
       draftId: input.draftId,
       expectedDraftRevision: input.expectedDraftRevision,
+      ...(input.audience === undefined ? {} : { audience: input.audience }),
       imageSlot: input.imageSlot,
       materializeImmediateVisual: input.materializeImmediateVisual ?? false,
       reason: input.reason,
@@ -412,7 +442,11 @@ export class DailyImageAssetService {
         input.draftId,
         input.assetId,
       );
-      if (candidate === null || candidate.imageSlot !== input.imageSlot) {
+      if (
+        candidate === null ||
+        candidate.imageSlot !== input.imageSlot ||
+        !sameAudience(candidate.audience, input.audience)
+      ) {
         return { kind: "not_found" } as const;
       }
       const now = this.clock.now().toISOString();
@@ -421,6 +455,7 @@ export class DailyImageAssetService {
       await transaction.selectDraftImageAssetForSlot({
         actorId: input.actorId,
         assetId: input.assetId,
+        ...(input.audience === undefined ? {} : { audience: structuredClone(input.audience) }),
         draftId: input.draftId,
         imageSlot: input.imageSlot,
         reason: input.reason,
@@ -450,6 +485,9 @@ export class DailyImageAssetService {
       }
       const result: DraftImageAssetResult = {
         asset: candidate.asset,
+        ...(candidate.audience === undefined
+          ? {}
+          : { audience: structuredClone(candidate.audience) }),
         draftId: input.draftId,
         draftRevision,
         fortuneDate: storedDraft.draft.fortuneDate,
@@ -596,12 +634,23 @@ export class DailyImageAssetService {
     return bytes === null ? null : { bytes, mediaType: candidate.asset.mediaType };
   }
 
-  async readPublicAssetBinary(assetId: string): Promise<{
+  async readPublicAssetBinary(
+    assetId: string,
+    variant?: ImagePreviewVariant,
+  ): Promise<{
     readonly bytes: Buffer;
     readonly mediaType: StoredDraftImageAsset["asset"]["mediaType"];
   } | null> {
     const candidate = await this.store.readPublicImageAsset(assetId);
     if (candidate === null) return null;
+    if (variant && this.previews) {
+      const bytes = await readImagePreview(this.previews, candidate.asset.sha256, variant);
+      if (bytes) {
+        // A private prepared file is not permission to deliver a now-withdrawn image.
+        if (!(await this.store.readPublicImageAsset(assetId))) return null;
+        return { bytes, mediaType: "image/jpeg" };
+      }
+    }
     const bytes = await this.binaryStore.read(candidate.storageKey);
     return bytes === null ? null : { bytes, mediaType: candidate.asset.mediaType };
   }
@@ -658,6 +707,8 @@ export class DailyImageAssetService {
       }
       const version = await transaction.findVersion(input.contentVersion);
       if (version === null) return { kind: "not_found" } as const;
+      if (!(await transaction.lockImageAssetWithdrawal(input.assetId)))
+        return { kind: "not_found" } as const;
       const projection = await transaction.getOrCreateProjectionForUpdate(version.fortuneDate);
       if (projection.revision !== input.expectedLifecycleRevision) {
         return { currentRevision: projection.revision, kind: "revision_mismatch" } as const;
@@ -669,7 +720,6 @@ export class DailyImageAssetService {
       if (current === null || !current.assets.some((asset) => asset.assetId === input.assetId)) {
         return { kind: "not_found" } as const;
       }
-      await transaction.lockImageAssetWithdrawal(input.assetId);
       const globallyWithdrawn = new Set(
         await transaction.listGloballyWithdrawnAssetIds(
           current.assets.map((asset) => asset.assetId),
@@ -683,86 +733,48 @@ export class DailyImageAssetService {
         otherActiveImageSets.some(
           (imageSet) =>
             !imageSet.withdrawalEvents.some((event) => event.assetId === input.assetId) &&
-            !requiredSlotsRemainAvailableAfterWithdrawal(imageSet, input.assetId),
+            !requiredSlotsRemainAvailableAfterWithdrawal(
+              imageSet,
+              current.assets.find((asset) => asset.assetId === input.assetId)!.sha256,
+            ),
         )
       ) {
         return { kind: "active_version_asset_reference" } as const;
       }
-      const withdrawn = new Set(current.withdrawalEvents.map((event) => event.assetId));
-      if (withdrawn.has(input.assetId)) return { kind: "invalid_state" } as const;
-      const assets = new Map(current.assets.map((asset) => [asset.assetId, asset]));
+      const projected = projectDailyImageSet(current, [
+        {
+          assetId: input.assetId,
+          auditEventId: "prospective-withdrawal",
+          withdrawalEventId: "prospective-withdrawal",
+          withdrawnAt: "9999-12-31T23:59:59.999Z",
+          reason: input.reason,
+        },
+      ]);
+      if (
+        projection.activeContentVersion === input.contentVersion &&
+        projected.slots.some(
+          (slot) => slot.imageSlot !== "optional" && slot.deliveryStatus === "unavailable",
+        )
+      )
+        return { kind: "withdrawal_blocked" } as const;
+      const slots = projected.slots;
       let deliveryAction: ImageAssetWithdrawalResult["deliveryAction"] = "no_public_change";
-      let blocked = false;
-      const slots: StoredDailyImageSet["slots"] = current.slots.map((slot) => {
-        let next = {
-          ...slot,
-          servedDetailAssetIds: [...slot.servedDetailAssetIds],
-        } as StoredDailyImageSet["slots"][number];
-        if (slot.servedCoverAssetId === input.assetId && slot.coverAssetId !== input.assetId) {
-          if (slot.imageSlot === "optional") {
-            next = {
-              ...next,
-              deliveryStatus: "omitted",
-              imageSlot: "optional",
-              servedCoverAssetId: null,
-            } as StoredDailyImageSet["slots"][number];
+      for (const slot of slots) {
+        const previous = current.slots.find(
+          (item) => item.imageSlot === slot.imageSlot && sameAudience(item.audience, slot.audience),
+        );
+        if (previous === undefined) continue;
+        if (slot.servedCoverAssetId !== previous.servedCoverAssetId) {
+          if (slot.deliveryStatus === "fallback") deliveryAction = "fallback_activated";
+          else if (slot.deliveryStatus === "omitted" && deliveryAction !== "fallback_activated")
             deliveryAction = "optional_omitted";
-          } else if (projection.activeContentVersion !== input.contentVersion) {
-            next = {
-              ...next,
-              deliveryStatus: "unavailable",
-              servedCoverAssetId: null,
-            } as StoredDailyImageSet["slots"][number];
-          } else {
-            blocked = true;
-          }
         }
-        if (slot.coverAssetId === input.assetId && slot.servedCoverAssetId === input.assetId) {
-          if (slot.imageSlot === "optional") {
-            next = {
-              ...next,
-              deliveryStatus: "omitted",
-              imageSlot: "optional",
-              servedCoverAssetId: null,
-            } as StoredDailyImageSet["slots"][number];
-            deliveryAction = "optional_omitted";
-          } else {
-            const fallback =
-              slot.fallbackAssetId === null ? undefined : assets.get(slot.fallbackAssetId);
-            if (
-              slot.fallbackAssetId === null ||
-              withdrawn.has(slot.fallbackAssetId) ||
-              globallyWithdrawn.has(slot.fallbackAssetId) ||
-              !isPublicationCandidateAdminImageAsset(fallback)
-            ) {
-              if (projection.activeContentVersion === input.contentVersion) {
-                blocked = true;
-              } else {
-                next = {
-                  ...next,
-                  deliveryStatus: "unavailable",
-                  servedCoverAssetId: null,
-                } as StoredDailyImageSet["slots"][number];
-              }
-            } else {
-              next = {
-                ...next,
-                deliveryStatus: "fallback",
-                servedCoverAssetId: slot.fallbackAssetId,
-              } as StoredDailyImageSet["slots"][number];
-              deliveryAction = "fallback_activated";
-            }
-          }
-        }
-        if (slot.servedDetailAssetIds.includes(input.assetId)) {
-          next.servedDetailAssetIds = slot.servedDetailAssetIds.filter(
-            (assetId) => assetId !== input.assetId,
-          );
-          if (deliveryAction === "no_public_change") deliveryAction = "detail_omitted";
-        }
-        return next;
-      });
-      if (blocked) return { kind: "withdrawal_blocked" } as const;
+        if (
+          deliveryAction === "no_public_change" &&
+          slot.servedDetailAssetIds.length < previous.servedDetailAssetIds.length
+        )
+          deliveryAction = "detail_omitted";
+      }
 
       const now = this.clock.now().toISOString();
       const lifecycleRevision = projection.revision + 1;
@@ -774,12 +786,7 @@ export class DailyImageAssetService {
         withdrawalEventId: this.identifiers.nextWithdrawalEventId(),
         withdrawnAt: now,
       };
-      const dailyImageSet = {
-        ...current,
-        lifecycleRevision,
-        slots,
-        withdrawalEvents: [...current.withdrawalEvents, event],
-      };
+      const dailyImageSet = projectDailyImageSet({ ...current, lifecycleRevision, slots }, [event]);
       if (!isAdminDailyImageSet(dailyImageSet)) return { kind: "withdrawal_blocked" } as const;
       const result: ImageAssetWithdrawalResult = {
         assetId: input.assetId,
@@ -810,14 +817,14 @@ export class DailyImageAssetService {
         event,
       });
       await transaction.updateProjection({ ...projection, revision: lifecycleRevision });
-      await transaction.insertCachePurgeIntent({
-        assetId: input.assetId,
-        contentVersion: input.contentVersion,
-        createdAt: now,
-        fortuneDate: version.fortuneDate,
-        purgeIntentId: this.identifiers.nextCachePurgeIntentId(),
-        requestId: input.requestId,
-      });
+      for (const reference of await transaction.listImageAssetReferences(input.assetId)) {
+        await transaction.insertCachePurgeIntent({
+          ...reference,
+          createdAt: now,
+          purgeIntentId: this.identifiers.nextCachePurgeIntentId(),
+          requestId: input.requestId,
+        });
+      }
       await transaction.insertIdempotency({
         idempotencyKey: input.idempotencyKey,
         operation: "image_withdrawal",

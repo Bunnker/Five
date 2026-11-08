@@ -1,0 +1,268 @@
+.outfit-prompt-dialog {
+  width: min(1100px, calc(100vw - 40px));
+  max-width: none;
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--admin-line);
+  border-radius: 12px;
+  background: var(--admin-paper);
+  color: var(--admin-ink);
+  box-shadow: 0 20px 80px rgb(15 23 42 / 20%);
+  font-family: var(--admin-font);
+}
+.outfit-prompt-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.outfit-prompt-dialog:not([open]) {
+  display: none;
+}
+.outfit-prompt-dialog::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+.outfit-prompt-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--admin-line);
+}
+.outfit-prompt-header h2 {
+  margin: 6px 0;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.outfit-prompt-header p {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.outfit-prompt-dialog button {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  background: var(--admin-paper);
+  color: var(--admin-pine);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.outfit-prompt-dialog button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.outfit-prompt-body {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  min-height: 0;
+  overflow: auto;
+}
+.outfit-prompt-settings {
+  min-width: 0;
+  padding: 20px;
+  border-right: 1px solid var(--admin-line);
+  background: var(--admin-canvas);
+}
+.outfit-prompt-settings fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.outfit-prompt-settings legend {
+  margin-bottom: 16px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.outfit-prompt-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.outfit-prompt-field small {
+  color: var(--admin-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.outfit-prompt-field select,
+.outfit-prompt-field textarea,
+.outfit-prompt-text {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  background: var(--admin-paper);
+  color: var(--admin-ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.75;
+  box-sizing: border-box;
+}
+.outfit-prompt-field textarea {
+  resize: vertical;
+}
+.outfit-prompt-hint {
+  margin: 10px 0 16px;
+  color: var(--admin-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.outfit-prompt-colors {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.outfit-prompt-colors > div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--admin-line);
+}
+.outfit-prompt-colors dt {
+  font-weight: 650;
+}
+.outfit-prompt-colors dd {
+  margin: 2px 0 0;
+  color: var(--admin-muted);
+}
+.outfit-prompt-more {
+  border-top: 1px solid var(--admin-line);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.outfit-prompt-more summary {
+  display: list-item;
+  min-height: 44px;
+  padding: 10px 0;
+  box-sizing: border-box;
+  color: var(--admin-pine);
+  cursor: pointer;
+}
+.outfit-prompt-more a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--admin-pine);
+  overflow-wrap: anywhere;
+}
+.outfit-prompt-reference {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  margin: 12px 0;
+  cursor: pointer;
+}
+.outfit-prompt-reference input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+.outfit-prompt-output {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 24px;
+}
+.outfit-prompt-output-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.outfit-prompt-output-heading label {
+  font-size: 15px;
+  font-weight: 700;
+}
+.outfit-prompt-text {
+  flex: 1;
+  min-height: 440px;
+  resize: vertical;
+}
+.outfit-prompt-text[readonly] {
+  background: var(--admin-canvas);
+}
+.outfit-prompt-missing,
+.outfit-prompt-reset {
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  background: var(--admin-canvas);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.outfit-prompt-reset button {
+  margin: 0 8px 4px 0;
+}
+.outfit-prompt-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--admin-line);
+  background: var(--admin-paper);
+}
+.outfit-prompt-footer p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.outfit-prompt-dialog .outfit-prompt-copy {
+  border-color: var(--admin-pine);
+  background: var(--admin-pine);
+  color: white;
+}
+.outfit-prompt-dialog :is(button, select, textarea, input, summary, a):focus-visible {
+  outline: 2px solid var(--admin-pine);
+  outline-offset: 3px;
+}
+@media (max-width: 700px) {
+  .outfit-prompt-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 8px;
+  }
+  .outfit-prompt-header {
+    padding: 14px;
+    gap: 10px;
+  }
+  .outfit-prompt-header h2 {
+    font-size: 17px;
+  }
+  .outfit-prompt-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .outfit-prompt-settings {
+    padding: 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--admin-line);
+  }
+  .outfit-prompt-output {
+    padding: 16px;
+  }
+  .outfit-prompt-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 12px 14px;
+    gap: 8px;
+  }
+  .outfit-prompt-footer p {
+    grid-column: 1 / -1;
+  }
+}

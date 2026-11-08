@@ -8,6 +8,7 @@ import { isFortuneDate, isOpaquePublicValue } from "./public-route-params";
 type ErrorCode = components["schemas"]["ErrorCode"];
 type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
 type LookDetailResponse = components["schemas"]["LookDetailResponse"];
+type UserAudience = components["schemas"]["UserAudience"];
 
 export const LOOK_DETAIL_READER = Symbol("LOOK_DETAIL_READER");
 
@@ -38,6 +39,11 @@ function errorEnvelope(
   };
 }
 
+function parseAudience(value: unknown): UserAudience | undefined | null {
+  if (value === undefined) return undefined;
+  return value === "all" || value === "women" || value === "men" ? value : null;
+}
+
 @Controller("api/v1")
 export class LookDetailController {
   constructor(
@@ -52,6 +58,7 @@ export class LookDetailController {
     @Query("expectedContentVersion") expectedContentVersion: unknown,
     @Headers("x-request-id") incomingRequestId: string | undefined,
     @Res({ passthrough: true }) reply: LookDetailHttpReply,
+    @Query("audience") audienceInput?: unknown,
   ): Promise<ErrorEnvelope | LookDetailResponse> {
     const requestId = resolveHttpRequestId(incomingRequestId);
     reply.header("Cache-Control", "no-store");
@@ -75,10 +82,19 @@ export class LookDetailController {
       });
     }
 
+    const audience = parseAudience(audienceInput);
+    if (audience === null) {
+      reply.status(400);
+      return errorEnvelope("INVALID_ARGUMENT", "穿搭频道无效。", requestId, false, {
+        field: "audience",
+      });
+    }
+
     const result = await this.lookDetailReader.read({
       expectedContentVersion,
       fortuneDate,
       lookId,
+      ...(audience === undefined ? {} : { audience }),
     });
 
     if (result.kind === "version_changed") {

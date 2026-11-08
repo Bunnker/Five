@@ -1,0 +1,4 @@
+<view class="page"><jido-scene visual="creek" paused="{{!running}}" /><jido-nav title="静静呼吸" back />
+  <scroll-view class="scroll" scroll-y><view class="body breathe-body"><text class="eyebrow">跟随自己的节奏</text><text class="copy">不必用力，自然地呼吸。</text><view class="breath-space {{!running ? 'paused' : ''}}"><view class="breath-ring outer" /><view class="breath-ring inner" /><text class="phase">{{running ? phase : '歇一歇'}}</text></view><text class="breath-hint">觉得不舒服时，随时恢复自然呼吸。</text><text class="duration">{{elapsed}}</text></view></scroll-view>
+  <view class="footer"><button class="text-button sound-toggle" bindtap="toggleSound">{{soundOn ? '关掉环境声' : '听一点环境声'}}</button><text wx:if="{{soundError}}" class="error sound-error">{{soundError}}</text><view class="row"><button class="text-button" bindtap="toggle">{{running ? '暂停' : '继续呼吸'}}</button><button class="pill small" bindtap="finish">先到这里</button></view></view>
+</view>

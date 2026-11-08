@@ -1,13 +1,12 @@
 import { headers } from "next/headers";
 
 import { ColorSwatch } from "../../components/visual-foundation";
-import { PublicContentBoundaryGuard } from "../../components/public-content-boundary-guard";
 import { toBasisGuideData, type BasisTierData } from "../../lib/basis-guide";
 import { reviewedColorPalette } from "../../lib/color-palette";
-import { parsePublicChannelId, withPublicChannelId } from "../../lib/channel-links";
-import { loadToday } from "../../lib/today";
 import {
   resolveTodayEntry,
+  loadEntryContent,
+  entryReturnHref,
   type TodayEntrySearchParams,
   type TodayEntryResolution,
 } from "../../lib/today-entry";
@@ -61,10 +60,10 @@ function BasisTier({ tier }: { tier: BasisTierData }) {
 }
 
 function BasisNotice({
-  channelId,
   status,
+  returnHref,
 }: {
-  channelId: string | null;
+  returnHref: string;
   status: Exclude<TodayEntryResolution["status"], "ready">;
 }) {
   const notices = {
@@ -89,11 +88,8 @@ function BasisNotice({
         <p className="outfit-page__eyebrow">为什么这样排</p>
         <h1>{notice.title}</h1>
         <p>{notice.description}</p>
-        <a
-          className="outfit-page__back outfit-page__back--button"
-          href={withPublicChannelId("/", channelId)}
-        >
-          返回今日首页
+        <a className="outfit-page__back outfit-page__back--button" href={returnHref}>
+          返回当天内容
         </a>
       </section>
     </main>
@@ -102,53 +98,56 @@ function BasisNotice({
 
 export default async function BasisPage({ searchParams }: BasisPageProps) {
   const [params, requestHeaders] = await Promise.all([searchParams, headers()]);
-  const entryChannelId = parsePublicChannelId(params.channelId);
-  const today = await loadToday({ requestId: requestHeaders.get("x-request-id") });
+  const today = await loadEntryContent(params, { requestId: requestHeaders.get("x-request-id") });
   const guide = toBasisGuideData(today);
   const resolution = resolveTodayEntry(today, params, {
     contentVersion: today?.basis?.contentVersion,
   });
 
   if (resolution.status !== "ready") {
-    return <BasisNotice channelId={entryChannelId} status={resolution.status} />;
+    return <BasisNotice returnHref={entryReturnHref(params)} status={resolution.status} />;
   }
 
   if (guide === null || guide.contentVersion !== resolution.contentVersion) {
-    return <BasisNotice channelId={entryChannelId} status="unavailable" />;
+    return <BasisNotice returnHref={entryReturnHref(params)} status="unavailable" />;
   }
 
   return (
-    <PublicContentBoundaryGuard
-      effectiveTo={resolution.today.content.effectiveTo}
-      responseGeneratedAt={resolution.today.requestContext.responseGeneratedAt}
-    >
+    <>
       <main className="outfit-page basis-page">
         <article
           aria-labelledby="basis-page-title"
           className="outfit-page__sheet basis-page__sheet"
           data-content-version={resolution.contentVersion}
         >
-          <a className="outfit-page__back" href={withPublicChannelId("/", resolution.channelId)}>
+          <a className="outfit-page__back" href={entryReturnHref(params)}>
             <span aria-hidden="true">←</span>
-            返回今日首页
+            返回当天内容
           </a>
 
           <header className="outfit-page__header">
             <p className="outfit-page__eyebrow">当天公开推算依据</p>
             <h1 id="basis-page-title">为什么这样排</h1>
             <p>
-              {resolution.fortuneDate} · {guide.dayElementLabel}日
+              {resolution.fortuneDate} ·{" "}
+              {guide.colorBasis
+                ? `人工配色：${guide.colorBasis.elementLabel}`
+                : `${guide.dayElementLabel}日`}
             </p>
           </header>
 
           <p className="basis-page__source-note">
-            日期干支按固定历法规则计算；穿衣分档依据本产品采用的传统五行规则整理。
+            {guide.colorBasis
+              ? "历法结果保持系统计算，本日配色由维护者指定，以下五档按指定依据排列。"
+              : "日期干支按固定历法规则计算；穿衣分档依据本产品采用的传统五行规则整理。"}
           </p>
 
           <section aria-labelledby="basis-steps-title" className="basis-section">
             <header className="basis-section__heading">
               <p>按顺序看</p>
-              <h2 id="basis-steps-title">三步看懂当天五行</h2>
+              <h2 id="basis-steps-title">
+                {guide.colorBasis ? "从历法到本日配色" : "三步看懂当天五行"}
+              </h2>
             </header>
             <ol className="basis-steps">
               {guide.steps.map((step, index) => (
@@ -168,7 +167,11 @@ export default async function BasisPage({ searchParams }: BasisPageProps) {
 
           <section aria-labelledby="basis-tiers-title" className="basis-section">
             <header className="basis-section__heading">
-              <p>从{guide.dayElementLabel}日到穿衣建议</p>
+              <p>
+                {guide.colorBasis
+                  ? `从${guide.colorBasis.elementLabel}配色依据到穿衣建议`
+                  : `从${guide.dayElementLabel}日到穿衣建议`}
+              </p>
               <h2 id="basis-tiers-title">五档与颜色</h2>
             </header>
             <ol className="basis-tiers">
@@ -181,6 +184,6 @@ export default async function BasisPage({ searchParams }: BasisPageProps) {
           <p className="basis-page__disclaimer">{guide.basis.disclaimer}</p>
         </article>
       </main>
-    </PublicContentBoundaryGuard>
+    </>
   );
 }

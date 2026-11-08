@@ -1,3 +1,5 @@
+import { ShareCoverModule } from "../share-cover/share-cover.module";
+import { ImagePreviewModule } from "../daily-images/image-preview.module";
 import { Module } from "@nestjs/common";
 import type { Pool } from "pg";
 
@@ -25,7 +27,8 @@ import { DailyImageCandidateUploader } from "../content-production/daily-image-c
 import { openAiImageGeneratorFromEnvironment } from "../content-production/openai-image.generator";
 import { ImageCachePurgeWorker } from "../daily-images/image-cache-purge.worker";
 import { DailyImageAssetService } from "../daily-images/daily-image-asset.service";
-import { LocalBinaryImageAssetStore } from "../daily-images/local-binary-image-asset.store";
+import type { BinaryImageAssetStore } from "../daily-images/local-binary-image-asset.store";
+import { binaryImageStoreFromEnvironment } from "../storage/asset-storage.configuration";
 import {
   IMAGE_CACHE_PURGE_STORE,
   type ImageCachePurgeStore,
@@ -40,6 +43,9 @@ import { RequestContextModule } from "../request-context/request-context.module"
 import { RequestContextResolver } from "../request-context/request-context-resolver";
 import { SystemClock } from "../request-context/system-clock";
 import { ProductAnalyticsModule } from "../product-analytics/product-analytics.module";
+import { PostgresOutfitGenerationCheckpoints } from "../outfit-library/postgres-outfit-generation-checkpoints";
+
+const BINARY_IMAGE_ASSET_STORE = Symbol("BINARY_IMAGE_ASSET_STORE");
 
 const IMAGE_GENERATOR = Symbol("IMAGE_GENERATOR");
 
@@ -47,6 +53,8 @@ const IMAGE_GENERATOR = Symbol("IMAGE_GENERATOR");
   imports: [
     DatabaseModule,
     PosterModule,
+    ShareCoverModule,
+    ImagePreviewModule,
     ProductAnalyticsModule,
     PublicContentModule,
     RequestContextModule,
@@ -94,13 +102,13 @@ const IMAGE_GENERATOR = Symbol("IMAGE_GENERATOR");
         publicContentContextResolver: PublicContentContextResolver,
       ) => new ContentProductionWorker(service, resolver, publicContentContextResolver),
     },
-    { provide: LocalBinaryImageAssetStore, useFactory: () => new LocalBinaryImageAssetStore() },
+    { provide: BINARY_IMAGE_ASSET_STORE, useFactory: () => binaryImageStoreFromEnvironment() },
     {
-      inject: [PostgresContentLifecycleStore, LocalBinaryImageAssetStore, SystemClock],
+      inject: [PostgresContentLifecycleStore, BINARY_IMAGE_ASSET_STORE, SystemClock],
       provide: DailyImageAssetService,
       useFactory: (
         store: PostgresContentLifecycleStore,
-        binaryStore: LocalBinaryImageAssetStore,
+        binaryStore: BinaryImageAssetStore,
         clock: SystemClock,
       ) =>
         new DailyImageAssetService(
@@ -118,6 +126,11 @@ const IMAGE_GENERATOR = Symbol("IMAGE_GENERATOR");
         new DailyImageCandidateUploader(service, clock),
     },
     { provide: IMAGE_GENERATOR, useFactory: () => openAiImageGeneratorFromEnvironment() },
+    {
+      provide: PostgresOutfitGenerationCheckpoints,
+      inject: [DATABASE_POOL],
+      useFactory: (pool: Pool) => new PostgresOutfitGenerationCheckpoints(pool),
+    },
     {
       inject: [CONTENT_PRODUCTION_STORE, IMAGE_GENERATOR, DailyImageCandidateUploader, SystemClock],
       provide: ContentImageProductionWorker,
@@ -144,6 +157,7 @@ const IMAGE_GENERATOR = Symbol("IMAGE_GENERATOR");
         IMAGE_GENERATOR,
         DailyImageCandidateUploader,
         SystemClock,
+        PostgresOutfitGenerationCheckpoints,
       ],
       provide: DayCorrectionImageWorker,
       useFactory: (
@@ -151,7 +165,8 @@ const IMAGE_GENERATOR = Symbol("IMAGE_GENERATOR");
         generator: ReturnType<typeof openAiImageGeneratorFromEnvironment>,
         uploader: DailyImageCandidateUploader,
         clock: SystemClock,
-      ) => new DayCorrectionImageWorker(store, generator, uploader, clock),
+        checkpoints: PostgresOutfitGenerationCheckpoints,
+      ) => new DayCorrectionImageWorker(store, generator, uploader, clock, checkpoints),
     },
     {
       inject: [CONTENT_RELEASE_STORE, SystemClock],

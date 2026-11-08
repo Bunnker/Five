@@ -17,6 +17,24 @@ function publicContentContextAt(instant: string) {
 }
 
 describe("TodayCachePolicy", () => {
+  it("does not create a special noon cache boundary for future outfit dates", () => {
+    expect(
+      policy.calculate(
+        requestContextAt("2026-07-24T11:59:42.250+08:00"),
+        "2026-07-25T18:00:00+08:00",
+      ).sharedMaxAgeSeconds,
+    ).toBe(60);
+    expect(
+      policy.calculate(
+        requestContextAt("2026-07-24T11:59:59.999+08:00"),
+        "2026-07-25T18:00:00+08:00",
+      ).sharedMaxAgeSeconds,
+    ).toBe(60);
+    expect(
+      policy.calculate(requestContextAt("2026-07-24T12:00:00+08:00"), "2026-07-25T18:00:00+08:00")
+        .sharedMaxAgeSeconds,
+    ).toBe(60);
+  });
   it("cannot cache a /today response across the 18:00 public switch", () => {
     expect(
       policy.calculate(

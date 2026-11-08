@@ -70,3 +70,40 @@ export type RollbackDocumentsInvalidArgument = Assert<
 export type RollbackDocumentsResourceNotFound = Assert<
   IsEqual<operations["rollbackDailyContentDay"]["responses"][404], ResourceNotFoundResponse>
 >;
+
+export type OutfitSelectionDocumentsConflict = Assert<
+  IsEqual<
+    operations["selectDayOutfit"]["responses"][412],
+    components["responses"]["RevisionMismatch"]
+  >
+>;
+export type OutfitSelectionDocumentsIneligible = Assert<
+  IsEqual<
+    operations["selectDayOutfit"]["responses"][422],
+    components["responses"]["OutfitNotEligible"]
+  >
+>;
+export type OutfitSelectionPendingUsesSameResult = Assert<
+  IsEqual<
+    operations["selectDayOutfit"]["responses"][202]["content"]["application/json"],
+    operations["selectDayOutfit"]["responses"][200]["content"]["application/json"]
+  >
+>;
+export type OutfitSelectionRequiresExistingGuards = Assert<
+  IsEqual<
+    Extract<
+      keyof NonNullable<operations["selectDayOutfit"]["parameters"]["header"]>,
+      "If-Match" | "Idempotency-Key" | "X-CSRF-Token"
+    >,
+    "If-Match" | "Idempotency-Key" | "X-CSRF-Token"
+  >
+>;
+export type PublicLookKeepsLibraryMetadataPrivate = Assert<
+  IsEqual<
+    Extract<
+      keyof components["schemas"]["PublicLook"],
+      "planVersion" | "templateVersion" | "profileRevision" | "reservedDates"
+    >,
+    never
+  >
+>;

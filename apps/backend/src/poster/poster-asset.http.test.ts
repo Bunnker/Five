@@ -9,6 +9,7 @@ import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { PosterJobService } from "./poster-job.service";
 import { PosterAssetController } from "./poster-asset.controller";
 import { LocalPosterAssetStore, POSTER_ASSET_STORE } from "./poster-asset.store";
 
@@ -29,7 +30,10 @@ describe("local poster asset HTTP adapter", () => {
 
     @Module({
       controllers: [PosterAssetController],
-      providers: [{ provide: POSTER_ASSET_STORE, useValue: store }],
+      providers: [
+        { provide: POSTER_ASSET_STORE, useValue: store },
+        { provide: PosterJobService, useValue: { assetIsCurrent: async () => true } },
+      ],
     })
     class PosterAssetHttpTestModule {}
 
@@ -57,7 +61,7 @@ describe("local poster asset HTTP adapter", () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers["content-type"]).toBe("image/png");
     expect(response.headers["content-disposition"]).toBe('inline; filename="poster-job-01.png"');
-    expect(response.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.rawPayload).toEqual(PNG_BYTES);
     await expect(store.listKeys()).resolves.toEqual(["poster-job-01.png"]);
     await store.delete("poster-job-01.png");
@@ -77,7 +81,7 @@ describe("local poster asset HTTP adapter", () => {
     expect(response.headers["content-disposition"]).toBe(
       'inline; filename="poster-job-legacy.svg"',
     );
-    expect(response.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.rawPayload).toEqual(SVG_BYTES);
     await store.delete("poster-job-legacy.svg");
   });

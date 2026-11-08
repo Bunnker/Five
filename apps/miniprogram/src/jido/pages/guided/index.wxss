@@ -1,0 +1,6 @@
+@import "../../styles.wxss";
+.guided-body { text-align: center; padding-top: 72rpx; }
+.guided-body .title { margin-top: 48rpx; font-size: 32px; }
+.guided-note { display: block; margin-top: 56rpx; color: #b4bfc5; font-size: 14px; line-height: 2; white-space: pre-wrap; }
+.step-copy { display: block; margin-top: 44rpx; color: #e6e0d4; font-family: "Songti SC", serif; font-size: 21px; line-height: 2.2; letter-spacing: 1rpx; }
+.dots { display: flex; justify-content: center; gap: 20rpx; margin-top: 56rpx; }.dot { width: 8rpx; height: 8rpx; border-radius: 50%; background: #778d9e; }.dot.active { background: #d7bc8d; }

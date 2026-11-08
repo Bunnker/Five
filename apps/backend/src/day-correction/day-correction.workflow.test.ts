@@ -396,7 +396,7 @@ describe("DayCorrectionWorkflow", () => {
     expect(drafts).toHaveLength(1);
   });
 
-  it("uses one request context to submit and immediately replace the current fortuneDate", async () => {
+  it("saves and immediately replaces the current date without changing its algorithm context", async () => {
     const correction = {
       appliedAction: null,
       applyDraftRevision: null,
@@ -419,7 +419,6 @@ describe("DayCorrectionWorkflow", () => {
       updatedAt: "2026-08-06T10:00:00.000Z",
     };
     const store = new InMemoryDayCorrectionStore([correction]);
-    let contextCalls = 0;
     let submitKey = "";
     let publishKey = "";
     const action = {
@@ -484,7 +483,6 @@ describe("DayCorrectionWorkflow", () => {
       content,
       {
         resolve: () => {
-          contextCalls += 1;
           return {
             civilDate: "2026-08-06",
             crossedDayBoundary: true,
@@ -509,7 +507,6 @@ describe("DayCorrectionWorkflow", () => {
         requestId: "correction-apply-current",
       }),
     ).resolves.toMatchObject({ action, kind: "applied", mode: "immediate" });
-    expect(contextCalls).toBe(1);
     expect(submitKey).toMatch(/^correction\.submit\.[0-9a-f]{64}$/u);
     expect(publishKey).toMatch(/^correction\.publish\.[0-9a-f]{64}$/u);
     expect(publishKey).not.toBe(submitKey);
@@ -561,7 +558,7 @@ describe("DayCorrectionWorkflow", () => {
     ).resolves.toEqual({ kind: "idempotency_conflict" });
   });
 
-  it("redecides a 17:59:59 scheduled correction as immediate when submission completes at 18:00", async () => {
+  it("saves immediately even when preparation crosses the homepage date boundary", async () => {
     const correction = {
       appliedAction: null,
       applyDraftRevision: null,
@@ -672,13 +669,12 @@ describe("DayCorrectionWorkflow", () => {
       kind: "applied",
       mode: "immediate",
     });
-    expect(contextCalls).toBe(2);
     expect(submitCalls).toBe(1);
     expect(scheduleCalls).toBe(0);
     expect(publishCalls).toBe(1);
     await expect(store.findById(correction.correctionId)).resolves.toMatchObject({
       applyMode: "immediate",
-      correctionRevision: 5,
+      correctionRevision: 4,
       scheduledEffectiveFrom: null,
       status: "applied",
     });
@@ -689,7 +685,7 @@ describe("DayCorrectionWorkflow", () => {
     expect(publishCalls).toBe(1);
   });
 
-  it("safely retries as immediate when 18:00 arrives inside the schedule attempt", async () => {
+  it("does not create a new schedule while saving at the homepage boundary", async () => {
     const correction = {
       appliedAction: null,
       applyDraftRevision: null,
@@ -786,12 +782,11 @@ describe("DayCorrectionWorkflow", () => {
         requestId: "correction-schedule-boundary",
       }),
     ).resolves.toMatchObject({ action, kind: "applied", mode: "immediate" });
-    expect(contextCalls).toBe(3);
-    expect(scheduleCalls).toBe(1);
+    expect(scheduleCalls).toBe(0);
     expect(publishCalls).toBe(1);
     await expect(store.findById(correction.correctionId)).resolves.toMatchObject({
       applyMode: "immediate",
-      correctionRevision: 5,
+      correctionRevision: 4,
       scheduledEffectiveFrom: null,
       status: "applied",
     });
@@ -820,7 +815,6 @@ describe("DayCorrectionWorkflow", () => {
       updatedAt: "2026-08-06T10:00:00.000Z",
     };
     const store = new InMemoryDayCorrectionStore([correction]);
-    let contextCalls = 0;
     let submitCalls = 0;
     const publishKeys: string[] = [];
     const action = {
@@ -865,7 +859,6 @@ describe("DayCorrectionWorkflow", () => {
     } as unknown as DayCorrectionContentPort;
     const workflow = new DayCorrectionWorkflow(store, content, {
       resolve: () => {
-        contextCalls += 1;
         return {
           civilDate: "2026-08-06",
           crossedDayBoundary: true,
@@ -896,7 +889,6 @@ describe("DayCorrectionWorkflow", () => {
       workflow.apply({ ...applyInput, requestId: "correction-resume-retry" }),
     ).resolves.toMatchObject({ action, kind: "applied", mode: "immediate" });
     expect(submitCalls).toBe(1);
-    expect(contextCalls).toBe(1);
     expect(publishKeys).toHaveLength(2);
     expect(publishKeys[1]).toBe(publishKeys[0]);
   });
@@ -1020,7 +1012,6 @@ describe("DayCorrectionWorkflow", () => {
       updatedAt: "2026-08-06T10:00:00.000Z",
     };
     const store = new InMemoryDayCorrectionStore([correction]);
-    let contextCalls = 0;
     let submitCalls = 0;
     const action = {
       activeContentVersion: "content-after-crash",
@@ -1061,7 +1052,6 @@ describe("DayCorrectionWorkflow", () => {
     } as unknown as DayCorrectionContentPort;
     const workflow = new DayCorrectionWorkflow(store, content, {
       resolve: () => {
-        contextCalls += 1;
         return {
           civilDate: "2026-08-06",
           crossedDayBoundary: true,
@@ -1094,7 +1084,6 @@ describe("DayCorrectionWorkflow", () => {
         requestId: "correction-submit-crash-retry",
       }),
     ).resolves.toMatchObject({ action, kind: "applied", mode: "immediate" });
-    expect(contextCalls).toBe(1);
     expect(submitCalls).toBe(2);
   });
 
@@ -1881,91 +1870,91 @@ describe("DayCorrectionWorkflow", () => {
     expect(captured).toHaveLength(4);
   });
 
-  it("schedules a future correction at the public 18:00 effectiveFrom", async () => {
-    const correction = {
-      appliedAction: null,
-      applyDraftRevision: null,
-      applyIdempotencyKeyHash: null,
-      applyRequestHash: null,
-      applyMode: null,
-      applyStartedRevision: null,
-      baselineActiveContentVersion: null,
-      baselineLifecycleRevision: 2,
-      correctionId: "correction-future",
-      correctionRevision: 1,
-      createdAt: "2026-08-06T10:00:00.000Z",
-      draftId: "draft-future",
-      fortuneDate: "2026-08-08",
-      scheduledEffectiveFrom: null,
-      sourceContentVersion: null,
-      status: "open" as const,
-      submittedContentVersion: null,
-      submittedLifecycleRevision: null,
-      updatedAt: "2026-08-06T10:00:00.000Z",
-    };
-    const action = {
-      activeContentVersion: null,
-      auditEventId: "audit-future",
-      contentVersion: "content-future",
-      fortuneDate: correction.fortuneDate,
-      lifecycleRevision: 4,
-      state: "scheduled" as const,
-      transitions: [
-        {
-          contentVersion: "content-future",
-          fromState: "approved" as const,
-          toState: "scheduled" as const,
-        },
-      ],
-    };
-    let scheduledEffectiveFrom = "";
-    const content = {
-      readDraft: async () => workingDraft(correction, 5),
-      publish: async () => {
-        throw new Error("Future correction must not publish immediately");
-      },
-      schedule: async (input: { effectiveFrom: string }) => {
-        scheduledEffectiveFrom = input.effectiveFrom;
-        return { action, kind: "applied" as const };
-      },
-      submitCorrectionDraft: async () => ({
-        kind: "submitted" as const,
-        result: {
-          contentVersion: "content-future",
-          draftId: correction.draftId,
-          lifecycleRevision: 3,
-          state: "approved" as const,
-        },
-      }),
-    } as unknown as DayCorrectionContentPort;
-    const workflow = new DayCorrectionWorkflow(
-      new InMemoryDayCorrectionStore([correction]),
-      content,
-      {
-        resolve: () => ({
-          civilDate: "2026-08-06",
-          crossedDayBoundary: false,
-          dayBoundary: "23:00",
-          fortuneDate: "2026-08-06",
-          responseGeneratedAt: "2026-08-06T18:00:00+08:00",
-          shichen: "酉",
-          timezone: "Asia/Shanghai",
+  it.each(["2026-08-08", "2026-08-06"])(
+    "saves another calendar date immediately: %s",
+    async (date) => {
+      const correction = {
+        appliedAction: null,
+        applyDraftRevision: null,
+        applyIdempotencyKeyHash: null,
+        applyRequestHash: null,
+        applyMode: null,
+        applyStartedRevision: null,
+        baselineActiveContentVersion: null,
+        baselineLifecycleRevision: 2,
+        correctionId: "correction-future",
+        correctionRevision: 1,
+        createdAt: "2026-08-06T10:00:00.000Z",
+        draftId: "draft-future",
+        fortuneDate: date,
+        scheduledEffectiveFrom: null,
+        sourceContentVersion: null,
+        status: "open" as const,
+        submittedContentVersion: null,
+        submittedLifecycleRevision: null,
+        updatedAt: "2026-08-06T10:00:00.000Z",
+      };
+      const action = {
+        activeContentVersion: "content-future",
+        auditEventId: "audit-future",
+        contentVersion: "content-future",
+        fortuneDate: correction.fortuneDate,
+        lifecycleRevision: 4,
+        state: "published" as const,
+        transitions: [
+          {
+            contentVersion: "content-future",
+            fromState: "approved" as const,
+            toState: "published" as const,
+          },
+        ],
+      };
+      const schedule = vi.fn(async () => {
+        throw new Error("Save must not create a schedule");
+      });
+      const content = {
+        readDraft: async () => workingDraft(correction, 5),
+        publish: async () => ({ action, kind: "applied" as const }),
+        schedule,
+        submitCorrectionDraft: async () => ({
+          kind: "submitted" as const,
+          result: {
+            contentVersion: "content-future",
+            draftId: correction.draftId,
+            lifecycleRevision: 3,
+            state: "approved" as const,
+          },
         }),
-      },
-    );
+      } as unknown as DayCorrectionContentPort;
+      const workflow = new DayCorrectionWorkflow(
+        new InMemoryDayCorrectionStore([correction]),
+        content,
+        {
+          resolve: () => ({
+            civilDate: "2026-08-06",
+            crossedDayBoundary: false,
+            dayBoundary: "23:00",
+            fortuneDate: "2026-08-06",
+            responseGeneratedAt: "2026-08-06T18:00:00+08:00",
+            shichen: "酉",
+            timezone: "Asia/Shanghai",
+          }),
+        },
+      );
 
-    await expect(
-      workflow.apply({
-        actorId: "admin-1",
-        correctionId: correction.correctionId,
-        expectedRevision: { correctionRevision: 1, draftRevision: 5 },
-        idempotencyKey: "external-correction-future-0001",
-        reason: "修正未来日期穿搭说明。",
-        requestId: "correction-apply-future",
-      }),
-    ).resolves.toMatchObject({ action, kind: "applied", mode: "scheduled" });
-    expect(scheduledEffectiveFrom).toBe("2026-08-07T18:00:00+08:00");
-  });
+      await expect(
+        workflow.apply({
+          actorId: "admin-1",
+          correctionId: correction.correctionId,
+          expectedRevision: { correctionRevision: 1, draftRevision: 5 },
+          idempotencyKey: "external-correction-future-0001",
+          reason: "修正未来日期穿搭说明。",
+          requestId: "correction-apply-future",
+        }),
+      ).resolves.toMatchObject({ action, kind: "applied", mode: "immediate" });
+      expect(schedule).not.toHaveBeenCalled();
+    },
+  );
 
   it("replaces an existing future schedule without conflicting with active or lifecycle preconditions", async () => {
     const fortuneDate = "2026-08-08";
@@ -1998,6 +1987,7 @@ describe("DayCorrectionWorkflow", () => {
       scheduledContentVersion: "content-scheduled-old",
       scheduledEffectiveFrom: effectiveFrom,
     });
+    releaseStore.seedVersion(version("content-active", "published"));
     releaseStore.seedVersion(version("content-scheduled-old", "scheduled"));
     releaseStore.seedVersion(version("content-scheduled-new", "approved"));
     const release = new ContentReleaseService(
@@ -2028,9 +2018,7 @@ describe("DayCorrectionWorkflow", () => {
       updatedAt: "2026-08-06T08:00:00.000Z",
     };
     const content = {
-      publish: async () => {
-        throw new Error("Future correction must not publish immediately");
-      },
+      publish: (input: Parameters<ContentReleaseService["publish"]>[0]) => release.publish(input),
       readDraft: async () => workingDraft(correction, 2),
       schedule: (input: Parameters<ContentReleaseService["schedule"]>[0]) =>
         release.schedule(input),
@@ -2071,79 +2059,23 @@ describe("DayCorrectionWorkflow", () => {
       }),
     ).resolves.toMatchObject({
       action: {
-        activeContentVersion: "content-active",
+        activeContentVersion: "content-scheduled-new",
         lifecycleRevision: 14,
-        state: "scheduled",
-        transitions: [
-          {
-            contentVersion: "content-scheduled-old",
-            fromState: "scheduled",
-            toState: "approved",
-          },
-          {
-            contentVersion: "content-scheduled-new",
-            fromState: "approved",
-            toState: "scheduled",
-          },
-        ],
+        state: "published",
       },
       kind: "applied",
-      mode: "scheduled",
+      mode: "immediate",
     });
     await expect(releaseStore.readProjection(fortuneDate)).resolves.toMatchObject({
-      activeContentVersion: "content-active",
+      activeContentVersion: "content-scheduled-new",
       lifecycleRevision: 14,
-      scheduleSlotRevision: 5,
-      scheduledContentVersion: "content-scheduled-new",
+      scheduledContentVersion: null,
     });
-  });
-
-  it("rejects a past fortuneDate before submission", async () => {
-    const store = new InMemoryDayCorrectionStore([
-      {
-        appliedAction: null,
-        applyDraftRevision: null,
-        applyIdempotencyKeyHash: null,
-        applyRequestHash: null,
-        applyMode: null,
-        applyStartedRevision: null,
-        baselineActiveContentVersion: "content-past",
-        baselineLifecycleRevision: 4,
-        correctionId: "correction-past",
-        correctionRevision: 1,
-        createdAt: "2026-08-06T10:00:00.000Z",
-        draftId: "draft-past",
-        fortuneDate: "2026-08-06",
-        scheduledEffectiveFrom: null,
-        sourceContentVersion: "content-past",
-        status: "open",
-        submittedContentVersion: null,
-        submittedLifecycleRevision: null,
-        updatedAt: "2026-08-06T10:00:00.000Z",
-      },
-    ]);
-    const workflow = new DayCorrectionWorkflow(store, unusedContentPort(), {
-      resolve: () => ({
-        civilDate: "2026-08-07",
-        crossedDayBoundary: false,
-        dayBoundary: "23:00",
-        fortuneDate: "2026-08-07",
-        responseGeneratedAt: "2026-08-07T12:00:00+08:00",
-        shichen: "午",
-        timezone: "Asia/Shanghai",
-      }),
+    await expect(releaseStore.readVersion("content-active")).resolves.toMatchObject({
+      state: "superseded",
     });
-
-    await expect(
-      workflow.apply({
-        actorId: "admin-1",
-        correctionId: "correction-past",
-        expectedRevision: { correctionRevision: 1, draftRevision: 2 },
-        idempotencyKey: "external-correction-past-0001",
-        reason: "过去日期不应应用。",
-        requestId: "correction-apply-past",
-      }),
-    ).resolves.toEqual({ kind: "past_date" });
-    await expect(store.findById("correction-past")).resolves.toMatchObject({ status: "open" });
+    await expect(releaseStore.readVersion("content-scheduled-old")).resolves.toMatchObject({
+      state: "approved",
+    });
   });
 });

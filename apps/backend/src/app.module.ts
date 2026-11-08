@@ -1,3 +1,6 @@
+import { ShareCoverModule } from "./share-cover/share-cover.module";
+import { FavoritesModule } from "./favorites/favorites.module";
+import { UserOperationsModule } from "./user-operations/user-operations.module";
 import { Module } from "@nestjs/common";
 
 import { AdminHttpModule } from "./admin-http/admin-http.module";
@@ -8,17 +11,22 @@ import { PosterModule } from "./poster/poster.module";
 import { ProductAnalyticsModule } from "./product-analytics/product-analytics.module";
 import { RequestContextModule } from "./request-context/request-context.module";
 import { TodayModule } from "./today/today.module";
+import { WechatAuthModule } from "./wechat-auth/wechat-auth.module";
 
 @Module({
   imports: [
+    UserOperationsModule,
+    FavoritesModule,
     AdminHttpModule,
     DatabaseModule,
     FeedbackModule,
     HealthModule,
     PosterModule,
+    ShareCoverModule,
     ProductAnalyticsModule,
     RequestContextModule,
     TodayModule,
+    WechatAuthModule,
   ],
 })
 export class AppModule {}

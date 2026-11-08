@@ -78,12 +78,14 @@ function initialImageSlot(
   look: NonNullable<DraftModules["visual_and_rights"]>["looks"][number],
   assets: ReadonlyMap<string, NonNullable<DraftModules["visual_and_rights"]>["assets"][number]>,
   rights: ReadonlySet<string>,
+  audience?: NonNullable<DraftModules["audience_channels"]>[number]["audience"],
 ): StoredDailyImageSet["slots"][number] {
   const coverUsable = deliverableSnapshotAsset(assets.get(look.coverAssetId), rights);
   const servedDetailAssetIds = look.detailAssetIds.filter((assetId) =>
     deliverableSnapshotAsset(assets.get(assetId), rights),
   );
   const base = {
+    ...(audience === undefined ? {} : { audience: structuredClone(audience) }),
     coverAssetId: look.coverAssetId,
     detailAssetIds: structuredClone(look.detailAssetIds),
     fallbackAssetId: look.fallbackAssetId,
@@ -314,6 +316,7 @@ export class ContentLifecycleService {
         StoredDraftImageSelectionSource,
         "correction_draft_copy" | "version_copy"
       > | null = null;
+      let copiedFromDraftId: string | null = null;
       if (input.copyFromContentVersion !== null) {
         const source = await transaction.findVersion(input.copyFromContentVersion);
         if (source === null) return { kind: "source_not_found" } as const;
@@ -321,6 +324,7 @@ export class ContentLifecycleService {
           return { kind: "source_date_mismatch" } as const;
         }
         modules = structuredClone(source.snapshot);
+        copiedFromDraftId = source.draftId;
         copiedCandidates = await transaction.listDraftImageAssets(source.draftId);
         copySelectionSource = "version_copy";
       } else if (input.copyFromDraftId != null) {
@@ -332,6 +336,7 @@ export class ContentLifecycleService {
           return { kind: "source_date_mismatch" } as const;
         }
         modules = structuredClone(source.draft.modules);
+        copiedFromDraftId = source.draft.draftId;
         copiedCandidates = await transaction.listDraftImageAssets(source.draft.draftId);
         copySelectionSource = "correction_draft_copy";
       }
@@ -377,6 +382,15 @@ export class ContentLifecycleService {
           });
         }
       }
+      if (copiedFromDraftId !== null)
+        await transaction.cloneOutfitReservations({
+          sourceDraftId: copiedFromDraftId,
+          targetDraftId: draft.draftId,
+          actorId: input.actorId,
+          requestId: input.requestId,
+          reason: "沿用同日来源中的已选搭配与固定版本。",
+          occurredAt: now,
+        });
       return { draft, kind: "created" } as const;
     });
   }
@@ -409,6 +423,17 @@ export class ContentLifecycleService {
           currentRevision: stored.draft.draftRevision,
           kind: "revision_mismatch",
         } as const;
+      }
+      if (input.moduleCode === "calendar_algorithm") {
+        const calendar = input.module as DraftModuleByCode["calendar_algorithm"];
+        const previous = stored.draft.modules.calendar_algorithm?.colorBasis;
+        // A whole-module editor must preserve the server-owned decision. Only
+        // the date-scoped command can update it together with images and jobs.
+        if (
+          contentLifecycleRequestHash(calendar.colorBasis ?? null) !==
+          contentLifecycleRequestHash(previous ?? null)
+        )
+          return { kind: "invalid_state" } as const;
       }
       if (input.moduleCode === "visual_and_rights") {
         const visual = input.module as DraftModuleByCode["visual_and_rights"];
@@ -492,29 +517,104 @@ export class ContentLifecycleService {
         } as const;
       }
 
+      const colorBasis = stored.draft.modules.calendar_algorithm?.colorBasis;
+      if (
+        colorBasis !== undefined &&
+        !(await transaction.hasRecordedColorBasisDecision(stored.draft.fortuneDate, colorBasis))
+      )
+        return { kind: "invalid_state" } as const;
+      const projection = await transaction.getOrCreateProjectionForUpdate(stored.draft.fortuneDate);
       const candidates = await transaction.listDraftImageAssets(input.draftId);
+      if (await transaction.hasUnreadyOutfitSelection(input.draftId))
+        return { kind: "invalid_state" } as const;
       const automaticallyPrepared = prepareImmediatePublicationModules(
         stored.draft.modules,
         candidates,
       );
       const publicationSubmission = submissionMode !== "standard";
+      const channelSubmission = stored.draft.modules.audience_channels !== undefined;
       if (
-        publicationSubmission &&
+        (publicationSubmission || channelSubmission) &&
         (automaticallyPrepared === null ||
           Object.values(automaticallyPrepared).some((module) => module === null))
       ) {
         return { kind: "invalid_state" } as const;
       }
-      const preparedModules = publicationSubmission
-        ? (automaticallyPrepared as DraftModules)
-        : stored.draft.modules;
+      const preparedModules =
+        publicationSubmission || channelSubmission
+          ? (automaticallyPrepared as DraftModules)
+          : stored.draft.modules;
       const targetState = publicationSubmission ? "approved" : "in_review";
       const visual = preparedModules.visual_and_rights;
-      if (visual !== null && !visualAssetsAreAuthoritative(visual, candidates)) {
+      const channels = preparedModules.audience_channels;
+      const visuals = [
+        visual,
+        ...(channels?.map((channel) => channel.visual_and_rights) ?? []),
+      ].filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+      if (visuals.some((entry) => !visualAssetsAreAuthoritative(entry, candidates))) {
         return { kind: "invalid_asset_reference" } as const;
       }
-      const projection = await transaction.getOrCreateProjectionForUpdate(stored.draft.fortuneDate);
-      const selectedImageAssetIds = visual?.assets.map((asset) => asset.assetId) ?? [];
+      if (
+        channels?.some(
+          (channel) =>
+            channel.visual_and_rights !== null &&
+            !visualAssetsAreAuthoritative(
+              channel.visual_and_rights,
+              candidates.filter((candidate) => candidate.audience?.code === channel.audience.code),
+            ),
+        )
+      ) {
+        return { kind: "invalid_asset_reference" } as const;
+      }
+      if (channels !== undefined) {
+        const lookIds = channels.flatMap(
+          (channel) => channel.visual_and_rights?.looks.map((look) => look.lookId) ?? [],
+        );
+        const audienceCodes = channels.map((channel) => channel.audience.code);
+        if (
+          new Set(audienceCodes).size !== audienceCodes.length ||
+          new Set(lookIds).size !== lookIds.length ||
+          channels.some((channel) => {
+            const channelVisual = channel.visual_and_rights;
+            const channelCopy = channel.copy_and_formula;
+            if (channelVisual === null || channelCopy === null) return true;
+            if (
+              channelVisual.looks.some((look) => look.audience.code !== channel.audience.code) ||
+              channelCopy.outfitFormulas.some(
+                (formula) => formula.audience.code !== channel.audience.code,
+              )
+            )
+              return true;
+            const shared = { ...preparedModules };
+            delete shared.audience_channels;
+            const checks = evaluateContentPreflight(
+              {
+                ...shared,
+                copy_and_formula: channelCopy,
+                visual_and_rights: channelVisual,
+                poster_consistency:
+                  preparedModules.poster_consistency === null
+                    ? null
+                    : {
+                        ...preparedModules.poster_consistency,
+                        sampleAssetId: channelVisual.looks[0]?.coverAssetId ?? "missing-sample",
+                      },
+              },
+              [],
+              stored.draft.fortuneDate,
+            );
+            return checks.some(
+              (check) =>
+                ["copy_and_formula", "reference_integrity"].includes(check.code) &&
+                check.status !== "passed",
+            );
+          })
+        )
+          return { kind: "invalid_state" } as const;
+      }
+      const selectedImageAssetIds = [
+        ...new Set(visuals.flatMap((entry) => entry.assets.map((asset) => asset.assetId))),
+      ];
       if (
         selectedImageAssetIds.length > 0 &&
         (await transaction.listGloballyWithdrawnAssetIds(selectedImageAssetIds)).length > 0
@@ -545,14 +645,33 @@ export class ContentLifecycleService {
       };
       await transaction.insertVersion(version);
       if (visual !== null) {
-        const assets = new Map(visual.assets.map((asset) => [asset.assetId, asset]));
-        const rights = new Set(visual.rightsRecords.map((record) => record.rightsRecordId));
+        const sources =
+          channels === undefined
+            ? [{ audience: undefined, visual }]
+            : channels.map((channel) => ({
+                audience: channel.audience,
+                visual: channel.visual_and_rights!,
+              }));
+        const assets = new Map(
+          sources.flatMap((source) =>
+            source.visual.assets.map((asset) => [asset.assetId, asset] as const),
+          ),
+        );
+        const rights = new Set(
+          sources.flatMap((source) =>
+            source.visual.rightsRecords.map((record) => record.rightsRecordId),
+          ),
+        );
         await transaction.insertDailyImageSet({
-          assets: structuredClone(visual.assets),
+          assets: structuredClone([...assets.values()]),
           contentVersion,
           fortuneDate: stored.draft.fortuneDate,
           lifecycleRevision,
-          slots: visual.looks.map((look) => initialImageSlot(look, assets, rights)),
+          slots: sources.flatMap((source) =>
+            source.visual.looks.map((look) =>
+              initialImageSlot(look, assets, rights, source.audience),
+            ),
+          ),
           withdrawalEvents: [],
         });
       }
@@ -560,7 +679,10 @@ export class ContentLifecycleService {
         draft: { ...stored.draft, modules: structuredClone(preparedModules), updatedAt: now },
         submittedContentVersion: null,
       });
-      await transaction.markDraftSubmitted(stored.draft.draftId, contentVersion, now);
+      await transaction.markDraftSubmitted(stored.draft.draftId, contentVersion, now, {
+        actorId: input.actorId,
+        requestId: input.requestId,
+      });
       await transaction.updateProjection({
         ...projection,
         revision: lifecycleRevision,

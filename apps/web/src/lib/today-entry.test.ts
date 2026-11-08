@@ -48,7 +48,7 @@ describe("resolveTodayEntry", () => {
         },
       ),
     ).toEqual({
-      channelId: null,
+      channelId: "organic",
       contentVersion: " version%2Fwith-reserved-characters ",
       fortuneDate: "2026-07-15",
       status: "ready",
@@ -124,31 +124,12 @@ describe("resolveTodayEntry", () => {
         { contentVersion: example.contentVersion },
       ),
     ).toEqual({
-      channelId: null,
+      channelId: "organic",
       contentVersion: example.contentVersion,
       fortuneDate: example.servedFortuneDate,
       status: "ready",
       today: boundaryToday,
     });
-  });
-
-  it("rejects content when its served date disagrees with the content date", () => {
-    expect(
-      resolveTodayEntry(
-        {
-          ...today,
-          publicContentContext: {
-            ...today.publicContentContext,
-            servedFortuneDate: "2026-07-16",
-          },
-        },
-        {
-          expectedContentVersion: "fd-20260715-r1",
-          fortuneDate: "2026-07-15",
-        },
-        { contentVersion: "fd-20260715-r1" },
-      ),
-    ).toEqual({ status: "stale" });
   });
 
   it.each([

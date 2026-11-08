@@ -16,6 +16,8 @@ import type {
 } from "./poster-job.repository";
 
 interface PosterJobRow {
+  audience: "women" | "men" | null;
+  delivery_identity: string | null;
   asset_key: string | null;
   asset_url: string | null;
   attempt_token: string | null;
@@ -36,6 +38,8 @@ const CALLER_SCOPE = "anonymous-web";
 const ENDPOINT = "/api/v1/poster-jobs";
 const QUEUE_CAPACITY_LOCK = "poster-jobs:queue-capacity";
 const RETURNING_JOB = `
+  delivery_identity,
+  audience,
   job_id,
   fortune_date::text,
   source_content_version,
@@ -52,6 +56,8 @@ const RETURNING_JOB = `
   locked_by
 `;
 const JOINED_JOB = `
+  j.delivery_identity,
+  j.audience,
   j.job_id,
   j.fortune_date::text AS fortune_date,
   j.source_content_version,
@@ -70,6 +76,8 @@ const JOINED_JOB = `
 
 function mapRow(row: PosterJobRow): PosterJobRecord {
   return {
+    ...(row.audience == null ? {} : { audience: row.audience }),
+    ...(row.delivery_identity == null ? {} : { deliveryIdentity: row.delivery_identity }),
     assetKey: row.asset_key,
     assetUrl: row.asset_url,
     attemptToken: row.attempt_token,
@@ -127,7 +135,11 @@ export class PostgresPosterJobRepository implements PosterJobRepository {
           return { kind: "idempotency_conflict" };
         }
         const priorRecord = mapRow(prior);
-        if (hasCurrentPosterLandingContract(priorRecord)) {
+        if (
+          hasCurrentPosterLandingContract(priorRecord) &&
+          (input.deliveryIdentity === undefined ||
+            priorRecord.deliveryIdentity === input.deliveryIdentity)
+        ) {
           await client.query("COMMIT");
           return { kind: "existing", record: priorRecord };
         }
@@ -147,13 +159,23 @@ export class PostgresPosterJobRepository implements PosterJobRepository {
           WHERE source_content_version = $1
             AND poster_template_version = $2
             AND channel_id = $3
+            AND audience IS NOT DISTINCT FROM $4
             AND status IN ('processing', 'ready')
           ORDER BY created_at
           LIMIT 1`,
-        [input.expectedContentVersion, input.posterTemplateVersion, input.channelId],
+        [
+          input.expectedContentVersion,
+          input.posterTemplateVersion,
+          input.channelId,
+          input.audience ?? null,
+        ],
       );
       let record = reusable.rows[0];
-      if (record !== undefined && !hasCurrentPosterLandingContract(mapRow(record))) {
+      if (
+        record !== undefined &&
+        (!hasCurrentPosterLandingContract(mapRow(record)) ||
+          mapRow(record).deliveryIdentity !== input.deliveryIdentity)
+      ) {
         await this.invalidateLegacyLandingJob(client, mapRow(record));
         record = undefined;
       }
@@ -174,8 +196,8 @@ export class PostgresPosterJobRepository implements PosterJobRepository {
       const inserted = await client.query<PosterJobRow>(
         `INSERT INTO poster_jobs (
            job_id, fortune_date, source_content_version, current_active_content_version,
-           poster_template_version, channel_id, landing_url
-         ) VALUES ($1, $2::date, $3, $4, $5, $6, $7)
+           poster_template_version, channel_id, landing_url, audience, delivery_identity
+         ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9)
          RETURNING ${RETURNING_JOB}`,
         [
           input.jobId,
@@ -185,6 +207,8 @@ export class PostgresPosterJobRepository implements PosterJobRepository {
           input.posterTemplateVersion,
           input.channelId,
           input.landingUrl,
+          input.audience ?? null,
+          input.deliveryIdentity ?? null,
         ],
       );
       record = inserted.rows[0];
@@ -203,6 +227,14 @@ export class PostgresPosterJobRepository implements PosterJobRepository {
     }
   }
 
+  async findByAssetKey(assetKey: string): Promise<PosterJobRecord | null> {
+    const result = await this.pool.query<PosterJobRow>(
+      `SELECT ${RETURNING_JOB} FROM poster_jobs WHERE asset_key=$1 AND status='ready'`,
+      [assetKey],
+    );
+    return result.rows.length === 1 ? mapRow(result.rows[0]!) : null;
+  }
+
   async findById(jobId: string): Promise<PosterJobRecord | null> {
     const result = await this.pool.query<PosterJobRow>(
       `SELECT ${RETURNING_JOB} FROM poster_jobs WHERE job_id = $1`,
@@ -215,6 +247,7 @@ export class PostgresPosterJobRepository implements PosterJobRepository {
   async findByIdempotency(
     idempotencyKey: string,
     requestHash: string,
+    requireDeliveryIdentity?: boolean,
   ): Promise<FindIdempotentPosterJobResult> {
     const result = await this.pool.query<PosterJobRow & { request_hash: string }>(
       `SELECT i.request_hash, ${JOINED_JOB}
@@ -231,7 +264,8 @@ export class PostgresPosterJobRepository implements PosterJobRepository {
       return { kind: "idempotency_conflict" };
     }
     const record = mapRow(row);
-    return hasCurrentPosterLandingContract(record)
+    return hasCurrentPosterLandingContract(record) &&
+      (!requireDeliveryIdentity || record.deliveryIdentity !== undefined)
       ? { kind: "existing", record }
       : { kind: "missing" };
   }
@@ -259,6 +293,8 @@ export class PostgresPosterJobRepository implements PosterJobRepository {
          FROM candidate
         WHERE j.job_id = candidate.job_id
        RETURNING
+         j.audience,
+         j.delivery_identity,
          j.job_id,
          j.fortune_date::text,
          j.source_content_version,

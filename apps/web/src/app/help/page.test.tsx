@@ -10,6 +10,8 @@ const { headersMock, loadTodayMock } = vi.hoisted(() => ({
   loadTodayMock: vi.fn(),
 }));
 
+vi.mock("../../lib/daily", () => ({ loadDaily: loadTodayMock }));
+
 vi.mock("next/headers", () => ({ headers: headersMock }));
 vi.mock("../../components/public-content-boundary-guard", () => ({
   PublicContentBoundaryGuard: ({ children }: { children: ReactNode }) => children,
@@ -96,9 +98,9 @@ describe("HelpPage", () => {
       "data-channel-id",
       "wechat_group",
     );
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
       "href",
-      "/?channelId=wechat_group",
+      "/daily/2026-07-15?channelId=wechat_group",
     );
     expect(screen.getByText(/2026-07-15.*fd-20260715-r1/u)).toBeVisible();
   });
@@ -166,7 +168,10 @@ describe("HelpPage", () => {
 
     expect(screen.queryByRole("form", { name: "匿名反馈" })).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("渠道信息与当前内容不一致");
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute(
+      "href",
+      "/daily/2026-07-15",
+    );
   });
 
   it("still explains the product when current version context is unavailable", async () => {
@@ -177,6 +182,6 @@ describe("HelpPage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "使用说明与反馈" })).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent("当前内容版本尚未加载完整");
     expect(screen.queryByRole("form", { name: "匿名反馈" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "返回今日首页" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "返回当天内容" })).toHaveAttribute("href", "/");
   });
 });

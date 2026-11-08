@@ -1,0 +1,37 @@
+<view class="fh-tier fh-tier-{{tier.tierCode}}">
+  <view class="fh-tier-header"
+    ><view class="fh-tier-identity"
+      ><text class="fh-tier-number">{{tier.number}}</text
+      ><text class="fh-tier-badge">{{tier.algorithmLabel}}</text
+      ><text class="fh-tier-element">{{tier.roleLabel || roleLabel}}</text></view
+    ><button
+      wx:if="{{tier.actionable}}"
+      class="fh-tier-action"
+      aria-label="查看{{tier.algorithmLabel}}档穿法"
+      bindtap="openOutfits"
+    >
+      看穿法<text>›</text>
+    </button></view
+  >
+  <view class="fh-tier-colors"
+    ><view wx:for="{{tier.colors}}" wx:key="colorCode" class="fh-tier-color"
+      ><view
+        class="fh-tier-dot {{item.isLight ? 'fh-tier-dot-light' : ''}}"
+        style="background-color:{{item.value}};"
+      ></view
+      ><text>{{item.name}}</text></view
+    ></view
+  >
+  <view class="fh-tier-rule">{{tier.explanation}}</view>
+  <view wx:if="{{guide}}" class="fh-tier-guide"
+    ><button
+      class="fh-tier-toggle"
+      bindtap="toggleGuide"
+      aria-label="{{tier.algorithmLabel}}搭配建议"
+      aria-expanded="{{expanded}}"
+    >
+      <text>{{expanded ? '搭配建议' : guide.summary}}</text
+      ><text class="fh-tier-toggle-end">{{expanded ? '收起 ⌃' : '⌄'}}</text></button
+    ><view wx:if="{{expanded}}" class="fh-tier-advice"><view>{{guide.advice}}</view></view></view
+  >
+</view>

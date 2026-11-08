@@ -1,0 +1,40 @@
+{
+  "pages": [
+    "pages/today/index",
+    "pages/look/index",
+    "pages/mine/index",
+    "pages/profile/index",
+    "pages/feedback/index",
+    "pages/favorites/index",
+    "pages/settings/index",
+    "pages/support/index",
+    "pages/share/index"
+  ],
+  "subPackages": [
+    {
+      "root": "jido",
+      "pages": [
+        "pages/say/index",
+        "pages/response/index",
+        "pages/practice/index",
+        "pages/breathe/index",
+        "pages/guided/index",
+        "pages/ink/index"
+      ]
+    }
+  ],
+  "window": {
+    "navigationBarTitleText": "每日五行",
+    "navigationBarBackgroundColor": "#f6f0e5",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f6f0e5",
+    "backgroundTextStyle": "dark",
+    "enablePullDownRefresh": true
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "usingComponents": {
+    "tier-card": "/components/tier-card/index",
+    "look-card": "/components/look-card/index"
+  }
+}

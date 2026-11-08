@@ -1,0 +1,9 @@
+<view class="page"><jido-scene visual="{{theme.visual}}" paused="{{phase === 'paused'}}" /><jido-nav title="{{theme.title}}" back />
+  <scroll-view class="scroll" scroll-y><view class="body guided-body"><text class="eyebrow">{{phase === 'ready' ? '约 2 分钟 · 随时可以停下' : theme.title}}</text>
+    <block wx:if="{{phase === 'ready'}}"><text class="title">{{theme.title}}</text><text class="copy">{{theme.description}}</text><text class="guided-note">找一个舒服的位置。<text>{{'\n'}}</text>不必做得标准，照顾自己的感受就好。</text></block>
+    <block wx:elif="{{phase === 'completed'}}"><text class="title">给自己一点余地。</text><text class="copy">谢谢你，留出这一小段时间。<text>{{'\n'}}</text>接下来，慢慢回到生活里。</text></block>
+    <block wx:else><text class="title">{{step.title}}</text><text class="step-copy">{{step.text}}</text><view class="dots"><view wx:for="{{theme.steps}}" wx:key="title" class="dot {{index === itemIndex ? 'active' : ''}}" wx:for-index="itemIndex" /></view><text wx:if="{{phase === 'paused'}}" class="copy">已暂停，准备好后再继续。</text></block>
+    <text wx:if="{{voiceError}}" class="error">{{voiceError}}</text><text wx:if="{{preview}}" class="guided-note">界面预览 · 本轮以文字引导</text>
+  </view></scroll-view>
+  <view class="footer"><block wx:if="{{phase !== 'completed'}}"><button class="text-button sound-toggle" bindtap="toggleSound">{{soundOn ? '关掉环境声' : '听一点环境声'}}</button><text wx:if="{{soundError}}" class="error sound-error">{{soundError}}</text></block><button wx:if="{{phase === 'ready'}}" class="pill" bindtap="start">开始这段练习</button><view wx:elif="{{phase !== 'completed'}}" class="row"><button class="text-button" bindtap="finish">先到这里</button><button wx:if="{{phase === 'running'}}" class="pill small" bindtap="pause">暂停</button><button wx:else class="pill small" bindtap="resume">继续</button></view><button wx:else class="pill" bindtap="finish">回到静一静</button></view>
+</view>

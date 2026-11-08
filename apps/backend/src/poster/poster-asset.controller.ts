@@ -1,6 +1,7 @@
 import { Controller, Get, Inject, Param, Res, StreamableFile } from "@nestjs/common";
 
 import { POSTER_ASSET_STORE, type PosterAssetStore } from "./poster-asset.store";
+import { PosterJobService } from "./poster-job.service";
 
 interface PosterAssetHttpReply {
   header(name: string, value: string): unknown;
@@ -21,6 +22,7 @@ export class PosterAssetController {
   constructor(
     @Inject(POSTER_ASSET_STORE)
     private readonly store: PosterAssetStore,
+    private readonly jobs: PosterJobService,
   ) {}
 
   @Get(":assetKey")
@@ -36,7 +38,12 @@ export class PosterAssetController {
 
     let body: Buffer | null;
     try {
+      if (!(await this.jobs.assetIsCurrent(assetKey))) {
+        reply.status(404);
+        return null;
+      }
       body = await this.store.read(assetKey);
+      if (!(await this.jobs.assetIsCurrent(assetKey))) body = null;
     } catch {
       body = null;
     }
@@ -45,7 +52,7 @@ export class PosterAssetController {
       return null;
     }
 
-    reply.header("Cache-Control", "public, max-age=31536000, immutable");
+    reply.header("Cache-Control", "no-store");
     reply.header("Content-Disposition", `inline; filename="${assetKey}"`);
     reply.header("Content-Type", mediaType);
     reply.status(200);

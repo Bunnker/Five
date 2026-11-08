@@ -6,9 +6,12 @@ import { AdminNavigation } from "./admin-navigation";
 import { AdminSessionProvider } from "./admin-session-context";
 import { AdminSidebar } from "./admin-sidebar";
 
-const navigation = vi.hoisted(() => ({ pathname: "/admin" }));
+const navigation = vi.hoisted(() => ({ pathname: "/admin", tab: null as string | null }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.pathname,
+  useSearchParams: () => new URLSearchParams(navigation.tab ? { tab: navigation.tab } : {}),
+}));
 
 function apiSuccess<T>(data: T): AdminApiResult<T> {
   return { data, ok: true, response: new Response(null, { status: 200 }) };
@@ -16,11 +19,12 @@ function apiSuccess<T>(data: T): AdminApiResult<T> {
 
 afterEach(() => {
   navigation.pathname = "/admin";
+  navigation.tab = null;
   vi.restoreAllMocks();
 });
 
 describe("AdminNavigation", () => {
-  it("keeps the four daily-operation destinations, marks Today active, and ends the session", async () => {
+  it("keeps seven operation destinations, marks Today active, and ends the session", async () => {
     const session = {
       absoluteExpiresAt: new Date(Date.now() + 12 * 60 * 60 * 1_000).toISOString(),
       credentialRevision: 3,
@@ -40,8 +44,9 @@ describe("AdminNavigation", () => {
 
     await screen.findByRole("button", { name: "退出当前会话" });
     const nav = screen.getByRole("navigation", { name: "后台顶部导航" });
-    expect(nav.querySelectorAll(".admin-primary-nav__link")).toHaveLength(4);
+    expect(nav.querySelectorAll(".admin-primary-nav__link")).toHaveLength(7);
     expect(within(nav).getByRole("link", { name: "今日" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "用户" })).toHaveAttribute("href", "/admin/users");
     expect(within(nav).getByRole("link", { name: "日历" })).toHaveAttribute(
       "href",
       "/admin/calendar",
@@ -56,13 +61,26 @@ describe("AdminNavigation", () => {
     );
 
     fireEvent.click(screen.getByText("更多"));
-    expect(screen.getByRole("link", { name: "恢复安全版本（高级）" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "内容版本与高级工具" })).toHaveAttribute(
       "href",
       "/admin/content",
     );
-    expect(screen.getByRole("link", { name: "高级配置" })).toHaveAttribute(
+    expect(screen.queryByRole("link", { name: "高级配置" })).not.toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "搭配库" })).toHaveAttribute(
       "href",
-      "/admin/content",
+      "/admin/library",
+    );
+    expect(within(nav).getByRole("link", { name: "图库" })).toHaveAttribute(
+      "href",
+      "/admin/library?tab=images",
+    );
+    expect(screen.getByRole("link", { name: "安全设置与审计" })).toHaveAttribute(
+      "href",
+      "/admin/security",
+    );
+    expect(screen.getByRole("link", { name: "紧急控制" })).toHaveAttribute(
+      "href",
+      "/admin/emergency",
     );
     fireEvent.click(screen.getByRole("button", { name: "退出当前会话" }));
 
@@ -94,6 +112,23 @@ describe("AdminNavigation", () => {
     expect(calendarLink.querySelector("svg")).toBeInTheDocument();
     expect(await screen.findByText("maintainer")).toBeInTheDocument();
   });
+
+  it.each([null, "templates", "images"])(
+    "marks one library destination active for tab %s",
+    (tab) => {
+      navigation.pathname = "/admin/library";
+      navigation.tab = tab;
+      vi.spyOn(adminApi, "getSession").mockReturnValue(new Promise(() => {}));
+      render(
+        <AdminSessionProvider>
+          <AdminNavigation variant="sidebar" />
+        </AdminSessionProvider>,
+      );
+      const active = screen.getByRole("navigation").querySelectorAll('a[aria-current="page"]');
+      expect(active).toHaveLength(1);
+      expect(active[0]).toHaveTextContent(tab === "images" ? "图库" : "搭配库");
+    },
+  );
 
   it("marks the data report destination active", async () => {
     navigation.pathname = "/admin/analytics";

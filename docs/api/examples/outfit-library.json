@@ -1,0 +1,1326 @@
+{
+  "templateCreate": {
+    "schema": "CreateOutfitTemplateRequest",
+    "example": {
+      "summary": "templateCreate",
+      "value": {
+        "definition": {
+          "name": "宽松衬衫与直筒裤",
+          "familyId": "shirt_straight_trousers",
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "themeCodes": [
+            "relaxed_waist"
+          ],
+          "applicableMonths": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "weight": "medium",
+          "purpose": "腰腹穿着更宽松",
+          "tip": "衣摆自然垂落，保留裤装直线条。",
+          "alternatives": [
+            {
+              "replaceCategory": "top",
+              "description": "可选择相同颜色与宽松版型的棉质上衣。"
+            }
+          ],
+          "formulaKinds": [
+            "mono",
+            "dual"
+          ],
+          "parts": [
+            {
+              "partId": "shirt",
+              "category": "top",
+              "layer": "base",
+              "itemName": "宽松衬衫",
+              "silhouette": "直身宽松",
+              "material": "棉质",
+              "length": "及髋",
+              "wearingMethod": "自然垂落",
+              "colorRole": "primary"
+            },
+            {
+              "partId": "trousers",
+              "category": "bottom",
+              "layer": "standalone",
+              "itemName": "高腰直筒裤",
+              "silhouette": "直筒",
+              "material": "挺括棉质",
+              "length": "及踝",
+              "wearingMethod": "裤腰保留活动量",
+              "colorRole": "secondary"
+            }
+          ]
+        },
+        "reason": "新增日常搭配模板"
+      }
+    }
+  },
+  "template": {
+    "schema": "OutfitTemplate",
+    "example": {
+      "summary": "template",
+      "value": {
+        "templateId": "outfit-template-001",
+        "revision": 2,
+        "workingDefinition": {
+          "name": "宽松衬衫与直筒裤",
+          "familyId": "shirt_straight_trousers",
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "themeCodes": [
+            "relaxed_waist"
+          ],
+          "applicableMonths": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "weight": "medium",
+          "purpose": "腰腹穿着更宽松",
+          "tip": "衣摆自然垂落，保留裤装直线条。",
+          "alternatives": [
+            {
+              "replaceCategory": "top",
+              "description": "可选择相同颜色与宽松版型的棉质上衣。"
+            }
+          ],
+          "formulaKinds": [
+            "mono",
+            "dual"
+          ],
+          "parts": [
+            {
+              "partId": "shirt",
+              "category": "top",
+              "layer": "base",
+              "itemName": "宽松衬衫",
+              "silhouette": "直身宽松",
+              "material": "棉质",
+              "length": "及髋",
+              "wearingMethod": "自然垂落",
+              "colorRole": "primary"
+            },
+            {
+              "partId": "trousers",
+              "category": "bottom",
+              "layer": "standalone",
+              "itemName": "高腰直筒裤",
+              "silhouette": "直筒",
+              "material": "挺括棉质",
+              "length": "及踝",
+              "wearingMethod": "裤腰保留活动量",
+              "colorRole": "secondary"
+            }
+          ]
+        },
+        "selectedVersion": {
+          "templateVersion": "outfit-template-version-001",
+          "templateId": "outfit-template-001",
+          "definition": {
+            "name": "宽松衬衫与直筒裤",
+            "familyId": "shirt_straight_trousers",
+            "scenario": {
+              "code": "daily",
+              "label": "日常"
+            },
+            "audience": {
+              "code": "adult_women",
+              "label": "成年女性"
+            },
+            "themeCodes": [
+              "relaxed_waist"
+            ],
+            "applicableMonths": [
+              3,
+              4,
+              5,
+              9,
+              10,
+              11
+            ],
+            "weight": "medium",
+            "purpose": "腰腹穿着更宽松",
+            "tip": "衣摆自然垂落，保留裤装直线条。",
+            "alternatives": [
+              {
+                "replaceCategory": "top",
+                "description": "可选择相同颜色与宽松版型的棉质上衣。"
+              }
+            ],
+            "formulaKinds": [
+              "mono",
+              "dual"
+            ],
+            "parts": [
+              {
+                "partId": "shirt",
+                "category": "top",
+                "layer": "base",
+                "itemName": "宽松衬衫",
+                "silhouette": "直身宽松",
+                "material": "棉质",
+                "length": "及髋",
+                "wearingMethod": "自然垂落",
+                "colorRole": "primary"
+              },
+              {
+                "partId": "trousers",
+                "category": "bottom",
+                "layer": "standalone",
+                "itemName": "高腰直筒裤",
+                "silhouette": "直筒",
+                "material": "挺括棉质",
+                "length": "及踝",
+                "wearingMethod": "裤腰保留活动量",
+                "colorRole": "secondary"
+              }
+            ]
+          },
+          "createdAt": "2026-09-08T06:00:00Z"
+        },
+        "enabled": true,
+        "createdAt": "2026-09-08T06:00:00Z",
+        "updatedAt": "2026-09-08T06:00:00Z"
+      }
+    }
+  },
+  "templateFreeze": {
+    "schema": "FreezeOutfitTemplateRequest",
+    "example": {
+      "summary": "templateFreeze",
+      "value": {
+        "enabled": true,
+        "reason": "保存并启用模板新版本"
+      }
+    }
+  },
+  "planCreate": {
+    "schema": "CreateOutfitPlanRequest",
+    "example": {
+      "summary": "planCreate",
+      "value": {
+        "templateVersion": "outfit-template-version-001",
+        "definition": {
+          "name": "宽松衬衫与直筒裤",
+          "familyId": "shirt_straight_trousers",
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "themeCodes": [
+            "relaxed_waist"
+          ],
+          "applicableMonths": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "weight": "medium",
+          "purpose": "腰腹穿着更宽松",
+          "tip": "衣摆自然垂落，保留裤装直线条。",
+          "alternatives": [
+            {
+              "replaceCategory": "top",
+              "description": "可选择相同颜色与宽松版型的棉质上衣。"
+            }
+          ],
+          "formulaKind": "dual",
+          "parts": [
+            {
+              "partId": "shirt",
+              "category": "top",
+              "layer": "base",
+              "itemName": "宽松衬衫",
+              "silhouette": "直身宽松",
+              "material": "棉质",
+              "length": "及髋",
+              "wearingMethod": "自然垂落",
+              "colors": [
+                {
+                  "colorCode": "black",
+                  "role": "primary"
+                }
+              ]
+            },
+            {
+              "partId": "trousers",
+              "category": "bottom",
+              "layer": "standalone",
+              "itemName": "高腰直筒裤",
+              "silhouette": "直筒",
+              "material": "挺括棉质",
+              "length": "及踝",
+              "wearingMethod": "裤腰保留活动量",
+              "colors": [
+                {
+                  "colorCode": "white",
+                  "role": "secondary"
+                }
+              ]
+            }
+          ]
+        },
+        "reason": "准备黑白配色具体方案"
+      }
+    }
+  },
+  "plan": {
+    "schema": "OutfitPlan",
+    "example": {
+      "summary": "plan",
+      "value": {
+        "planVersion": "outfit-plan-version-001",
+        "templateVersion": "outfit-template-version-001",
+        "definition": {
+          "name": "宽松衬衫与直筒裤",
+          "familyId": "shirt_straight_trousers",
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "audience": {
+            "code": "adult_women",
+            "label": "成年女性"
+          },
+          "themeCodes": [
+            "relaxed_waist"
+          ],
+          "applicableMonths": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "weight": "medium",
+          "purpose": "腰腹穿着更宽松",
+          "tip": "衣摆自然垂落，保留裤装直线条。",
+          "alternatives": [
+            {
+              "replaceCategory": "top",
+              "description": "可选择相同颜色与宽松版型的棉质上衣。"
+            }
+          ],
+          "formulaKind": "dual",
+          "parts": [
+            {
+              "partId": "shirt",
+              "category": "top",
+              "layer": "base",
+              "itemName": "宽松衬衫",
+              "silhouette": "直身宽松",
+              "material": "棉质",
+              "length": "及髋",
+              "wearingMethod": "自然垂落",
+              "colors": [
+                {
+                  "colorCode": "black",
+                  "role": "primary"
+                }
+              ]
+            },
+            {
+              "partId": "trousers",
+              "category": "bottom",
+              "layer": "standalone",
+              "itemName": "高腰直筒裤",
+              "silhouette": "直筒",
+              "material": "挺括棉质",
+              "length": "及踝",
+              "wearingMethod": "裤腰保留活动量",
+              "colors": [
+                {
+                  "colorCode": "white",
+                  "role": "secondary"
+                }
+              ]
+            }
+          ]
+        },
+        "signature": "1111111111111111111111111111111111111111111111111111111111111111",
+        "createdAt": "2026-09-08T06:00:00Z"
+      }
+    }
+  },
+  "profileSave": {
+    "schema": "SaveOutfitImageProfileRequest",
+    "example": {
+      "summary": "profileSave",
+      "value": {
+        "definition": {
+          "planVersions": [
+            "outfit-plan-version-001"
+          ],
+          "parts": [
+            {
+              "partId": "shirt",
+              "category": "top",
+              "layer": "base",
+              "itemName": "宽松衬衫",
+              "silhouette": "直身宽松",
+              "material": "棉质",
+              "length": "及髋",
+              "wearingMethod": "自然垂落",
+              "colors": [
+                {
+                  "colorCode": "black",
+                  "role": "primary"
+                }
+              ]
+            },
+            {
+              "partId": "trousers",
+              "category": "bottom",
+              "layer": "standalone",
+              "itemName": "高腰直筒裤",
+              "silhouette": "直筒",
+              "material": "挺括棉质",
+              "length": "及踝",
+              "wearingMethod": "裤腰保留活动量",
+              "colors": [
+                {
+                  "colorCode": "white",
+                  "role": "secondary"
+                }
+              ]
+            }
+          ],
+          "scenario": {
+            "code": "daily",
+            "label": "日常"
+          },
+          "applicableMonths": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "weight": "medium",
+          "composition": "full_body",
+          "imageGroupId": "image-group-001",
+          "note": "实际单品和颜色位置已核对"
+        },
+        "confirmed": true,
+        "reuseEnabled": true,
+        "reason": "核对实际衣物后加入图库"
+      }
+    }
+  },
+  "profile": {
+    "schema": "OutfitImageProfile",
+    "example": {
+      "summary": "profile",
+      "value": {
+        "assetId": "image-asset-001",
+        "revision": 1,
+        "previewUrl": "/admin/api/v1/image-assets/image-asset-001/preview",
+        "profile": {
+          "revision": 1,
+          "definition": {
+            "planVersions": [
+              "outfit-plan-version-001"
+            ],
+            "parts": [
+              {
+                "partId": "shirt",
+                "category": "top",
+                "layer": "base",
+                "itemName": "宽松衬衫",
+                "silhouette": "直身宽松",
+                "material": "棉质",
+                "length": "及髋",
+                "wearingMethod": "自然垂落",
+                "colors": [
+                  {
+                    "colorCode": "black",
+                    "role": "primary"
+                  }
+                ]
+              },
+              {
+                "partId": "trousers",
+                "category": "bottom",
+                "layer": "standalone",
+                "itemName": "高腰直筒裤",
+                "silhouette": "直筒",
+                "material": "挺括棉质",
+                "length": "及踝",
+                "wearingMethod": "裤腰保留活动量",
+                "colors": [
+                  {
+                    "colorCode": "white",
+                    "role": "secondary"
+                  }
+                ]
+              }
+            ],
+            "scenario": {
+              "code": "daily",
+              "label": "日常"
+            },
+            "applicableMonths": [
+              3,
+              4,
+              5,
+              9,
+              10,
+              11
+            ],
+            "weight": "medium",
+            "composition": "full_body",
+            "imageGroupId": "image-group-001",
+            "note": "实际单品和颜色位置已核对"
+          },
+          "confirmed": true,
+          "reuseEnabled": true,
+          "createdAt": "2026-09-08T06:00:00Z"
+        },
+        "reuseEligibility": {
+          "eligible": true,
+          "reasons": []
+        },
+        "lastUsedDate": null,
+        "reservedDates": [
+          "2026-09-08"
+        ]
+      }
+    }
+  },
+  "unclassified": {
+    "schema": "OutfitImageProfile",
+    "example": {
+      "summary": "unclassified",
+      "value": {
+        "assetId": "image-asset-001",
+        "revision": 0,
+        "previewUrl": "/admin/api/v1/image-assets/image-asset-001/preview",
+        "profile": null,
+        "reuseEligibility": {
+          "eligible": false,
+          "reasons": [
+            "classification_pending"
+          ]
+        },
+        "lastUsedDate": null,
+        "reservedDates": []
+      }
+    }
+  },
+  "use": {
+    "schema": "DailyOutfitUse",
+    "example": {
+      "summary": "use",
+      "value": {
+        "useId": "outfit-use-001",
+        "revision": 1,
+        "fortuneDate": "2026-09-08",
+        "draftId": "draft-20260908",
+        "imageSlot": "required_alternative",
+        "planVersion": "outfit-plan-version-001",
+        "assetId": "image-asset-001",
+        "profileRevision": 1,
+        "contentVersion": null,
+        "origin": "library",
+        "status": "reserved",
+        "reason": "精确匹配且近期未使用",
+        "createdAt": "2026-09-08T06:00:00Z",
+        "updatedAt": "2026-09-08T06:00:00Z",
+        "usedAt": null
+      }
+    }
+  },
+  "legacyUse": {
+    "schema": "DailyOutfitUse",
+    "example": {
+      "summary": "legacyUse",
+      "value": {
+        "useId": "outfit-use-001",
+        "revision": 1,
+        "fortuneDate": "2026-09-08",
+        "draftId": "draft-20260908",
+        "imageSlot": "required_alternative",
+        "planVersion": null,
+        "assetId": "image-asset-001",
+        "profileRevision": null,
+        "contentVersion": "content-version-legacy",
+        "origin": "legacy_import",
+        "status": "published",
+        "reason": "历史具体方案未知",
+        "createdAt": "2026-09-08T06:00:00Z",
+        "updatedAt": "2026-09-08T06:00:00Z",
+        "usedAt": null
+      }
+    }
+  },
+  "selection": {
+    "schema": "DayOutfitSelection",
+    "example": {
+      "summary": "selection",
+      "value": {
+        "correctionId": "correction-001",
+        "draftId": "draft-20260908",
+        "fortuneDate": "2026-09-08",
+        "imageSlot": "required_alternative",
+        "currentUse": null,
+        "candidates": [
+          {
+            "plan": {
+              "planVersion": "outfit-plan-version-001",
+              "templateVersion": "outfit-template-version-001",
+              "definition": {
+                "name": "宽松衬衫与直筒裤",
+                "familyId": "shirt_straight_trousers",
+                "scenario": {
+                  "code": "daily",
+                  "label": "日常"
+                },
+                "audience": {
+                  "code": "adult_women",
+                  "label": "成年女性"
+                },
+                "themeCodes": [
+                  "relaxed_waist"
+                ],
+                "applicableMonths": [
+                  3,
+                  4,
+                  5,
+                  9,
+                  10,
+                  11
+                ],
+                "weight": "medium",
+                "purpose": "腰腹穿着更宽松",
+                "tip": "衣摆自然垂落，保留裤装直线条。",
+                "alternatives": [
+                  {
+                    "replaceCategory": "top",
+                    "description": "可选择相同颜色与宽松版型的棉质上衣。"
+                  }
+                ],
+                "formulaKind": "dual",
+                "parts": [
+                  {
+                    "partId": "shirt",
+                    "category": "top",
+                    "layer": "base",
+                    "itemName": "宽松衬衫",
+                    "silhouette": "直身宽松",
+                    "material": "棉质",
+                    "length": "及髋",
+                    "wearingMethod": "自然垂落",
+                    "colors": [
+                      {
+                        "colorCode": "black",
+                        "role": "primary"
+                      }
+                    ]
+                  },
+                  {
+                    "partId": "trousers",
+                    "category": "bottom",
+                    "layer": "standalone",
+                    "itemName": "高腰直筒裤",
+                    "silhouette": "直筒",
+                    "material": "挺括棉质",
+                    "length": "及踝",
+                    "wearingMethod": "裤腰保留活动量",
+                    "colors": [
+                      {
+                        "colorCode": "white",
+                        "role": "secondary"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "signature": "1111111111111111111111111111111111111111111111111111111111111111",
+              "createdAt": "2026-09-08T06:00:00Z"
+            },
+            "assetId": "image-asset-001",
+            "previewUrl": "/admin/api/v1/image-assets/image-asset-001/preview",
+            "requiresGeneration": false,
+            "hardEligible": true,
+            "reasons": []
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  },
+  "selectReuse": {
+    "schema": "SelectDayOutfitRequest",
+    "example": {
+      "summary": "selectReuse",
+      "value": {
+        "planVersion": "outfit-plan-version-001",
+        "assetId": "image-asset-001",
+        "allowRecentReuse": false,
+        "reason": "选择匹配方案及图库素材"
+      }
+    }
+  },
+  "selectGenerate": {
+    "schema": "SelectDayOutfitRequest",
+    "example": {
+      "summary": "selectGenerate",
+      "value": {
+        "planVersion": "outfit-plan-version-001",
+        "assetId": null,
+        "allowRecentReuse": false,
+        "reason": "缺少匹配图片，按所选方案生成"
+      }
+    }
+  },
+  "selectionResult": {
+    "schema": "DayOutfitSelectionResult",
+    "example": {
+      "summary": "selectionResult",
+      "value": {
+        "correctionId": "correction-001",
+        "draftId": "draft-20260908",
+        "correctionRevision": 2,
+        "draftRevision": 3,
+        "use": {
+          "useId": "outfit-use-001",
+          "revision": 1,
+          "fortuneDate": "2026-09-08",
+          "draftId": "draft-20260908",
+          "imageSlot": "required_alternative",
+          "planVersion": "outfit-plan-version-001",
+          "assetId": "image-asset-001",
+          "profileRevision": 1,
+          "contentVersion": null,
+          "origin": "library",
+          "status": "reserved",
+          "reason": "精确匹配且近期未使用",
+          "createdAt": "2026-09-08T06:00:00Z",
+          "updatedAt": "2026-09-08T06:00:00Z",
+          "usedAt": null
+        },
+        "generationJobId": null
+      }
+    }
+  },
+  "templates": {
+    "schema": "OutfitTemplatePage",
+    "example": {
+      "summary": "templates",
+      "value": {
+        "items": [
+          {
+            "templateId": "outfit-template-001",
+            "revision": 2,
+            "workingDefinition": {
+              "name": "宽松衬衫与直筒裤",
+              "familyId": "shirt_straight_trousers",
+              "scenario": {
+                "code": "daily",
+                "label": "日常"
+              },
+              "audience": {
+                "code": "adult_women",
+                "label": "成年女性"
+              },
+              "themeCodes": [
+                "relaxed_waist"
+              ],
+              "applicableMonths": [
+                3,
+                4,
+                5,
+                9,
+                10,
+                11
+              ],
+              "weight": "medium",
+              "purpose": "腰腹穿着更宽松",
+              "tip": "衣摆自然垂落，保留裤装直线条。",
+              "alternatives": [
+                {
+                  "replaceCategory": "top",
+                  "description": "可选择相同颜色与宽松版型的棉质上衣。"
+                }
+              ],
+              "formulaKinds": [
+                "mono",
+                "dual"
+              ],
+              "parts": [
+                {
+                  "partId": "shirt",
+                  "category": "top",
+                  "layer": "base",
+                  "itemName": "宽松衬衫",
+                  "silhouette": "直身宽松",
+                  "material": "棉质",
+                  "length": "及髋",
+                  "wearingMethod": "自然垂落",
+                  "colorRole": "primary"
+                },
+                {
+                  "partId": "trousers",
+                  "category": "bottom",
+                  "layer": "standalone",
+                  "itemName": "高腰直筒裤",
+                  "silhouette": "直筒",
+                  "material": "挺括棉质",
+                  "length": "及踝",
+                  "wearingMethod": "裤腰保留活动量",
+                  "colorRole": "secondary"
+                }
+              ]
+            },
+            "selectedVersion": {
+              "templateVersion": "outfit-template-version-001",
+              "templateId": "outfit-template-001",
+              "definition": {
+                "name": "宽松衬衫与直筒裤",
+                "familyId": "shirt_straight_trousers",
+                "scenario": {
+                  "code": "daily",
+                  "label": "日常"
+                },
+                "audience": {
+                  "code": "adult_women",
+                  "label": "成年女性"
+                },
+                "themeCodes": [
+                  "relaxed_waist"
+                ],
+                "applicableMonths": [
+                  3,
+                  4,
+                  5,
+                  9,
+                  10,
+                  11
+                ],
+                "weight": "medium",
+                "purpose": "腰腹穿着更宽松",
+                "tip": "衣摆自然垂落，保留裤装直线条。",
+                "alternatives": [
+                  {
+                    "replaceCategory": "top",
+                    "description": "可选择相同颜色与宽松版型的棉质上衣。"
+                  }
+                ],
+                "formulaKinds": [
+                  "mono",
+                  "dual"
+                ],
+                "parts": [
+                  {
+                    "partId": "shirt",
+                    "category": "top",
+                    "layer": "base",
+                    "itemName": "宽松衬衫",
+                    "silhouette": "直身宽松",
+                    "material": "棉质",
+                    "length": "及髋",
+                    "wearingMethod": "自然垂落",
+                    "colorRole": "primary"
+                  },
+                  {
+                    "partId": "trousers",
+                    "category": "bottom",
+                    "layer": "standalone",
+                    "itemName": "高腰直筒裤",
+                    "silhouette": "直筒",
+                    "material": "挺括棉质",
+                    "length": "及踝",
+                    "wearingMethod": "裤腰保留活动量",
+                    "colorRole": "secondary"
+                  }
+                ]
+              },
+              "createdAt": "2026-09-08T06:00:00Z"
+            },
+            "enabled": true,
+            "createdAt": "2026-09-08T06:00:00Z",
+            "updatedAt": "2026-09-08T06:00:00Z"
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  },
+  "plans": {
+    "schema": "OutfitPlanPage",
+    "example": {
+      "summary": "plans",
+      "value": {
+        "items": [
+          {
+            "planVersion": "outfit-plan-version-001",
+            "templateVersion": "outfit-template-version-001",
+            "definition": {
+              "name": "宽松衬衫与直筒裤",
+              "familyId": "shirt_straight_trousers",
+              "scenario": {
+                "code": "daily",
+                "label": "日常"
+              },
+              "audience": {
+                "code": "adult_women",
+                "label": "成年女性"
+              },
+              "themeCodes": [
+                "relaxed_waist"
+              ],
+              "applicableMonths": [
+                3,
+                4,
+                5,
+                9,
+                10,
+                11
+              ],
+              "weight": "medium",
+              "purpose": "腰腹穿着更宽松",
+              "tip": "衣摆自然垂落，保留裤装直线条。",
+              "alternatives": [
+                {
+                  "replaceCategory": "top",
+                  "description": "可选择相同颜色与宽松版型的棉质上衣。"
+                }
+              ],
+              "formulaKind": "dual",
+              "parts": [
+                {
+                  "partId": "shirt",
+                  "category": "top",
+                  "layer": "base",
+                  "itemName": "宽松衬衫",
+                  "silhouette": "直身宽松",
+                  "material": "棉质",
+                  "length": "及髋",
+                  "wearingMethod": "自然垂落",
+                  "colors": [
+                    {
+                      "colorCode": "black",
+                      "role": "primary"
+                    }
+                  ]
+                },
+                {
+                  "partId": "trousers",
+                  "category": "bottom",
+                  "layer": "standalone",
+                  "itemName": "高腰直筒裤",
+                  "silhouette": "直筒",
+                  "material": "挺括棉质",
+                  "length": "及踝",
+                  "wearingMethod": "裤腰保留活动量",
+                  "colors": [
+                    {
+                      "colorCode": "white",
+                      "role": "secondary"
+                    }
+                  ]
+                }
+              ]
+            },
+            "signature": "1111111111111111111111111111111111111111111111111111111111111111",
+            "createdAt": "2026-09-08T06:00:00Z"
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  },
+  "images": {
+    "schema": "OutfitImageProfilePage",
+    "example": {
+      "summary": "images",
+      "value": {
+        "items": [
+          {
+            "assetId": "image-asset-001",
+            "revision": 1,
+            "previewUrl": "/admin/api/v1/image-assets/image-asset-001/preview",
+            "profile": {
+              "revision": 1,
+              "definition": {
+                "planVersions": [
+                  "outfit-plan-version-001"
+                ],
+                "parts": [
+                  {
+                    "partId": "shirt",
+                    "category": "top",
+                    "layer": "base",
+                    "itemName": "宽松衬衫",
+                    "silhouette": "直身宽松",
+                    "material": "棉质",
+                    "length": "及髋",
+                    "wearingMethod": "自然垂落",
+                    "colors": [
+                      {
+                        "colorCode": "black",
+                        "role": "primary"
+                      }
+                    ]
+                  },
+                  {
+                    "partId": "trousers",
+                    "category": "bottom",
+                    "layer": "standalone",
+                    "itemName": "高腰直筒裤",
+                    "silhouette": "直筒",
+                    "material": "挺括棉质",
+                    "length": "及踝",
+                    "wearingMethod": "裤腰保留活动量",
+                    "colors": [
+                      {
+                        "colorCode": "white",
+                        "role": "secondary"
+                      }
+                    ]
+                  }
+                ],
+                "scenario": {
+                  "code": "daily",
+                  "label": "日常"
+                },
+                "applicableMonths": [
+                  3,
+                  4,
+                  5,
+                  9,
+                  10,
+                  11
+                ],
+                "weight": "medium",
+                "composition": "full_body",
+                "imageGroupId": "image-group-001",
+                "note": "实际单品和颜色位置已核对"
+              },
+              "confirmed": true,
+              "reuseEnabled": true,
+              "createdAt": "2026-09-08T06:00:00Z"
+            },
+            "reuseEligibility": {
+              "eligible": true,
+              "reasons": []
+            },
+            "lastUsedDate": null,
+            "reservedDates": [
+              "2026-09-08"
+            ]
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  },
+  "uses": {
+    "schema": "DailyOutfitUsePage",
+    "example": {
+      "summary": "uses",
+      "value": {
+        "items": [
+          {
+            "useId": "outfit-use-001",
+            "revision": 1,
+            "fortuneDate": "2026-09-08",
+            "draftId": "draft-20260908",
+            "imageSlot": "required_alternative",
+            "planVersion": "outfit-plan-version-001",
+            "assetId": "image-asset-001",
+            "profileRevision": 1,
+            "contentVersion": null,
+            "origin": "library",
+            "status": "reserved",
+            "reason": "精确匹配且近期未使用",
+            "createdAt": "2026-09-08T06:00:00Z",
+            "updatedAt": "2026-09-08T06:00:00Z",
+            "usedAt": null
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  },
+  "generationSelectionResult": {
+    "schema": "DayOutfitSelectionResult",
+    "example": {
+      "summary": "generationSelectionResult",
+      "value": {
+        "correctionId": "correction-001",
+        "draftId": "draft-20260908",
+        "correctionRevision": 2,
+        "draftRevision": 3,
+        "use": {
+          "useId": "outfit-use-generated-001",
+          "revision": 1,
+          "fortuneDate": "2026-09-08",
+          "draftId": "draft-20260908",
+          "imageSlot": "required_alternative",
+          "planVersion": "outfit-plan-version-001",
+          "assetId": null,
+          "profileRevision": null,
+          "contentVersion": null,
+          "origin": "generated",
+          "status": "reserved",
+          "reason": "精确匹配且近期未使用",
+          "createdAt": "2026-09-08T06:00:00Z",
+          "updatedAt": "2026-09-08T06:00:00Z",
+          "usedAt": null
+        },
+        "generationJobId": "correction-image-job-001"
+      }
+    }
+  },
+  "imageUploadMetadata": {
+    "schema": "ImageAssetUploadMetadata",
+    "example": {
+      "value": {
+        "altText": "白色衬衫与黑色长裤的日常穿搭",
+        "sourceType": "licensed",
+        "generationMethod": "owned_upload",
+        "declaredModel": null,
+        "promptVersion": null,
+        "generatedAt": null,
+        "reproductionReference": null,
+        "sourceMaterialReferences": [
+          "manual-source-photo"
+        ],
+        "rightsRecordIds": [
+          "rights-pending-upload-001"
+        ],
+        "aiLabelStatus": "not_applicable"
+      }
+    }
+  },
+  "imageUploadNew": {
+    "schema": "OutfitImageUploadResult",
+    "example": {
+      "value": {
+        "asset": {
+          "altText": "白色衬衫与黑色长裤的日常穿搭",
+          "sourceType": "licensed",
+          "generationMethod": "owned_upload",
+          "declaredModel": null,
+          "promptVersion": null,
+          "generatedAt": null,
+          "reproductionReference": null,
+          "sourceMaterialReferences": [
+            "manual-source-photo"
+          ],
+          "rightsRecordIds": [
+            "rights-pending-upload-001"
+          ],
+          "aiLabelStatus": "not_applicable",
+          "assetId": "image-asset-upload-001",
+          "fileUrl": null,
+          "width": 800,
+          "height": 1000,
+          "mediaType": "image/png",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "reviewStatus": "pending",
+          "rightsStatus": "pending",
+          "manualReview": null
+        },
+        "previewUrl": "/admin/api/v1/image-assets/image-asset-upload-001/preview",
+        "reused": false
+      }
+    }
+  },
+  "imageUploadExisting": {
+    "schema": "OutfitImageUploadResult",
+    "example": {
+      "value": {
+        "asset": {
+          "altText": "白色衬衫与黑色长裤的日常穿搭",
+          "sourceType": "licensed",
+          "generationMethod": "owned_upload",
+          "declaredModel": null,
+          "promptVersion": null,
+          "generatedAt": null,
+          "reproductionReference": null,
+          "sourceMaterialReferences": [
+            "manual-source-photo"
+          ],
+          "rightsRecordIds": [
+            "rights-pending-upload-001"
+          ],
+          "aiLabelStatus": "not_applicable",
+          "assetId": "image-asset-upload-001",
+          "fileUrl": null,
+          "width": 800,
+          "height": 1000,
+          "mediaType": "image/png",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "reviewStatus": "pending",
+          "rightsStatus": "pending",
+          "manualReview": null
+        },
+        "previewUrl": "/admin/api/v1/image-assets/image-asset-upload-001/preview",
+        "reused": true
+      }
+    }
+  },
+  "inspectionPartial": {
+    "schema": "OutfitImageInspectionRequest",
+    "example": {
+      "value": {
+        "checks": {
+          "colorAndCopyConsistency": "passed",
+          "garmentAndPersonIntegrity": "pending",
+          "rightsAndIdentityRisk": "pending",
+          "scenarioAndImitability": "pending",
+          "mobileAndWechatPreview": "pending",
+          "aiLabelCompliance": "pending"
+        },
+        "rightsStatus": "pending",
+        "aiLabelStatus": "not_applicable",
+        "rightsEvidence": [],
+        "notes": "先记录已查看项目，其余稍后补齐。"
+      }
+    }
+  },
+  "inspectionSaved": {
+    "schema": "OutfitImageInspection",
+    "example": {
+      "value": {
+        "inspectionId": "inspection-test-001",
+        "assetId": "image-asset-upload-001",
+        "revision": 1,
+        "actorId": "operator-test",
+        "recordedAt": "2026-09-11T08:00:00Z",
+        "reviewStatus": "pending",
+        "review": {
+          "checks": {
+            "colorAndCopyConsistency": "passed",
+            "garmentAndPersonIntegrity": "pending",
+            "rightsAndIdentityRisk": "pending",
+            "scenarioAndImitability": "pending",
+            "mobileAndWechatPreview": "pending",
+            "aiLabelCompliance": "pending"
+          },
+          "rightsStatus": "pending",
+          "aiLabelStatus": "not_applicable",
+          "rightsEvidence": [],
+          "notes": "先记录已查看项目，其余稍后补齐。"
+        },
+        "rightsRecords": []
+      }
+    }
+  },
+  "inspectionHistory": {
+    "schema": "OutfitImageInspectionHistory",
+    "example": {
+      "value": {
+        "assetId": "image-asset-upload-001",
+        "revision": 1,
+        "source": {
+          "altText": "白色衬衫与黑色长裤的日常穿搭",
+          "sourceType": "licensed",
+          "generationMethod": "owned_upload",
+          "declaredModel": null,
+          "promptVersion": null,
+          "generatedAt": null,
+          "reproductionReference": null,
+          "sourceMaterialReferences": [
+            "manual-source-photo"
+          ],
+          "rightsRecordIds": [
+            "rights-pending-upload-001"
+          ],
+          "aiLabelStatus": "not_applicable",
+          "assetId": "image-asset-upload-001",
+          "fileUrl": null,
+          "width": 800,
+          "height": 1000,
+          "mediaType": "image/png",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "reviewStatus": "pending",
+          "rightsStatus": "pending",
+          "manualReview": null
+        },
+        "latest": {
+          "inspectionId": "inspection-test-001",
+          "assetId": "image-asset-upload-001",
+          "revision": 1,
+          "actorId": "operator-test",
+          "recordedAt": "2026-09-11T08:00:00Z",
+          "reviewStatus": "pending",
+          "review": {
+            "checks": {
+              "colorAndCopyConsistency": "passed",
+              "garmentAndPersonIntegrity": "pending",
+              "rightsAndIdentityRisk": "pending",
+              "scenarioAndImitability": "pending",
+              "mobileAndWechatPreview": "pending",
+              "aiLabelCompliance": "pending"
+            },
+            "rightsStatus": "pending",
+            "aiLabelStatus": "not_applicable",
+            "rightsEvidence": [],
+            "notes": "先记录已查看项目，其余稍后补齐。"
+          },
+          "rightsRecords": []
+        },
+        "items": [
+          {
+            "inspectionId": "inspection-test-001",
+            "assetId": "image-asset-upload-001",
+            "revision": 1,
+            "actorId": "operator-test",
+            "recordedAt": "2026-09-11T08:00:00Z",
+            "reviewStatus": "pending",
+            "review": {
+              "checks": {
+                "colorAndCopyConsistency": "passed",
+                "garmentAndPersonIntegrity": "pending",
+                "rightsAndIdentityRisk": "pending",
+                "scenarioAndImitability": "pending",
+                "mobileAndWechatPreview": "pending",
+                "aiLabelCompliance": "pending"
+              },
+              "rightsStatus": "pending",
+              "aiLabelStatus": "not_applicable",
+              "rightsEvidence": [],
+              "notes": "先记录已查看项目，其余稍后补齐。"
+            },
+            "rightsRecords": []
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  }
+}

@@ -1,4 +1,6 @@
+import { hasDailyImageCoverage } from "@five/api-contract/runtime";
 import type { Pool, PoolClient } from "pg";
+import { ensureLibraryReuseDay } from "./postgres-library-reuse-production";
 
 import type {
   ClaimedImageProductionJob,
@@ -15,7 +17,6 @@ import {
   type DailyImageSlot,
   type DailyImageSlotProduction,
   type DailyImageSlotProductionStatus,
-  REQUIRED_IMAGE_SLOTS,
 } from "./content-production.status";
 
 interface ProductionRow {
@@ -24,6 +25,7 @@ interface ProductionRow {
   draft_revision: number | string;
   fortune_date: Date | string;
   image_slots: unknown;
+  image_preparation_mode?: "automatic_generation" | "library_reuse";
   last_error: string | null;
   pending_image_slots: number | string;
   status: DailyContentProduction["status"];
@@ -31,6 +33,7 @@ interface ProductionRow {
 }
 
 interface ImageJobRow {
+  audience_code: string;
   attempts: number | string;
   draft_id: string;
   draft_revision: number | string;
@@ -39,6 +42,24 @@ interface ImageJobRow {
   job_id: string;
   modules: unknown;
   prompt_version: string;
+}
+
+function audienceCode(audience: ClaimedImageProductionJob["audience"] | undefined): string {
+  return audience?.code ?? "legacy";
+}
+
+function mapAudience(code: string): ClaimedImageProductionJob["audience"] | undefined {
+  if (code === "legacy") return undefined;
+  const labels: Record<string, string> = {
+    adult_men: "成年男性",
+    adult_women: "成年女性",
+    adult_unisex: "成人通用",
+    adult_general: "成年通用",
+  };
+  const label = labels[code];
+  return label === undefined
+    ? undefined
+    : { code: code as "adult_men" | "adult_women" | "adult_unisex" | "adult_general", label };
 }
 
 function asIso(value: Date | string): string {
@@ -68,16 +89,16 @@ const IMAGE_SLOT_STATUS_SET = new Set<DailyImageSlotProductionStatus>([
   "ready",
 ]);
 
-function parseImageSlot(value: unknown, expectedSlot: DailyImageSlot): DailyImageSlotProduction {
+function parseImageSlot(value: unknown, expectedSlot?: DailyImageSlot): DailyImageSlotProduction {
   if (typeof value !== "object" || value === null) {
     throw new Error("Content production image slot projection is invalid");
   }
   const item = value as Record<string, unknown>;
   if (
-    item.imageSlot !== expectedSlot ||
+    (expectedSlot !== undefined && item.imageSlot !== expectedSlot) ||
     typeof item.status !== "string" ||
     !IMAGE_SLOT_STATUS_SET.has(item.status as DailyImageSlotProductionStatus) ||
-    (expectedSlot !== "optional" && item.status === "not_requested") ||
+    (item.imageSlot !== "optional" && item.status === "not_requested") ||
     !Number.isSafeInteger(item.attempts) ||
     Number(item.attempts) < 0 ||
     !Number.isSafeInteger(item.attemptLimit) ||
@@ -89,55 +110,228 @@ function parseImageSlot(value: unknown, expectedSlot: DailyImageSlot): DailyImag
   ) {
     throw new Error("Content production image slot projection is invalid");
   }
+  const audience = mapAudience(
+    typeof item.audience === "object" &&
+      item.audience !== null &&
+      typeof (item.audience as Record<string, unknown>).code === "string"
+      ? String((item.audience as Record<string, unknown>).code)
+      : "legacy",
+  );
   return {
     attemptLimit: Number(item.attemptLimit),
     attempts: Number(item.attempts),
     canRetry: item.canRetry,
     deliveryReady: item.deliveryReady,
-    imageSlot: expectedSlot,
+    imageSlot: item.imageSlot as DailyImageSlot,
     lastError: item.lastError as string | null,
     nextAttemptAt: asNullableIso(item.nextAttemptAt),
     status: item.status,
+    ...(audience === undefined ? {} : { audience }),
   } as DailyImageSlotProduction;
 }
 
 function mapImageSlots(value: unknown): DailyContentProduction["imageSlots"] {
-  if (!Array.isArray(value) || value.length !== DAILY_IMAGE_SLOTS.length) {
+  if (!Array.isArray(value) || (value.length !== DAILY_IMAGE_SLOTS.length && value.length !== 6)) {
     throw new Error("Content production image slot projection is incomplete");
   }
-  const primary = parseImageSlot(value[0], "required_primary");
-  const alternative = parseImageSlot(value[1], "required_alternative");
-  const optional = parseImageSlot(value[2], "optional");
-  if (
-    primary.imageSlot !== "required_primary" ||
-    alternative.imageSlot !== "required_alternative" ||
-    optional.imageSlot !== "optional"
-  ) {
-    throw new Error("Content production image slot projection is incomplete");
+  const parsed = value.map((item) => parseImageSlot(item));
+  const groups = new Map<string, DailyImageSlotProduction[]>();
+  for (const slot of parsed) {
+    const key = slot.audience?.code ?? "legacy";
+    const group = groups.get(key) ?? [];
+    if (group.some((candidate) => candidate.imageSlot === slot.imageSlot))
+      throw new Error("Content production image slot projection contains duplicate slots");
+    group.push(slot);
+    groups.set(key, group);
   }
-  return [primary, alternative, optional];
+  if (groups.size < 1 || groups.size > 2) {
+    throw new Error("Content production image slot projection contains invalid audiences");
+  }
+  return [...groups.values()].flatMap((group) => {
+    if (
+      group.length !== DAILY_IMAGE_SLOTS.length ||
+      DAILY_IMAGE_SLOTS.some((imageSlot) => !group.some((slot) => slot.imageSlot === imageSlot))
+    ) {
+      throw new Error("Content production image slot projection is incomplete");
+    }
+    return DAILY_IMAGE_SLOTS.map((imageSlot) =>
+      group.find((slot) => slot.imageSlot === imageSlot)!,
+    );
+  }) as DailyContentProduction["imageSlots"];
 }
 
 function mapProduction(row: ProductionRow): DailyContentProduction {
   const imageSlots = mapImageSlots(row.image_slots);
+  const requiredSlots = imageSlots.filter(
+    (slot) => slot.imageSlot === "required_primary" || slot.imageSlot === "required_alternative",
+  );
+  const optionalSlots = imageSlots.filter((slot) => slot.imageSlot === "optional");
+  const optionalStatuses = optionalSlots.map((slot) => slot.status);
+  const optionalImageStatus =
+    optionalStatuses.length === 1
+      ? optionalStatuses[0]!
+      : optionalStatuses.every((status) => status === "ready")
+        ? "ready"
+        : optionalStatuses.some((status) => status === "pending")
+          ? "pending"
+          : optionalStatuses.some((status) => status === "not_requested")
+            ? "not_requested"
+            : "failed";
+  const library = row.image_preparation_mode === "library_reuse";
+  const audienceCodes = new Set(imageSlots.map((slot) => slot.audience?.code ?? "legacy"));
+  const libraryImagesReady = [...audienceCodes].every((code) =>
+    hasDailyImageCoverage(
+      imageSlots
+        .filter((slot) => (slot.audience?.code ?? "legacy") === code && slot.deliveryReady)
+        .map((slot) => slot.imageSlot),
+    ),
+  );
   return {
-    completedImageSlots: Number(row.completed_image_slots),
+    ...(row.image_preparation_mode === undefined
+      ? {}
+      : { imagePreparationMode: row.image_preparation_mode }),
+    completedImageSlots: library
+      ? 0
+      : requiredSlots.filter((slot) => slot.status === "ready").length,
     draftId: row.draft_id,
     draftRevision: Number(row.draft_revision),
     fortuneDate: asFortuneDate(row.fortune_date),
     imageSlots,
-    lastError: row.last_error,
-    optionalImageStatus: imageSlots[2].status,
-    pendingImageSlots: Number(row.pending_image_slots),
-    requiredGenerationComplete: imageSlots.slice(0, 2).every((slot) => slot.status === "ready"),
-    requiredImagesReady: imageSlots.slice(0, 2).every((slot) => slot.deliveryReady),
-    status: row.status,
+    lastError: library
+      ? (row.last_error ?? imageSlots.find((slot) => slot.status === "failed")?.lastError ?? null)
+      : row.last_error,
+    optionalImageStatus,
+    pendingImageSlots: library
+      ? 0
+      : requiredSlots.filter((slot) => slot.status === "pending").length,
+    requiredGenerationComplete: !library && requiredSlots.every((slot) => slot.status === "ready"),
+    requiredImagesReady: library
+      ? libraryImagesReady
+      : requiredSlots.every((slot) => slot.deliveryReady),
+    status: library && !libraryImagesReady ? "failed" : row.status,
     updatedAt: asIso(row.updated_at),
   };
 }
 
 const PRODUCTION_SLOT_PROJECTION = `
   CROSS JOIN LATERAL (
+    WITH audiences AS (
+      SELECT DISTINCT current.audience_code
+        FROM daily_content_image_slot_currents AS current
+       WHERE current.fortune_date = production.fortune_date
+      UNION ALL
+      SELECT 'legacy'
+       WHERE NOT EXISTS (
+         SELECT 1
+           FROM daily_content_image_slot_currents AS current
+          WHERE current.fortune_date = production.fortune_date
+       )
+    ),
+    slots AS (
+      SELECT audience.audience_code, slot.image_slot, slot.sort_order,
+             CASE audience.audience_code
+               WHEN 'legacy' THEN 0
+               WHEN 'adult_women' THEN 1
+               WHEN 'adult_men' THEN 2
+               WHEN 'adult_unisex' THEN 3
+               ELSE 4
+             END AS audience_sort
+        FROM audiences AS audience
+        CROSS JOIN (VALUES
+          ('required_primary', 1),
+          ('required_alternative', 2),
+          ('optional', 3)
+        ) AS slot(image_slot, sort_order)
+    ),
+    state AS (
+      SELECT
+        slots.audience_code,
+        slots.audience_sort,
+        slots.image_slot,
+        slots.sort_order,
+        coalesce(job.attempts, 0) AS attempts,
+        coalesce(job.attempt_limit, 0) AS attempt_limit,
+        CASE
+          WHEN selection.asset_id IS NULL
+            OR selected_withdrawal.asset_id IS NOT NULL THEN false
+          WHEN production.image_preparation_mode = 'library_reuse' AND library_use.status IS DISTINCT FROM 'reserved' AND library_use.status IS DISTINCT FROM 'published' THEN false
+          WHEN (slots.image_slot = 'required_alternative' OR (production.image_preparation_mode = 'library_reuse' AND slots.image_slot = 'optional'))
+            AND primary_selection.asset_id IS NOT NULL
+            AND (
+              selection.asset_id = primary_selection.asset_id
+              OR selected_asset.sha256 = primary_asset.sha256
+            ) THEN false
+          ELSE true
+        END AS delivery_ready,
+        CASE
+          WHEN production.image_preparation_mode = 'library_reuse' THEN
+            CASE WHEN selection.asset_id IS NOT NULL AND selected_withdrawal.asset_id IS NULL
+              AND library_use.status IN ('reserved','published') THEN 'ready' ELSE 'failed' END
+          WHEN job.status = 'completed' THEN 'ready'
+          WHEN job.status = 'failed' THEN 'failed'
+          WHEN job.status IS NULL AND slots.image_slot = 'optional' THEN 'not_requested'
+          WHEN job.status IS NULL THEN 'failed'
+          ELSE 'pending'
+        END AS slot_status,
+        CASE
+          WHEN selected_withdrawal.asset_id IS NOT NULL
+            THEN '所选图片已下线，请重新生成或选择。'
+          WHEN slots.image_slot = 'required_alternative'
+            AND selection.asset_id IS NOT NULL
+            AND primary_selection.asset_id IS NOT NULL
+            AND (
+              selection.asset_id = primary_selection.asset_id
+              OR selected_asset.sha256 = primary_asset.sha256
+            )
+            THEN '两张必备图片内容重复，请替换备选图。'
+          WHEN production.image_preparation_mode = 'library_reuse' AND (selection.asset_id IS NULL OR library_use.status NOT IN ('reserved','published') OR library_use.status IS NULL)
+            THEN coalesce(production.last_error, '图库缺少符合条件的搭配：' || slots.audience_code || '/' || slots.image_slot)
+          WHEN production.image_preparation_mode <> 'library_reuse' AND job.status IS NULL AND slots.image_slot <> 'optional'
+            THEN '当前图片生成批次不可确定，请重新生成。'
+          ELSE job.last_error
+        END AS slot_error,
+        CASE
+          WHEN job.status IN ('queued', 'retryable') THEN job.available_at
+          WHEN job.status = 'claimed' THEN job.lease_expires_at
+          ELSE NULL
+        END AS next_attempt_at
+      FROM slots
+      LEFT JOIN daily_content_image_slot_currents AS current
+        ON current.fortune_date = production.fortune_date
+       AND current.audience_code = slots.audience_code
+       AND current.image_slot = slots.image_slot
+      LEFT JOIN daily_content_image_jobs AS job
+        ON job.job_id = current.current_job_id
+       AND job.fortune_date = current.fortune_date
+       AND job.audience_code = current.audience_code
+       AND job.image_slot = current.image_slot
+       AND job.generation_revision = current.generation_revision
+      LEFT JOIN draft_image_slot_selections AS selection
+        ON selection.draft_id = production.draft_id
+       AND selection.audience_code = slots.audience_code
+       AND selection.image_slot = slots.image_slot
+      LEFT JOIN LATERAL (
+        SELECT usage.status FROM daily_outfit_uses usage
+        WHERE usage.draft_id=production.draft_id AND usage.audience_code=slots.audience_code
+          AND usage.image_slot=slots.image_slot AND usage.asset_id=selection.asset_id
+          AND usage.status IN ('reserved','published') ORDER BY usage.created_at DESC LIMIT 1
+      ) library_use ON true
+      LEFT JOIN daily_image_assets AS selected_asset
+        ON selected_asset.asset_id = selection.asset_id
+      LEFT JOIN LATERAL (
+        SELECT withdrawal.asset_id
+          FROM image_asset_withdrawal_events AS withdrawal
+          JOIN daily_image_assets blocked ON blocked.asset_id = withdrawal.asset_id
+         WHERE blocked.sha256 = selected_asset.sha256
+         LIMIT 1
+      ) AS selected_withdrawal ON true
+      LEFT JOIN draft_image_slot_selections AS primary_selection
+        ON primary_selection.draft_id = production.draft_id
+       AND primary_selection.audience_code = slots.audience_code
+       AND primary_selection.image_slot = 'required_primary'
+      LEFT JOIN daily_image_assets AS primary_asset
+        ON primary_asset.asset_id = primary_selection.asset_id
+    )
     SELECT
       jsonb_agg(
         jsonb_build_object(
@@ -148,9 +342,15 @@ const PRODUCTION_SLOT_PROJECTION = `
           'attemptLimit', state.attempt_limit,
           'lastError', state.slot_error,
           'nextAttemptAt', state.next_attempt_at,
-          'canRetry', state.slot_status = 'failed'
-        )
-        ORDER BY state.sort_order
+          'canRetry', state.slot_status = 'failed' AND production.image_preparation_mode <> 'library_reuse'
+        ) || CASE state.audience_code
+          WHEN 'legacy' THEN '{}'::jsonb
+          WHEN 'adult_women' THEN jsonb_build_object('audience', jsonb_build_object('code', 'adult_women', 'label', '成年女性'))
+          WHEN 'adult_men' THEN jsonb_build_object('audience', jsonb_build_object('code', 'adult_men', 'label', '成年男性'))
+          WHEN 'adult_unisex' THEN jsonb_build_object('audience', jsonb_build_object('code', 'adult_unisex', 'label', '成人通用'))
+          ELSE jsonb_build_object('audience', jsonb_build_object('code', state.audience_code, 'label', '成年通用'))
+        END
+        ORDER BY state.audience_sort, state.sort_order
       ) AS image_slots,
       count(*) FILTER (
         WHERE state.image_slot IN ('required_primary', 'required_alternative')
@@ -163,8 +363,13 @@ const PRODUCTION_SLOT_PROJECTION = `
       CASE
         WHEN count(*) FILTER (
           WHERE state.image_slot IN ('required_primary', 'required_alternative')
+        ) > 0
+        AND count(*) FILTER (
+          WHERE state.image_slot IN ('required_primary', 'required_alternative')
             AND state.delivery_ready
-        ) = 2 THEN 'awaiting_review'
+        ) = count(*) FILTER (
+          WHERE state.image_slot IN ('required_primary', 'required_alternative')
+        ) THEN 'awaiting_review'
         WHEN count(*) FILTER (
           WHERE state.image_slot IN ('required_primary', 'required_alternative')
             AND NOT state.delivery_ready
@@ -181,91 +386,19 @@ const PRODUCTION_SLOT_PROJECTION = `
           AND NOT state.delivery_ready
           AND state.slot_error IS NOT NULL
       ) AS production_error
-    FROM (
-      SELECT
-        slot.image_slot,
-        slot.sort_order,
-        coalesce(job.attempts, 0) AS attempts,
-        coalesce(job.attempt_limit, 0) AS attempt_limit,
-        CASE
-          WHEN selection.asset_id IS NULL
-            OR selected_withdrawal.asset_id IS NOT NULL THEN false
-          WHEN slot.image_slot = 'required_alternative'
-            AND primary_selection.asset_id IS NOT NULL
-            AND (
-              selection.asset_id = primary_selection.asset_id
-              OR selected_asset.sha256 = primary_asset.sha256
-            ) THEN false
-          ELSE true
-        END AS delivery_ready,
-        CASE
-          WHEN job.status = 'completed' THEN 'ready'
-          WHEN job.status = 'failed' THEN 'failed'
-          WHEN job.status IS NULL AND slot.image_slot = 'optional' THEN 'not_requested'
-          WHEN job.status IS NULL THEN 'failed'
-          ELSE 'pending'
-        END AS slot_status,
-        CASE
-          WHEN selected_withdrawal.asset_id IS NOT NULL
-            THEN '所选图片已下线，请重新生成或选择。'
-          WHEN slot.image_slot = 'required_alternative'
-            AND selection.asset_id IS NOT NULL
-            AND primary_selection.asset_id IS NOT NULL
-            AND (
-              selection.asset_id = primary_selection.asset_id
-              OR selected_asset.sha256 = primary_asset.sha256
-            )
-            THEN '两张必备图片内容重复，请替换备选图。'
-          WHEN job.status IS NULL AND slot.image_slot <> 'optional'
-            THEN '当前图片生成批次不可确定，请重新生成。'
-          ELSE job.last_error
-        END AS slot_error,
-        CASE
-          WHEN job.status IN ('queued', 'retryable') THEN job.available_at
-          WHEN job.status = 'claimed' THEN job.lease_expires_at
-          ELSE NULL
-        END AS next_attempt_at
-      FROM (VALUES
-        ('required_primary', 1),
-        ('required_alternative', 2),
-        ('optional', 3)
-      ) AS slot(image_slot, sort_order)
-      LEFT JOIN daily_content_image_slot_currents AS current
-        ON current.fortune_date = production.fortune_date
-       AND current.image_slot = slot.image_slot
-      LEFT JOIN daily_content_image_jobs AS job
-        ON job.job_id = current.current_job_id
-       AND job.fortune_date = current.fortune_date
-       AND job.image_slot = current.image_slot
-       AND job.generation_revision = current.generation_revision
-      LEFT JOIN draft_image_slot_selections AS selection
-        ON selection.draft_id = production.draft_id
-       AND selection.image_slot = slot.image_slot
-      LEFT JOIN daily_image_assets AS selected_asset
-        ON selected_asset.asset_id = selection.asset_id
-      LEFT JOIN LATERAL (
-        SELECT withdrawal.asset_id
-        FROM image_asset_withdrawal_events AS withdrawal
-        WHERE withdrawal.asset_id = selection.asset_id
-        LIMIT 1
-      ) AS selected_withdrawal ON true
-      LEFT JOIN draft_image_slot_selections AS primary_selection
-        ON primary_selection.draft_id = production.draft_id
-       AND primary_selection.image_slot = 'required_primary'
-      LEFT JOIN daily_image_assets AS primary_asset
-        ON primary_asset.asset_id = primary_selection.asset_id
-    ) AS state
+    FROM state
   ) AS image_projection
 `;
 
 const PRODUCTION_COLUMNS = `
   production.fortune_date,
+  production.image_preparation_mode,
   production.draft_id,
   draft.draft_revision,
-  image_projection.production_status AS status,
+  CASE WHEN production.image_preparation_mode = 'library_reuse' THEN production.status ELSE image_projection.production_status END AS status,
   image_projection.completed_image_slots,
   image_projection.pending_image_slots,
-  image_projection.production_error AS last_error,
+  CASE WHEN production.image_preparation_mode = 'library_reuse' THEN production.last_error ELSE image_projection.production_error END AS last_error,
   production.updated_at,
   image_projection.image_slots
 `;
@@ -273,6 +406,7 @@ const PRODUCTION_COLUMNS = `
 const REFRESH_PRODUCTION_SQL = `
   WITH required_states AS (
     SELECT
+      current.audience_code,
       current.image_slot,
       CASE
         WHEN job.status = 'completed' THEN 'ready'
@@ -310,21 +444,25 @@ const REFRESH_PRODUCTION_SQL = `
     LEFT JOIN daily_content_image_jobs AS job
       ON job.job_id = current.current_job_id
      AND job.fortune_date = current.fortune_date
+     AND job.audience_code = current.audience_code
      AND job.image_slot = current.image_slot
      AND job.generation_revision = current.generation_revision
     LEFT JOIN draft_image_slot_selections AS selection
       ON selection.draft_id = owner.draft_id
+     AND selection.audience_code = current.audience_code
      AND selection.image_slot = current.image_slot
     LEFT JOIN daily_image_assets AS selected_asset
       ON selected_asset.asset_id = selection.asset_id
     LEFT JOIN LATERAL (
       SELECT withdrawal.asset_id
-      FROM image_asset_withdrawal_events AS withdrawal
-      WHERE withdrawal.asset_id = selection.asset_id
-      LIMIT 1
+        FROM image_asset_withdrawal_events AS withdrawal
+        JOIN daily_image_assets blocked ON blocked.asset_id = withdrawal.asset_id
+       WHERE blocked.sha256 = selected_asset.sha256
+       LIMIT 1
     ) AS selected_withdrawal ON true
     LEFT JOIN draft_image_slot_selections AS primary_selection
       ON primary_selection.draft_id = owner.draft_id
+     AND primary_selection.audience_code = current.audience_code
      AND primary_selection.image_slot = 'required_primary'
     LEFT JOIN daily_image_assets AS primary_asset
       ON primary_asset.asset_id = primary_selection.asset_id
@@ -332,6 +470,7 @@ const REFRESH_PRODUCTION_SQL = `
       AND current.image_slot IN ('required_primary', 'required_alternative')
   ), summary AS (
     SELECT
+      count(*)::integer AS required_count,
       count(*) FILTER (WHERE slot_status = 'ready')::integer AS completed,
       count(*) FILTER (WHERE slot_status = 'pending')::integer AS pending,
       count(*) FILTER (WHERE slot_status = 'failed')::integer AS failed,
@@ -345,7 +484,8 @@ const REFRESH_PRODUCTION_SQL = `
      SET completed_image_slots = summary.completed,
          pending_image_slots = summary.pending,
          status = CASE
-           WHEN summary.delivery_ready = 2 THEN 'awaiting_review'
+           WHEN summary.required_count > 0
+            AND summary.delivery_ready = summary.required_count THEN 'awaiting_review'
            WHEN summary.last_error IS NOT NULL THEN 'failed'
            WHEN summary.failed > 0 THEN 'failed'
            ELSE 'generating'
@@ -406,6 +546,7 @@ export class PostgresContentProductionStore implements ContentProductionStore {
            FROM daily_content_image_slot_currents AS current
           WHERE current.current_job_id = job.job_id
             AND current.fortune_date = job.fortune_date
+            AND current.audience_code = job.audience_code
             AND current.image_slot = job.image_slot
             AND current.generation_revision = job.generation_revision
             AND job.attempts >= job.attempt_limit
@@ -426,6 +567,7 @@ export class PostgresContentProductionStore implements ContentProductionStore {
              JOIN daily_content_image_slot_currents AS current
                ON current.current_job_id = job.job_id
               AND current.fortune_date = job.fortune_date
+              AND current.audience_code = job.audience_code
               AND current.image_slot = job.image_slot
               AND current.generation_revision = job.generation_revision
              JOIN daily_content_productions AS production
@@ -460,7 +602,7 @@ export class PostgresContentProductionStore implements ContentProductionStore {
           WHERE job.job_id = candidate.job_id
             AND production.fortune_date = job.fortune_date
             AND draft.draft_id = production.draft_id
-        RETURNING job.job_id, job.fortune_date, job.image_slot, job.prompt_version,
+        RETURNING job.job_id, job.fortune_date, job.audience_code, job.image_slot, job.prompt_version,
                   job.attempts, draft.draft_id, draft.draft_revision, draft.modules`,
         [input.claimedAt, input.leaseExpiresAt, input.workerId, input.attemptToken],
       );
@@ -477,6 +619,9 @@ export class PostgresContentProductionStore implements ContentProductionStore {
             jobId: row.job_id,
             modules: structuredClone(row.modules as ClaimedImageProductionJob["modules"]),
             promptVersion: row.prompt_version,
+            ...(mapAudience(row.audience_code) === undefined
+              ? {}
+              : { audience: mapAudience(row.audience_code) }),
           };
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
@@ -499,6 +644,7 @@ export class PostgresContentProductionStore implements ContentProductionStore {
     try {
       await client.query("BEGIN");
       const completion = await client.query<{
+        audience_code: string;
         draft_id: string;
         draft_revision: number | string;
         fortune_date: string;
@@ -511,13 +657,14 @@ export class PostgresContentProductionStore implements ContentProductionStore {
       }>(
         `SELECT production.draft_id, draft.draft_revision,
                 draft.submitted_content_version, job.fortune_date::text,
-                job.image_slot, job.job_id, selection.asset_id AS selected_asset_id,
+                job.audience_code, job.image_slot, job.job_id, selection.asset_id AS selected_asset_id,
                 selection.selection_source, selection.source_job_id
            FROM daily_content_image_jobs AS job
            JOIN daily_content_image_slot_currents AS current
              ON current.current_job_id = job.job_id
             AND job.worker_id = $3 AND job.attempt_token = $4
             AND current.fortune_date = job.fortune_date
+            AND current.audience_code = job.audience_code
             AND current.image_slot = job.image_slot
             AND current.generation_revision = job.generation_revision
            JOIN daily_content_productions AS production
@@ -526,9 +673,11 @@ export class PostgresContentProductionStore implements ContentProductionStore {
            JOIN draft_image_candidates AS candidate
              ON candidate.draft_id = production.draft_id
             AND candidate.asset_id = $1
+            AND candidate.audience_code = job.audience_code
             AND candidate.image_slot = job.image_slot
            LEFT JOIN draft_image_slot_selections AS selection
              ON selection.draft_id = production.draft_id
+            AND selection.audience_code = job.audience_code
             AND selection.image_slot = job.image_slot
           WHERE job.job_id = $2 AND job.status = 'claimed'
           FOR UPDATE OF job, current, production, draft, candidate`,
@@ -560,17 +709,17 @@ export class PostgresContentProductionStore implements ContentProductionStore {
         if (selectionChanges) {
           await client.query(
             `INSERT INTO draft_image_slot_selections (
-             draft_id, image_slot, asset_id, selection_revision, selection_source,
+             draft_id, audience_code, image_slot, asset_id, selection_revision, selection_source,
              source_job_id, actor_id, reason, request_id, selected_at
            )
            SELECT
-             production.draft_id, $2, $3, 1, 'automatic_generation',
-             $4, 'system-content-production-worker',
+             production.draft_id, $2, $3, $4, 1, 'automatic_generation',
+             $5, 'system-content-production-worker',
              '当前图片 generation 已完成并选入自动发布素材。',
-             $5, $6
+             $6, $7
            FROM daily_content_productions AS production
            WHERE production.fortune_date = $1
-           ON CONFLICT (draft_id, image_slot) DO UPDATE
+           ON CONFLICT (draft_id, audience_code, image_slot) DO UPDATE
              SET asset_id = EXCLUDED.asset_id,
                  selection_revision = draft_image_slot_selections.selection_revision + 1,
                  selection_source = EXCLUDED.selection_source,
@@ -582,6 +731,7 @@ export class PostgresContentProductionStore implements ContentProductionStore {
              WHERE draft_image_slot_selections.selection_source = 'automatic_generation'`,
             [
               completedJob.fortune_date,
+              completedJob.audience_code,
               completedJob.image_slot,
               input.assetId,
               completedJob.job_id,
@@ -611,13 +761,23 @@ export class PostgresContentProductionStore implements ContentProductionStore {
   }
 
   async ensureGeneratedDay(input: EnsureGeneratedDayInput): Promise<EnsureGeneratedDayStoreResult> {
-    const requiredJobs = new Map(input.imageJobs.map((job) => [job.imageSlot, job]));
+    if (input.production.imagePreparationMode === "library_reuse")
+      return ensureLibraryReuseDay(this.pool, input, readProduction);
+    const jobKey = (job: {
+      readonly audience?: ClaimedImageProductionJob["audience"];
+      readonly imageSlot: DailyImageSlot;
+    }) => `${audienceCode(job.audience)}:${job.imageSlot}`;
+    const requiredJobs = new Map(input.imageJobs.map((job) => [jobKey(job), job]));
+    const audienceCodes = [...new Set(input.imageJobs.map((job) => audienceCode(job.audience)))];
     if (
-      requiredJobs.size !== REQUIRED_IMAGE_SLOTS.length ||
-      !REQUIRED_IMAGE_SLOTS.every((slot) => requiredJobs.has(slot)) ||
-      requiredJobs.has("optional")
+      audienceCodes.length < 1 ||
+      audienceCodes.length > 2 ||
+      requiredJobs.size !== audienceCodes.length * DAILY_IMAGE_SLOTS.length ||
+      audienceCodes.some((code) =>
+        DAILY_IMAGE_SLOTS.some((slot) => !requiredJobs.has(`${code}:${slot}`)),
+      )
     ) {
-      throw new Error("Automatic production must create exactly the two required image jobs");
+      throw new Error("Automatic production must create three image jobs per audience channel");
     }
     const client = await this.pool.connect();
     try {
@@ -688,12 +848,13 @@ export class PostgresContentProductionStore implements ContentProductionStore {
       for (const job of input.imageJobs) {
         await client.query(
           `INSERT INTO daily_content_image_jobs (
-             job_id, fortune_date, image_slot, prompt_version, status, attempts,
+             job_id, fortune_date, audience_code, image_slot, prompt_version, status, attempts,
              attempt_limit, generation_revision, available_at
-           ) VALUES ($1, $2, $3, $4, 'queued', 0, $5, 1, $6)`,
+           ) VALUES ($1, $2, $3, $4, $5, 'queued', 0, $6, 1, $7)`,
           [
             job.jobId,
             job.fortuneDate,
+            audienceCode(job.audience),
             job.imageSlot,
             job.promptVersion,
             AUTOMATIC_IMAGE_ATTEMPTS_PER_CYCLE,
@@ -701,20 +862,23 @@ export class PostgresContentProductionStore implements ContentProductionStore {
           ],
         );
       }
-      for (const imageSlot of DAILY_IMAGE_SLOTS) {
-        const job = requiredJobs.get(imageSlot);
-        await client.query(
-          `INSERT INTO daily_content_image_slot_currents (
-             fortune_date, image_slot, current_job_id, generation_revision, updated_at
-           ) VALUES ($1, $2, $3, $4, $5)`,
-          [
-            input.production.fortuneDate,
-            imageSlot,
-            job?.jobId ?? null,
-            job === undefined ? 0 : 1,
-            input.production.updatedAt,
-          ],
-        );
+      for (const code of audienceCodes) {
+        for (const imageSlot of DAILY_IMAGE_SLOTS) {
+          const job = requiredJobs.get(`${code}:${imageSlot}`);
+          await client.query(
+            `INSERT INTO daily_content_image_slot_currents (
+             fortune_date, audience_code, image_slot, current_job_id, generation_revision, updated_at
+           ) VALUES ($1, $2, $3, $4, $5, $6)`,
+            [
+              input.production.fortuneDate,
+              code,
+              imageSlot,
+              job?.jobId ?? null,
+              job === undefined ? 0 : 1,
+              input.production.updatedAt,
+            ],
+          );
+        }
       }
       await client.query(
         `INSERT INTO daily_content_production_idempotency (
@@ -784,6 +948,7 @@ export class PostgresContentProductionStore implements ContentProductionStore {
             AND job.worker_id = $5 AND job.attempt_token = $6
             AND current.current_job_id = job.job_id
             AND current.fortune_date = job.fortune_date
+            AND current.audience_code = job.audience_code
             AND current.image_slot = job.image_slot
             AND current.generation_revision = job.generation_revision
         RETURNING job.fortune_date::text, job.status`,
@@ -819,6 +984,7 @@ export class PostgresContentProductionStore implements ContentProductionStore {
     readonly fortuneDate: string;
     readonly idempotencyKey: string;
     readonly imageJob: {
+      readonly audience?: ClaimedImageProductionJob["audience"];
       readonly fortuneDate: string;
       readonly imageSlot: DailyImageSlot;
       readonly jobId: string;
@@ -854,8 +1020,9 @@ export class PostgresContentProductionStore implements ContentProductionStore {
       const draft = await client.query<{
         draft_revision: number | string;
         submitted_content_version: string | null;
+        image_preparation_mode: string;
       }>(
-        `SELECT draft.draft_revision, draft.submitted_content_version
+        `SELECT draft.draft_revision, draft.submitted_content_version, production.image_preparation_mode
            FROM daily_content_productions AS production
            JOIN content_drafts AS draft ON draft.draft_id = production.draft_id
           WHERE production.fortune_date = $1 AND production.draft_id = $2
@@ -867,7 +1034,10 @@ export class PostgresContentProductionStore implements ContentProductionStore {
         await client.query("COMMIT");
         return { kind: "not_found" };
       }
-      if (draft.rows[0]?.submitted_content_version !== null) {
+      if (
+        draft.rows[0]?.submitted_content_version !== null ||
+        draft.rows[0]?.image_preparation_mode === "library_reuse"
+      ) {
         await client.query("COMMIT");
         return { kind: "invalid_state" };
       }
@@ -883,9 +1053,11 @@ export class PostgresContentProductionStore implements ContentProductionStore {
         `SELECT current.current_job_id, current.generation_revision, job.status
            FROM daily_content_image_slot_currents AS current
            LEFT JOIN daily_content_image_jobs AS job ON job.job_id = current.current_job_id
-          WHERE current.fortune_date = $1 AND current.image_slot = $2
+          WHERE current.fortune_date = $1
+            AND current.audience_code = $2
+            AND current.image_slot = $3
           FOR UPDATE OF current`,
-        [input.fortuneDate, input.imageJob.imageSlot],
+        [input.fortuneDate, audienceCode(input.imageJob.audience), input.imageJob.imageSlot],
       );
       const currentRow = current.rows[0];
       if (currentRow === undefined) {
@@ -903,18 +1075,19 @@ export class PostgresContentProductionStore implements ContentProductionStore {
       const historicalGeneration = await client.query<{ generation_revision: number | string }>(
         `SELECT COALESCE(MAX(generation_revision), 0) AS generation_revision
            FROM daily_content_image_jobs
-          WHERE fortune_date = $1 AND image_slot = $2`,
-        [input.fortuneDate, input.imageJob.imageSlot],
+          WHERE fortune_date = $1 AND audience_code = $2 AND image_slot = $3`,
+        [input.fortuneDate, audienceCode(input.imageJob.audience), input.imageJob.imageSlot],
       );
       const generationRevision = Number(historicalGeneration.rows[0]?.generation_revision ?? 0) + 1;
       await client.query(
         `INSERT INTO daily_content_image_jobs (
-           job_id, fortune_date, image_slot, prompt_version, status, attempts,
+           job_id, fortune_date, audience_code, image_slot, prompt_version, status, attempts,
            attempt_limit, generation_revision, available_at, last_error
-         ) VALUES ($1, $2, $3, $4, 'queued', 0, $5, $6, $7, NULL)`,
+         ) VALUES ($1, $2, $3, $4, $5, 'queued', 0, $6, $7, $8, NULL)`,
         [
           input.imageJob.jobId,
           input.fortuneDate,
+          audienceCode(input.imageJob.audience),
           input.imageJob.imageSlot,
           input.imageJob.promptVersion,
           AUTOMATIC_IMAGE_ATTEMPTS_PER_CYCLE,
@@ -924,10 +1097,11 @@ export class PostgresContentProductionStore implements ContentProductionStore {
       );
       await client.query(
         `UPDATE daily_content_image_slot_currents
-            SET current_job_id = $3, generation_revision = $4, updated_at = $5
-          WHERE fortune_date = $1 AND image_slot = $2`,
+            SET current_job_id = $4, generation_revision = $5, updated_at = $6
+          WHERE fortune_date = $1 AND audience_code = $2 AND image_slot = $3`,
         [
           input.fortuneDate,
+          audienceCode(input.imageJob.audience),
           input.imageJob.imageSlot,
           input.imageJob.jobId,
           generationRevision,

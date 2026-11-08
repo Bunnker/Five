@@ -1,0 +1,7 @@
+@import "../../styles.wxss";
+.body { padding-top: 40rpx; padding-bottom: calc(56rpx + env(safe-area-inset-bottom)); }
+.title { font-size: 31px; margin-top: 24rpx; }
+.copy { max-width: 19em; font-size: 15px; }
+.breath-card { margin-top: 48rpx; border-top: 1rpx solid rgba(214,187,141,.28); border-bottom-color: rgba(214,187,141,.28); padding: 36rpx 0; }
+.breath-card .card-mark { font-size: 42px; }
+.section-label { margin-top: 48rpx; }

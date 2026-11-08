@@ -82,6 +82,7 @@ function InkLandscape() {
 
 export function TodayDateRegion({ today }: TodayDateRegionProps) {
   const { calendar, fortuneDate } = today.content;
+  const manualBasis = today.content.colorBasis?.mode === "manual" ? today.content.colorBasis : null;
   const { crossedDayBoundary, shichen } = today.requestContext;
   const { advancedFromCivilDate } = today.publicContentContext;
   const formattedDate = formatPublicFortuneDate(fortuneDate);
@@ -91,8 +92,8 @@ export function TodayDateRegion({ today }: TodayDateRegionProps) {
     <section
       className="today-date-card"
       data-admin-selection-key="calendar.summary"
-      data-day-element={calendar.dayElement}
-      data-day-element-label={calendar.dayElementLabel}
+      data-day-element={manualBasis?.element ?? calendar.dayElement}
+      data-day-element-label={manualBasis?.elementLabel ?? calendar.dayElementLabel}
       aria-labelledby="today-element-heading"
     >
       <div className="today-date-card__layout">
@@ -138,13 +139,33 @@ export function TodayDateRegion({ today }: TodayDateRegionProps) {
             </div>
           </dl>
 
-          <h1 id="today-element-heading" aria-label={`今日${calendar.dayElementLabel}日`}>
-            今日<strong>{calendar.dayElementLabel}</strong>日
+          <h1
+            id="today-element-heading"
+            aria-label={
+              manualBasis
+                ? `本日配色依据${manualBasis.elementLabel}，人工调整`
+                : `今日${calendar.dayElementLabel}日`
+            }
+          >
+            {manualBasis ? (
+              <>
+                配色<strong>{manualBasis.elementLabel}</strong>
+              </>
+            ) : (
+              <>
+                今日<strong>{calendar.dayElementLabel}</strong>日
+              </>
+            )}
           </h1>
         </div>
       </div>
 
       <InkLandscape />
+      {manualBasis ? (
+        <p className="today-date-card__boundary-note">
+          人工调整配色 · 历法日五行为{calendar.dayElementLabel}
+        </p>
+      ) : null}
 
       {advancedFromCivilDate ? (
         <p className="today-date-card__boundary-note">明日建议已更新</p>

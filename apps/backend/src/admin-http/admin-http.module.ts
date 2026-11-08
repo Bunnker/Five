@@ -1,3 +1,9 @@
+import { ImageInspectionService } from "../outfit-library/image-inspection.service";
+import { PostgresImageInspectionStore } from "../outfit-library/postgres-image-inspection.store";
+import { AdminImageInspectionController } from "./admin-image-inspection.controller";
+import { OutfitImageIntake } from "../outfit-library/outfit-image-intake";
+import { PostgresOutfitImageIntakeStore } from "../outfit-library/postgres-outfit-image-intake.store";
+import { AdminOutfitImageUploadController } from "./admin-outfit-image-upload.controller";
 import { Module } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
 import type { Pool } from "pg";
@@ -20,7 +26,8 @@ import { ContentReleaseService } from "../content-release/content-release.servic
 import { CONTENT_RELEASE_STORE } from "../content-release/content-release.store";
 import { PostgresContentReleaseStore } from "../content-release/postgres-content-release.store";
 import { DailyImageAssetService } from "../daily-images/daily-image-asset.service";
-import { LocalBinaryImageAssetStore } from "../daily-images/local-binary-image-asset.store";
+import type { BinaryImageAssetStore } from "../daily-images/local-binary-image-asset.store";
+import { binaryImageStoreFromEnvironment } from "../storage/asset-storage.configuration";
 import { DayCorrectionWorkflow } from "../day-correction/day-correction.workflow";
 import { DayCorrectionImageJobService } from "../day-correction/day-correction-image-job.service";
 import { DayCorrectionImageWorkflow } from "../day-correction/day-correction-image.workflow";
@@ -34,10 +41,16 @@ import { DATABASE_POOL } from "../database/postgres-pool";
 import { PublicContentContextResolver } from "../public-content/public-content-context-resolver";
 import { RequestContextResolver } from "../request-context/request-context-resolver";
 import { SystemClock } from "../request-context/system-clock";
+import { OutfitLibraryService } from "../outfit-library/outfit-library.service";
+import { OutfitLibraryCursor } from "../outfit-library/outfit-library.tokens";
+import { PostgresOutfitLibraryStore } from "../outfit-library/postgres-outfit-library.store";
+import { AdminOutfitLibraryController } from "./admin-outfit-library.controller";
 import { ProductAnalyticsModule } from "../product-analytics/product-analytics.module";
 import { AdminAnalyticsController } from "./admin-analytics.controller";
 import { AdminAuthController } from "./admin-auth.controller";
 import { AdminContentController } from "./admin-content.controller";
+import { AdminDayColorBasisController } from "./admin-day-color-basis.controller";
+import { PostgresDayColorBasisStore } from "../day-correction/postgres-day-color-basis.store";
 import { AdminDayCorrectionController } from "./admin-day-correction.controller";
 import { AdminDayCorrectionImageController } from "./admin-day-correction-image.controller";
 import { AdminOperationsController } from "./admin-operations.controller";
@@ -54,9 +67,13 @@ import {
   DAY_CORRECTION_IMAGE_WORKFLOW,
   DAY_CORRECTION_WORKFLOW,
   EMERGENCY_CONTROL_SERVICE,
+  OUTFIT_LIBRARY_SERVICE,
+  DAY_COLOR_BASIS_STORE,
 } from "./admin-http.providers";
 import { AdminSecurityController } from "./admin-security.controller";
 import { PublicImageController } from "./public-image.controller";
+import { ImagePreviewModule } from "../daily-images/image-preview.module";
+import { IMAGE_PREVIEW_STORE, type ImagePreviewStore } from "../daily-images/image-previews";
 
 const ADMIN_SECURITY_STORE = Symbol("ADMIN_SECURITY_STORE");
 const ADMIN_SECURITY_CRYPTO = Symbol("ADMIN_SECURITY_CRYPTO");
@@ -81,9 +98,13 @@ function runtimeAdminSecurityEnvironment(): NodeJS.ProcessEnv {
     AdminAuthController,
     AdminContentController,
     AdminDayCorrectionController,
+    AdminDayColorBasisController,
     AdminDayCorrectionImageController,
     AdminImageController,
     AdminOperationsController,
+    AdminOutfitLibraryController,
+    AdminOutfitImageUploadController,
+    AdminImageInspectionController,
     AdminSecurityController,
     PublicImageController,
   ],
@@ -98,8 +119,9 @@ function runtimeAdminSecurityEnvironment(): NodeJS.ProcessEnv {
     DAY_CORRECTION_IMAGE_WORKFLOW,
     DAY_CORRECTION_WORKFLOW,
     EMERGENCY_CONTROL_SERVICE,
+    OUTFIT_LIBRARY_SERVICE,
   ],
-  imports: [DatabaseModule, ProductAnalyticsModule],
+  imports: [DatabaseModule, ProductAnalyticsModule, ImagePreviewModule],
   providers: [
     PublicContentContextResolver,
     SystemClock,
@@ -111,7 +133,19 @@ function runtimeAdminSecurityEnvironment(): NodeJS.ProcessEnv {
     CalendarRuleEngine,
     NodeScryptPasswordHasher,
     SystemAdminAuthRandom,
-    { provide: BINARY_IMAGE_ASSET_STORE, useFactory: () => new LocalBinaryImageAssetStore() },
+    {
+      provide: ImageInspectionService,
+      inject: [DATABASE_POOL],
+      useFactory: (pool: Pool) =>
+        new ImageInspectionService(new PostgresImageInspectionStore(pool)),
+    },
+    { provide: BINARY_IMAGE_ASSET_STORE, useFactory: () => binaryImageStoreFromEnvironment() },
+    {
+      provide: OutfitImageIntake,
+      inject: [DATABASE_POOL, BINARY_IMAGE_ASSET_STORE],
+      useFactory: (pool: Pool, binary: BinaryImageAssetStore) =>
+        new OutfitImageIntake(new PostgresOutfitImageIntakeStore(pool), binary),
+    },
     {
       inject: [DATABASE_POOL],
       provide: ADMIN_SECURITY_STORE,
@@ -151,6 +185,25 @@ function runtimeAdminSecurityEnvironment(): NodeJS.ProcessEnv {
     {
       provide: ADMIN_SECURITY_CRYPTO,
       useFactory: () => adminSecurityCryptoFromEnvironment(runtimeAdminSecurityEnvironment()),
+    },
+    {
+      inject: [DATABASE_POOL],
+      provide: DAY_COLOR_BASIS_STORE,
+      useFactory: (pool: Pool) => new PostgresDayColorBasisStore(pool),
+    },
+    {
+      inject: [DATABASE_POOL, ADMIN_SECURITY_CRYPTO],
+      provide: OUTFIT_LIBRARY_SERVICE,
+      useFactory: (pool: Pool, crypto: ReturnType<typeof adminSecurityCryptoFromEnvironment>) =>
+        new OutfitLibraryService(
+          new PostgresOutfitLibraryStore(
+            pool,
+            new OutfitLibraryCursor((payload) =>
+              crypto.digester.digest("outfit-library-cursor", payload),
+            ),
+            () => Boolean(process.env.FIVE_IMAGE_OPENAI_API_KEY?.trim()),
+          ),
+        ),
     },
     {
       inject: [
@@ -242,12 +295,13 @@ function runtimeAdminSecurityEnvironment(): NodeJS.ProcessEnv {
       ) => new DayCorrectionWorkflow(store, content, resolver, clock),
     },
     {
-      inject: [CONTENT_LIFECYCLE_STORE, BINARY_IMAGE_ASSET_STORE, SystemClock],
+      inject: [CONTENT_LIFECYCLE_STORE, BINARY_IMAGE_ASSET_STORE, SystemClock, IMAGE_PREVIEW_STORE],
       provide: DAILY_IMAGE_ASSET_SERVICE,
       useFactory: (
         store: PostgresContentLifecycleStore,
-        binaryStore: LocalBinaryImageAssetStore,
+        binaryStore: BinaryImageAssetStore,
         clock: SystemClock,
+        previews: ImagePreviewStore,
       ) =>
         new DailyImageAssetService(
           store,
@@ -255,6 +309,7 @@ function runtimeAdminSecurityEnvironment(): NodeJS.ProcessEnv {
           clock,
           undefined,
           process.env.FIVE_PUBLIC_ASSET_BASE_URL ?? null,
+          previews,
         ),
     },
     {

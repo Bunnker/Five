@@ -238,6 +238,41 @@ describe("admin image HTTP boundary", () => {
     },
   );
 
+  it("passes an explicit male audience from multipart to the asset service", async () => {
+    vi.mocked(imageService.uploadDraftAsset).mockResolvedValue({
+      kind: "uploaded",
+      result: { ...uploadResult, audience: { code: "adult_men", label: "成年男性" } },
+    });
+    const body = multipartParts(
+      [
+        { bytes: Buffer.from(JSON.stringify(metadata)), fieldname: "metadata" },
+        { bytes: Buffer.from("men"), fieldname: "audience" },
+        {
+          bytes: Buffer.from("PNG-BYTES"),
+          contentType: "image/png",
+          fieldname: "file",
+          filename: "look.png",
+        },
+        { bytes: Buffer.from("required_primary"), fieldname: "imageSlot" },
+      ],
+      "five-image-boundary-audience",
+    );
+    const response = await app.inject({
+      headers: imageUploadHeaders(body.boundary, "request-male-audience"),
+      method: "POST",
+      payload: body.payload,
+      url: "/admin/api/v1/daily-content-drafts/draft-1/image-assets",
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
+    expect(imageService.uploadDraftAsset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        audience: { code: "adult_men", label: "成年男性" },
+        imageSlot: "required_primary",
+      }),
+    );
+  });
+
   it("rejects a new multipart upload when imageSlot is missing", async () => {
     const body = multipartParts([
       { bytes: Buffer.from(JSON.stringify(metadata)), fieldname: "metadata" },
@@ -290,6 +325,37 @@ describe("admin image HTTP boundary", () => {
       reason: "切换为人工确认的候选。",
       requestId: "request-select-image",
     });
+  });
+
+  it("passes the selected audience when choosing a candidate", async () => {
+    vi.mocked(imageService.selectDraftAssetForSlot).mockResolvedValue({
+      kind: "selected",
+      result: { ...uploadResult, audience: { code: "adult_men", label: "成年男性" } },
+    });
+    const response = await app.inject({
+      headers: {
+        ...protectedHeaders,
+        "content-type": "application/json",
+        "idempotency-key": "select-image-http-men-0001",
+        "if-match": '"draft:1"',
+        "x-request-id": "request-select-image-men",
+      },
+      method: "POST",
+      payload: {
+        audience: { code: "adult_men", label: "成年男性" },
+        imageSlot: "required_primary",
+        reason: "选择男装频道候选。",
+      },
+      url: "/admin/api/v1/daily-content-drafts/draft-1/image-assets/asset-1/selection",
+    });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(imageService.selectDraftAssetForSlot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        audience: { code: "adult_men", label: "成年男性" },
+        imageSlot: "required_primary",
+      }),
+    );
   });
 
   it("rejects an unauthenticated multipart write before parsing its invalid body", async () => {

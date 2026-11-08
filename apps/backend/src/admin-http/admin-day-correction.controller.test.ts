@@ -1,4 +1,7 @@
 import "reflect-metadata";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { components } from "@five/api-contract";
 
 import { Module } from "@nestjs/common";
 import { APP_FILTER, NestFactory } from "@nestjs/core";
@@ -7,9 +10,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import type { AdminAuthService, SessionPrincipal } from "../admin-auth/admin-auth.service";
 import type { DayCorrectionWorkflow } from "../day-correction/day-correction.workflow";
+import { AdminOperationsService } from "../admin-operations/admin-operations.service";
+import { AdminOperationsDateResolver } from "../admin-operations/admin-operations-date.resolver";
+import { RequestContextResolver } from "../request-context/request-context-resolver";
+import { CalendarRuleEngine } from "../calendar/calendar-rule-engine";
 import { AdminDayCorrectionController } from "./admin-day-correction.controller";
 import { AdminHttpExceptionFilter } from "./admin-http-exception.filter";
-import { ADMIN_AUTH_SERVICE, DAY_CORRECTION_WORKFLOW } from "./admin-http.providers";
+import {
+  ADMIN_AUTH_SERVICE,
+  ADMIN_OPERATIONS_SERVICE,
+  DAY_CORRECTION_WORKFLOW,
+} from "./admin-http.providers";
 import { installAdminRequestProtection } from "./admin-request-protection";
 
 const principal: SessionPrincipal = {
@@ -78,12 +89,20 @@ const protectedHeaders = {
   origin: "http://127.0.0.1:3000",
   "x-csrf-token": "c".repeat(43),
 };
+const operations = new AdminOperationsService(
+  { readDays: async () => [] },
+  new AdminOperationsDateResolver(
+    new RequestContextResolver({ now: () => new Date("2026-08-07T08:00:00Z") }),
+  ),
+  new CalendarRuleEngine(),
+);
 
 @Module({
   controllers: [AdminDayCorrectionController],
   providers: [
     { provide: ADMIN_AUTH_SERVICE, useValue: authService },
     { provide: DAY_CORRECTION_WORKFLOW, useValue: workflow },
+    { provide: ADMIN_OPERATIONS_SERVICE, useValue: operations },
     { provide: APP_FILTER, useClass: AdminHttpExceptionFilter },
   ],
 })
@@ -136,12 +155,52 @@ describe("admin day correction HTTP", () => {
       fortuneDate: draft.fortuneDate,
       modules: draft.modules,
       status: "open",
+      preview: { draftId: draft.draftId, draftRevision: draft.draftRevision, content: null },
     });
     expect(workflow.openWorkingCopy).toHaveBeenCalledWith({
       actorId: principal.accountId,
       fortuneDate: draft.fortuneDate,
       requestId: "correction-open-http",
     });
+  });
+
+  it("returns a complete authenticated preview bound to the same draft snapshot without publishing", async () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), "../../docs/api/examples/admin-draft-preview.json"),
+        "utf8",
+      ),
+    ) as {
+      draft: components["schemas"]["ContentDraft"];
+      preview: components["schemas"]["AdminDraftPreview"];
+    };
+    const selectedCorrection = {
+      ...correction,
+      draftId: fixture.draft.draftId,
+      fortuneDate: fixture.draft.fortuneDate,
+    };
+    vi.mocked(workflow.getWorkingCopy).mockResolvedValue({
+      correction: selectedCorrection,
+      draft: fixture.draft,
+      kind: "ready",
+    });
+    const response = await app.inject({
+      method: "GET",
+      url: `/admin/api/v1/day-corrections/${correction.correctionId}`,
+      headers: { cookie: protectedHeaders.cookie },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().preview).toEqual(fixture.preview);
+    expect(response.json().draftRevision).toBe(response.json().preview.draftRevision);
+    expect(response.headers.etag).toBe('"dc:MTo5"');
+    const content = response.json().preview.content;
+    expect(content.looks[0]).toMatchObject({ formulaId: "formula-picked", title: "新选通勤方案" });
+    expect(content.looks[0].coverImage.url).toMatch(
+      /^\/admin\/api\/v1\/image-assets\/.+\/preview$/u,
+    );
+    expect(JSON.stringify(content)).not.toContain("fixture-rights-");
+    expect(workflow.apply).not.toHaveBeenCalled();
+    expect(workflow.openWorkingCopy).not.toHaveBeenCalled();
   });
 
   it("reads an existing working copy with the same draft concurrency contract", async () => {
@@ -189,6 +248,13 @@ describe("admin day correction HTTP", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.headers.etag).toBe('"dc:MTo0"');
+    expect(response.json()).toEqual({
+      correctionId: correction.correctionId,
+      fortuneDate: correction.fortuneDate,
+      correctionRevision: 1,
+      draftRevision: 4,
+      moduleCode: "copy_and_formula",
+    });
     expect(workflow.patch).toHaveBeenCalledWith({
       actorId: principal.accountId,
       command,

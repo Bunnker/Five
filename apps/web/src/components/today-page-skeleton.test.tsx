@@ -9,9 +9,9 @@ describe("TodayPageSkeleton", () => {
     const { container } = render(<TodayPageSkeleton />);
 
     const main = screen.getByRole("main");
-    expect(main).toHaveClass("page-shell");
+    expect(main).toHaveClass("mini-client");
     expect(main).toHaveAttribute("aria-busy", "true");
-    expect(main.querySelector(".today-masthead")).not.toBeNull();
+    expect(main.querySelector(".fh-brand")).not.toBeNull();
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent("正在加载今日内容");
 

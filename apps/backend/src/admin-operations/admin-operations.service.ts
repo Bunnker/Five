@@ -1,18 +1,19 @@
+import { minimumDailyImageSlots } from "@five/api-contract/runtime";
 import type { components } from "@five/api-contract";
-import { isAdminDailyImageSet } from "@five/api-contract/runtime";
 
 import { CalendarRuleEngine } from "../calendar/calendar-rule-engine";
+import { canEditDayCorrection } from "../day-correction/day-correction.store";
+import { isDraftModuleUpdate } from "@five/api-contract/runtime";
+import { resolveDayColorBasis } from "../calendar/day-color-basis";
 import { prepareImmediatePublicationModules } from "../content-lifecycle/immediate-publication-modules";
-import type {
-  DraftModules,
-  StoredContentVersion,
-} from "../content-lifecycle/content-lifecycle.store";
+import type { DraftModules, ContentDraft } from "../content-lifecycle/content-lifecycle.store";
 import type { StoredDraftImageAsset } from "../daily-images/daily-image-asset.store";
 import type { PublicContentContext } from "../public-content/public-content-context-resolver";
 import { PublicContentWindowResolver } from "../public-content/public-content-window-resolver";
 import type { RequestContext } from "../request-context/request-context-resolver";
-import { projectAdminDailyContentSnapshot } from "../today/published-content-projector";
+import { projectAdminDraftPreview } from "./admin-draft-preview";
 import { AdminOperationsDateResolver } from "./admin-operations-date.resolver";
+import { displayedOutfitProgress, draftOutfitProgress } from "./admin-outfit-progress";
 
 type DailyContent = components["schemas"]["DailyContent"];
 export type AdminDayRelation = components["schemas"]["AdminDayRelation"];
@@ -57,6 +58,7 @@ export interface AdminOperationsStoredProduction {
 }
 
 export interface AdminOperationsStoredDay {
+  readonly pendingCorrection?: AdminOperationsStoredCorrection | null;
   readonly active: AdminOperationsStoredVersion | null;
   readonly approved: AdminOperationsStoredVersion | null;
   readonly draft: {
@@ -78,11 +80,52 @@ export interface AdminOperationsStoredDay {
   readonly scheduleSlotRevision: number;
 }
 
+export interface AdminOperationsStoredCorrection {
+  readonly imageCandidates?: readonly StoredDraftImageAsset[];
+  readonly submittedContentVersion: string | null;
+  readonly correctionId: string;
+  readonly draftId: string;
+  readonly correctionRevision: number;
+  readonly draftRevision: number;
+  readonly status: "open" | "applying" | "submitted";
+  readonly calendarAlgorithm: DraftModules["calendar_algorithm"];
+  readonly updatedAt: string;
+}
+
+function correctionSummary(
+  correction: AdminOperationsStoredCorrection | null | undefined,
+  fortuneDate: string,
+): components["schemas"]["AdminPendingCorrection"] | null | undefined {
+  if (correction == null) return correction;
+  const { calendarAlgorithm, submittedContentVersion } = correction;
+  const basis = isDraftModuleUpdate("calendar_algorithm", calendarAlgorithm)
+    ? resolveDayColorBasis(fortuneDate, calendarAlgorithm.colorBasis)
+    : null;
+  return {
+    correctionId: correction.correctionId,
+    draftId: correction.draftId,
+    correctionRevision: correction.correctionRevision,
+    draftRevision: correction.draftRevision,
+    status: correction.status,
+    updatedAt: correction.updatedAt,
+    primaryColors: calendarAlgorithm?.tiers.find((tier) => tier.tierCode === "da_ji")?.colors ?? [],
+    canContinueEditing: canEditDayCorrection(correction.status, submittedContentVersion),
+    ...(basis === null
+      ? {}
+      : {
+          colorBasis: {
+            mode: calendarAlgorithm?.colorBasis?.mode ?? "automatic",
+            element: basis.element,
+            elementLabel: ELEMENT_LABELS[basis.element],
+          },
+        }),
+  };
+}
+
 export interface AdminOperationsStore {
   readDays(fortuneDates: readonly string[]): Promise<AdminOperationsStoredDay[]>;
 }
 
-const REQUIRED_IMAGE_SLOTS = new Set(["required_primary", "required_alternative"]);
 const ELEMENT_LABELS: Readonly<
   Record<components["schemas"]["ElementCode"], AdminDaySummary["dayElementLabel"]>
 > = {
@@ -102,7 +145,8 @@ function relationFor(fortuneDate: string, current: string, next: string): AdminD
 function imageReadiness(
   imageSlots: readonly AdminOperationsStoredImageSlot[],
 ): RequiredImageReadiness {
-  const required = imageSlots.filter((slot) => REQUIRED_IMAGE_SLOTS.has(slot.imageSlot));
+  const coverage = minimumDailyImageSlots(imageSlots.map((slot) => slot.imageSlot));
+  const required = imageSlots.filter((slot) => coverage.includes(slot.imageSlot));
   const uniqueModelAssets = new Set(
     required
       .filter((slot) => slot.deliveryStatus === "active" && slot.servedCoverAssetId !== null)
@@ -165,57 +209,18 @@ function projectDraft(
   fortuneDate: string,
 ): AdminOperationsSelectedProjection | null {
   const snapshot = prepareImmediatePublicationModules(draft.modules, draft.imageCandidates);
-  const visual = snapshot?.visual_and_rights;
-  if (snapshot === null || visual === null || visual === undefined) return null;
-  const contentVersion = `working-copy-${fortuneDate}-r${draft.draftRevision}`;
-  const slots = visual.looks.map((look) => ({
-    coverAssetId: look.coverAssetId,
-    deliveryStatus: "active" as const,
-    detailAssetIds: structuredClone(look.detailAssetIds),
-    fallbackAssetId: look.fallbackAssetId,
-    imageSlot: look.imageSlot,
-    lookId: look.lookId,
-    servedCoverAssetId: look.coverAssetId,
-    servedDetailAssetIds: structuredClone(look.detailAssetIds),
-  }));
-  const version: StoredContentVersion = {
-    contentVersion,
-    createdAt: draft.updatedAt,
-    draftId: draft.draftId,
-    effectiveFrom,
-    effectiveTo,
-    fortuneDate,
-    preflightChecks: [],
-    snapshot,
-    state: "approved",
-  };
-  const dailyImageSet = {
-    assets: structuredClone(visual.assets),
-    contentVersion,
-    fortuneDate,
-    lifecycleRevision: 1,
-    slots,
-    withdrawalEvents: [],
-  };
-  if (!isAdminDailyImageSet(dailyImageSet)) return null;
-  const preview = projectAdminDailyContentSnapshot(version, dailyImageSet, new Set(["approved"]));
-  if (preview === null) return null;
-  return {
-    imageSlots: dailyImageSet.slots.map((slot) => ({
-      deliveryStatus: slot.deliveryStatus,
-      imageSlot: slot.imageSlot,
-      servedCoverAssetId: slot.servedCoverAssetId,
-    })),
-    preview,
-    source: "draft",
-  };
+  if (snapshot === null) return null;
+  return projectAdminDraftPreview(
+    { ...draft, fortuneDate, modules: snapshot },
+    { effectiveFrom, effectiveTo },
+  );
 }
 
 function selectedVersion(
   day: AdminOperationsStoredDay,
   relation: AdminDayRelation,
 ): AdminOperationsStoredVersion | null {
-  if (relation === "current" || relation === "past") return day.active;
+  if (day.active !== null || relation === "current" || relation === "past") return day.active;
   return day.scheduled ?? day.approved;
 }
 
@@ -308,12 +313,28 @@ export class AdminOperationsService {
     private readonly publicContentWindowResolver = new PublicContentWindowResolver(),
   ) {}
 
+  previewWorkingCopy(draft: ContentDraft): components["schemas"]["AdminDraftPreview"] {
+    const requestContext = this.dateResolver.resolveForFortuneDate(draft.fortuneDate);
+    return {
+      draftId: draft.draftId,
+      draftRevision: draft.draftRevision,
+      content:
+        projectAdminDraftPreview(draft, this.publicContentWindowResolver.resolve(draft.fortuneDate))
+          ?.preview ?? null,
+      requestContext,
+      publicContentContext: this.dateResolver.resolvePublicContentContext(requestContext),
+    };
+  }
+
   async overview(): Promise<AdminOperationsOverview> {
     const requestContext = this.dateResolver.resolveCurrent();
     const publicContentContext = this.dateResolver.resolvePublicContentContext(requestContext);
     const currentFortuneDate = publicContentContext.servedFortuneDate;
     const nextFortuneDate = this.dateResolver.shiftFortuneDate(currentFortuneDate, 1);
-    const storedDays = await this.store.readDays([currentFortuneDate, nextFortuneDate]);
+    const dates = Array.from({ length: 31 }, (_, index) =>
+      this.dateResolver.shiftFortuneDate(currentFortuneDate, index),
+    );
+    const storedDays = await this.store.readDays(dates);
     const byDate = new Map(storedDays.map((day) => [day.fortuneDate, day]));
     const currentStored = byDate.get(currentFortuneDate);
     const nextStored = byDate.get(nextFortuneDate);
@@ -340,7 +361,10 @@ export class AdminOperationsService {
         ? null
         : selectedProjection(nextStored, "next", nextWindow, requestContext.responseGeneratedAt);
     const nextPreviewRequestContext = this.dateResolver.resolveForFortuneDate(nextFortuneDate);
-    const issues = [...current.issueCodes, ...next.issueCodes];
+    const issues = dates.flatMap(
+      (date) =>
+        this.summarize(byDate.get(date), date, requestContext, currentFortuneDate).issueCodes,
+    );
 
     return {
       current,
@@ -372,23 +396,14 @@ export class AdminOperationsService {
     const requestContext = this.dateResolver.resolveCurrent();
     const publicContentContext = this.dateResolver.resolvePublicContentContext(requestContext);
     const currentFortuneDate = publicContentContext.servedFortuneDate;
-    const nextFortuneDate = this.dateResolver.shiftFortuneDate(currentFortuneDate, 1);
-    const storedDays = await this.store.readDays([currentFortuneDate, nextFortuneDate]);
+    const dates = Array.from({ length: 31 }, (_, index) =>
+      this.dateResolver.shiftFortuneDate(currentFortuneDate, index),
+    );
+    const storedDays = await this.store.readDays(dates);
     const byDate = new Map(storedDays.map((day) => [day.fortuneDate, day]));
-    const summaries = [
-      this.summarize(
-        byDate.get(currentFortuneDate),
-        currentFortuneDate,
-        requestContext,
-        currentFortuneDate,
-      ),
-      this.summarize(
-        byDate.get(nextFortuneDate),
-        nextFortuneDate,
-        requestContext,
-        currentFortuneDate,
-      ),
-    ];
+    const summaries = dates.map((date) =>
+      this.summarize(byDate.get(date), date, requestContext, currentFortuneDate),
+    );
 
     return {
       items: summaries.flatMap((summary) =>
@@ -508,6 +523,15 @@ export class AdminOperationsService {
       updatedAt,
     };
     switch (code) {
+      case "DAILY_OUTFIT_INCOMPLETE":
+        return {
+          ...common,
+          actionLabel: "补齐当天三套",
+          impact: "该日期尚未向用户提供完整三套真实穿搭。",
+          mitigation: "保留已有安全内容；从图库选择不同款式，混色不足时可用另一款大吉色搭配。",
+          severity: "warning",
+          title: "每日穿搭未齐三套",
+        };
       case "NEXT_DAY_OVERDUE":
         return {
           ...common,
@@ -659,7 +683,7 @@ export class AdminOperationsService {
       } else {
         operationalStatus = "published_healthy";
       }
-    } else if (relation === "past") {
+    } else if (relation === "past" || day.active !== null) {
       if (day.active === null || day.active.preview === null) {
         operationalStatus = "missing";
       } else if (requiredImages.deliverySafeCount < 2) {
@@ -707,9 +731,26 @@ export class AdminOperationsService {
       }
     }
 
+    if (relation !== "past" && displayedOutfitProgress(selected.imageSlots).selectedCount < 3)
+      issueCodes.push("DAILY_OUTFIT_INCOMPLETE");
+
     return {
       dayElement: calendar.dayElement,
       dayElementLabel: ELEMENT_LABELS[calendar.dayElement],
+      ...(selected.preview === null
+        ? {}
+        : {
+            colorBasis: structuredClone(
+              selected.preview.colorBasis ?? {
+                mode: "automatic",
+                element: selected.preview.calendar.dayElement,
+                elementLabel: selected.preview.calendar.dayElementLabel,
+              },
+            ),
+          }),
+      ...(day.pendingCorrection === undefined
+        ? {}
+        : { pendingCorrection: correctionSummary(day.pendingCorrection, fortuneDate) }),
       effectiveFrom: publicWindow.effectiveFrom,
       effectiveTo: publicWindow.effectiveTo,
       fortuneDate,
@@ -722,6 +763,12 @@ export class AdminOperationsService {
       primaryColors: primaryColors(selected.preview),
       relation,
       requiredImages,
+      outfitProgress:
+        day.pendingCorrection != null
+          ? draftOutfitProgress("editing", day.pendingCorrection.imageCandidates ?? [])
+          : selected.source === "draft" && day.draft !== null
+            ? draftOutfitProgress("draft", day.draft.imageCandidates)
+            : displayedOutfitProgress(selected.imageSlots),
       scheduleSlotRevision: day.scheduleSlotRevision,
       updatedAt: latestUpdatedAt(day, version),
     };

@@ -1,10 +1,10 @@
 import { headers } from "next/headers";
 
 import { buildSharePagePath } from "../../lib/poster-job";
-import { PublicContentBoundaryGuard } from "../../components/public-content-boundary-guard";
-import { loadToday } from "../../lib/today";
 import {
   resolveTodayEntry,
+  loadEntryContent,
+  entryReturnHref,
   type TodayEntryResolution,
   type TodayEntrySearchParams,
 } from "../../lib/today-entry";
@@ -18,7 +18,9 @@ interface PosterPageProps {
 
 function PosterNotice({
   status,
+  returnHref,
 }: {
+  returnHref: string;
   status: Exclude<TodayEntryResolution["status"], "ready"> | "template_changed";
 }) {
   const notices = {
@@ -35,8 +37,8 @@ function PosterNotice({
         <p className="outfit-page__eyebrow">日签海报</p>
         <h1>{title}</h1>
         <p>{description}</p>
-        <a className="outfit-page__back outfit-page__back--button" href="/">
-          返回今日首页
+        <a className="outfit-page__back outfit-page__back--button" href={returnHref}>
+          返回当天内容
         </a>
       </section>
     </main>
@@ -45,17 +47,19 @@ function PosterNotice({
 
 export default async function PosterPage({ searchParams }: PosterPageProps) {
   const [params, requestHeaders] = await Promise.all([searchParams, headers()]);
-  const today = await loadToday({ requestId: requestHeaders.get("x-request-id") });
+  const today = await loadEntryContent(params, { requestId: requestHeaders.get("x-request-id") });
   const resolution = resolveTodayEntry(today, params, {
     contentVersion: today?.share?.contentVersion,
     requireChannelId: true,
   });
 
   if (resolution.status !== "ready") {
-    return <PosterNotice status={resolution.status} />;
+    return <PosterNotice returnHref={entryReturnHref(params)} status={resolution.status} />;
   }
 
   const requestedTemplateVersion = params.posterTemplateVersion;
+  const audience =
+    params.audience === "women" || params.audience === "men" ? params.audience : undefined;
   const share = resolution.today.share;
   const basis = resolution.today.basis;
   if (
@@ -65,15 +69,16 @@ export default async function PosterPage({ searchParams }: PosterPageProps) {
     basis === undefined ||
     resolution.channelId === null
   ) {
-    return <PosterNotice status="unavailable" />;
+    return <PosterNotice returnHref={entryReturnHref(params)} status="unavailable" />;
   }
   if (
     typeof requestedTemplateVersion !== "string" ||
     requestedTemplateVersion !== share.posterTemplateVersion
   ) {
-    return <PosterNotice status="template_changed" />;
+    return <PosterNotice returnHref={entryReturnHref(params)} status="template_changed" />;
   }
   const shareHref = buildSharePagePath({
+    ...(audience === undefined ? {} : { audience }),
     channelId: resolution.channelId,
     expectedContentVersion: resolution.contentVersion,
     fortuneDate: resolution.fortuneDate,
@@ -87,10 +92,7 @@ export default async function PosterPage({ searchParams }: PosterPageProps) {
   ];
 
   return (
-    <PublicContentBoundaryGuard
-      effectiveTo={resolution.today.content.effectiveTo}
-      responseGeneratedAt={resolution.today.requestContext.responseGeneratedAt}
-    >
+    <>
       <main className="outfit-page poster-page">
         <article
           aria-labelledby="poster-page-title"
@@ -118,6 +120,7 @@ export default async function PosterPage({ searchParams }: PosterPageProps) {
           </aside>
 
           <PosterActions
+            audience={audience}
             autoStart
             channelId="user_share"
             fortuneDate={resolution.fortuneDate}
@@ -127,6 +130,6 @@ export default async function PosterPage({ searchParams }: PosterPageProps) {
           />
         </article>
       </main>
-    </PublicContentBoundaryGuard>
+    </>
   );
 }

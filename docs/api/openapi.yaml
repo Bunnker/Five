@@ -16,6 +16,12 @@ servers:
   - url: /
     description: 与网页同源的后端
 tags:
+  - name: User account
+    description: 本人资料偏好与账号反馈
+  - name: Admin users
+    description: 用户查看、推荐预览与账号维护
+  - name: WeChat authentication
+    description: 小程序用户可选登录，与管理员会话和付费权益隔离
   - name: Public content
     description: 匿名用户读取已经发布的内容
   - name: Public sharing
@@ -38,9 +44,1577 @@ tags:
     description: 单一维护者查看今日、月历、日期详情与可行动异常
   - name: Admin analytics
     description: 单一维护者查看匿名访问、搭配与分享反馈闭环
+  - name: Admin outfit library
+    description: 搭配模板、具体方案、图库分类与日期选用；Issue #45 第一阶段冻结契约
 security: []
 
 paths:
+  /api/v1/mini-program-posters/{fortuneDate}/{contentVersion}:
+    get:
+      tags: [Public sharing]
+      operationId: getMiniProgramPoster
+      summary: 读取带真实小程序码的所选日期日签海报
+      description: 后台预生成的3比4图片，无具体推荐颜色。请求不触发生成；检查当前安全版本与日期窗口，固定no-store，受公共紧急开关保护。
+      parameters:
+        - name: audience
+          in: query
+          required: false
+          description: 明确请求女装或男装频道；省略保留旧兼容内容。
+          schema: { type: string, enum: [women, men] }
+        - name: fortuneDate
+          in: path
+          required: true
+          schema: { type: string, format: date }
+        - name: contentVersion
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: 已就绪的960×1280 PNG，包含真实小程序码
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        "404":
+          description: 未就绪、无可读内容、未开放、过期或版本已改变
+        "503":
+          description: 海报服务暂不可用或公共紧急停止
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /api/v1/mini-program-poster-entries/{scene}:
+    get:
+      tags: [Public sharing]
+      operationId: resolveMiniProgramPosterEntry
+      summary: 解析小程序海报码并读取当前安全内容
+      description: scene为日期、不透明版本摘要及可选频道后缀（w女装、m男装），最长30字节，仅定位公共内容，不是授权。旧版本码回到同一天当前安全内容；关闭、撤回、未开放或过期时拒绝交付。固定no-store。
+      parameters:
+        - name: scene
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[0-9]{8}\.[a-f0-9]{20}$' }
+      responses:
+        "200":
+          description: 所选日期的当前安全内容及版本匹配结果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MiniProgramPosterLandingResponse" }
+        "404":
+          description: 非法scene、日期未开放、撤回、过期或无安全内容
+        "503":
+          description: 内容暂不可用或公共紧急停止
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /api/v1/share-covers/{fortuneDate}/{contentVersion}/{format}:
+    get:
+      tags: [Public content]
+      operationId: getShareCover
+      summary: 读取已预生成的 B 版原生分享封面
+      description: |
+        无二维码的专用分享缩略图；每次检查当前安全内容版本、公开日期窗口及90日保留期。
+        固定no-store。请求不触发生成；未就绪或版本不符返回404，客户端使用包内品牌图。
+        紧急停止时拒绝访问。不可把存储直链用于公开交付。
+      parameters:
+        - name: audience
+          in: query
+          required: false
+          description: 明确请求女装或男装频道；省略保留旧兼容内容。
+          schema: { type: string, enum: [women, men] }
+        - name: fortuneDate
+          in: path
+          required: true
+          schema: { type: string, format: date }
+        - name: contentVersion
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+        - name: format
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ShareCoverFormat'
+      responses:
+        '200':
+          description: 好友1000×800或朋友圈1000×1000 PNG
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        '404':
+          description: 无可用封面、非法参数、未开放、过期、版本已替换或撤回
+        '503':
+          description: 服务暂不可用或公共紧急停止
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/me/profile:
+    get:
+      tags:
+        - User account
+      security:
+        - WechatSession: []
+      operationId: getUserProfile
+      summary: 读取本账号资料和可用偏好
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+    put:
+      tags:
+        - User account
+      security:
+        - WechatSession: []
+      operationId: updateUserProfile
+      summary: 保存头像昵称及独立穿搭偏好
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            pattern: ^[A-Za-z0-9:_-]+$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfileUpdate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/me/points:
+    get:
+      tags: [User account]
+      security:
+        - WechatSession: []
+      operationId: getUserPoints
+      summary: 读取当前账号积分
+      description: 私有响应固定no-store。积分按北京时间自然日统计，分享每天最多奖励2分。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPoints'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/me/points/events:
+    post:
+      tags: [User account]
+      security:
+        - WechatSession: []
+      operationId: createUserPointEvent
+      summary: 记录一次积分行为
+      description: |
+        仅接受添加常用入口和分享意图。请求使用幂等键；好友/群聊与朋友圈分享每天合计最多奖励2分，添加常用入口仅首次奖励5分。
+        小程序只能记录打开分享面板或完成引导后的意图，不能证明用户实际发送给了好友或群聊。
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            pattern: ^[A-Za-z0-9:_-]+$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPointEventCreate'
+      responses:
+        '200':
+          description: 已处理（重复或达到上限时awarded为0）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPointAward'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/me/account-requests:
+    post:
+      tags:
+        - User account
+      security:
+        - WechatSession: []
+      operationId: requestUserAccountAction
+      summary: 本人申请或取消账号注销
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            pattern: ^[A-Za-z0-9:_-]+$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserAccountRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/me/recommendations/{fortuneDate}:
+    get:
+      tags:
+        - User account
+      security:
+        - WechatSession: []
+      operationId: getUserRecommendations
+      summary: 读取符合本人偏好的当日穿搭
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: fortuneDate
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/FortuneDate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserRecommendation'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/me/feedback:
+    get:
+      tags:
+        - User account
+      security:
+        - WechatSession: []
+      operationId: listUserFeedback
+      summary: 分页查看自己的反馈及处理结果
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 0
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserFeedbackList'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      tags:
+        - User account
+      security:
+        - WechatSession: []
+      operationId: createUserFeedback
+      summary: 提交关联日期及穿搭的反馈
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            pattern: ^[A-Za-z0-9:_-]+$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserFeedbackCreate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserFeedback'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /admin/api/v1/users:
+    get:
+      tags:
+        - Admin users
+      security:
+        - AdminSession: []
+      operationId: listAdminUsers
+      summary: 搜索用户及查看登录概况
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 0
+        - name: q
+          in: query
+          schema:
+            type: string
+            minLength: 0
+            maxLength: 80
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserAccountStatus'
+        - name: audience
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserAudience'
+        - name: deletionRequested
+          in: query
+          schema:
+            type: string
+            enum:
+              - 'true'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserList'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /admin/api/v1/users/{userId}:
+    get:
+      tags:
+        - Admin users
+      security:
+        - AdminSession: []
+      operationId: getAdminUser
+      summary: 读取用户资料及近期操作记录
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /admin/api/v1/users/{userId}/favorites:
+    get:
+      tags:
+        - Admin users
+      security:
+        - AdminSession: []
+      operationId: getAdminUserFavorites
+      summary: 查看用户当前仍有效的收藏
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 0
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutfitFavoriteList'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /admin/api/v1/users/{userId}/recommendations/{fortuneDate}:
+    get:
+      tags:
+        - Admin users
+      security:
+        - AdminSession: []
+      operationId: getAdminUserRecommendations
+      summary: 按本人偏好预览所选日期实际推荐
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: fortuneDate
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/FortuneDate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserRecommendation'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /admin/api/v1/users/{userId}/actions:
+    post:
+      tags:
+        - Admin users
+      security:
+        - AdminSession: []
+      operationId: applyAdminUserAction
+      summary: 撤销会话或维护账号状态
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            pattern: ^[A-Za-z0-9:_-]+$
+        - $ref: '#/components/parameters/XCsrfToken'
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserAction'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetail'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /admin/api/v1/user-feedback:
+    get:
+      tags:
+        - Admin users
+      security:
+        - AdminSession: []
+      operationId: listAdminUserFeedback
+      summary: 查看待处理反馈或指定用户反馈
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 0
+        - name: userId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - received
+              - in_progress
+              - resolved
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserFeedbackList'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /admin/api/v1/user-feedback/{feedbackId}:
+    put:
+      tags:
+        - Admin users
+      security:
+        - AdminSession: []
+      operationId: updateAdminUserFeedback
+      summary: 保存反馈处理状态和用户可见答复
+      description: 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            pattern: ^[A-Za-z0-9:_-]+$
+        - $ref: '#/components/parameters/XCsrfToken'
+        - name: feedbackId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserFeedbackUpdate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserFeedback'
+        '400':
+          description: 字段无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: 请求来源或CSRF不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 用户、反馈或相关资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 修订、账号状态或重复请求冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 操作频繁，请按Retry-After稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/me/favorites:
+    get:
+      tags:
+        - WeChat authentication
+      security:
+        - WechatSession: []
+      operationId: listOutfitFavorites
+      summary: 分页读取本账号收藏，重新检查公开内容安全性
+      parameters:
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100
+            default: 0
+      responses:
+        '200':
+          description: 成功；始终no-store
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutfitFavoriteList'
+        '400':
+          description: 参数无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 穿搭不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 版本已改变或收藏已达100条
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 请求过于频繁
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用或公开内容已停止
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/me/favorites/{fortuneDate}/{lookId}:
+    get:
+      tags:
+        - WeChat authentication
+      security:
+        - WechatSession: []
+      operationId: getOutfitFavoriteState
+      summary: 读取本账号是否收藏该穿搭
+      parameters:
+        - name: fortuneDate
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/FortuneDate'
+        - name: lookId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/OpaqueId'
+      responses:
+        '200':
+          description: 成功；始终no-store
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutfitFavoriteState'
+        '400':
+          description: 参数无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 穿搭不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 版本已改变或收藏已达100条
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 请求过于频繁
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用或公开内容已停止
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    put:
+      tags:
+        - WeChat authentication
+      security:
+        - WechatSession: []
+      operationId: saveOutfitFavorite
+      summary: 收藏当前可用版本；幂等，最多100条
+      parameters:
+        - name: fortuneDate
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/FortuneDate'
+        - name: lookId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/OpaqueId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveOutfitFavorite'
+      responses:
+        '200':
+          description: 成功；始终no-store
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutfitFavoriteState'
+        '400':
+          description: 参数无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 穿搭不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 版本已改变或收藏已达100条
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 请求过于频繁
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用或公开内容已停止
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      tags:
+        - WeChat authentication
+      security:
+        - WechatSession: []
+      operationId: deleteOutfitFavorite
+      summary: 取消本账号收藏，幂等；紧急停止时仍可使用
+      parameters:
+        - name: fortuneDate
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/FortuneDate'
+        - name: lookId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/OpaqueId'
+      responses:
+        '204':
+          description: 已取消，无正文
+        '400':
+          description: 参数无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: 会话失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: 穿搭不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: 版本已改变或收藏已达100条
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: 请求过于频繁
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: 服务不可用或公开内容已停止
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/auth/wechat/sessions:
+    post:
+      operationId: createWechatSession
+      tags: [WeChat authentication]
+      summary: 使用一次性微信code建立小程序用户会话
+      description: |
+        用户主动发起。后端向微信交换身份，不接受客户端openid或userId。
+        仅签发用户会话，不授予管理员权限、会员、支付权益或未来内容权限。
+        会话使用256位随机Bearer token，绝对有效期7天；服务端仅持久化token哈希。
+        不在请求/响应日志中记录code、token、openid、AppSecret或session_key。
+        来源级限流为每HTTP进程每IP每分钟30次，存储有界；部署多进程时须配置共享入口限流。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WechatLoginRequest"
+      responses:
+        "200":
+          description: 微信登录成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WechatLoginResponse"
+        "400":
+          description: INVALID_ARGUMENT：请求格式不正确
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: AUTHENTICATION_FAILED：code无效、过期或已经使用
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED：请求过于频繁
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            Retry-After:
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: WECHAT_AUTH_UNAVAILABLE：微信配置、上游或数据库暂不可用
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /api/v1/auth/session:
+    get:
+      operationId: getWechatSession
+      tags: [WeChat authentication]
+      summary: 验证当前小程序用户会话
+      security:
+        - WechatSession: []
+      responses:
+        "200":
+          description: 用户会话有效
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WechatSession"
+        "401":
+          description: UNAUTHENTICATED：token缺失、无效、过期或已撤销
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED：认证请求过于频繁
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            Retry-After:
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: WECHAT_AUTH_UNAVAILABLE：会话服务暂不可用
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      operationId: deleteWechatSession
+      tags: [WeChat authentication]
+      summary: 撤销当前小程序用户会话
+      description: 仅撤销本次Bearer会话；合法格式但已过期、已撤销或不存在的token也返回204，保证重复退出幂等。
+      security:
+        - WechatSession: []
+      responses:
+        "204":
+          description: 当前会话已撤销或已不存在
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+        "401":
+          description: UNAUTHENTICATED：token缺失或格式无效
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED：认证请求过于频繁
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            Retry-After:
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: WECHAT_AUTH_UNAVAILABLE：会话服务暂不可用
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /api/v1/today:
     get:
       operationId: getToday
@@ -51,6 +1625,8 @@ paths:
         `publicContentContext.servedFortuneDate` 在北京时间 18:00 切换到下一日期；
         命理计算使用的 `requestContext.fortuneDate` 仍在 23:00 切换，两者不得混用。
         网页不得使用设备时钟重新计算 `civilDate`、`fortuneDate` 或 `shichen`。
+      parameters:
+        - $ref: "#/components/parameters/AudienceOptional"
       responses:
         "200":
           description: 当前公开交付日存在可以公开读取的内容
@@ -93,13 +1669,21 @@ paths:
       operationId: getPublicImageAsset
       tags: [Public content]
       summary: 读取当前内容版本引用的不可变图片文件
-      description: 发布后检查不阻止首次交付；问题图片仍可通过单图下线停止公开。
+      description: |
+        不传 variant 时读取不可变原图。thumbnail/display 读取后台提前生成的等比 JPEG，
+        尚未生成时兼容返回原图；用户访问不现场转码。所有规格均重新检查公开可用性，
+        已停用、未开放或没有安全公开引用的图片返回404，派生文件不绕过原图权限。
       parameters:
         - name: assetId
           in: path
           required: true
           schema:
             $ref: "#/components/schemas/OpaqueId"
+        - name: variant
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/PublicImageVariant"
       responses:
         "200":
           description: 图片文件
@@ -116,8 +1700,47 @@ paths:
               schema: { type: string, format: binary }
             image/png:
               schema: { type: string, format: binary }
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
         "404":
           description: 图片不存在
+        "503":
+          $ref: "#/components/responses/PublicContentUnavailable"
+
+  /api/v1/calendar:
+    get:
+      operationId: getPublicCalendarSummary
+      tags: [Public content]
+      summary: 获取最多42天的基础五行与内容可用性
+      description: |
+        复用服务端算法与当前安全内容，不返回草稿或图片。所有查询日期的基础日五行仍可查看。
+        当前民用日之后未来30日内，存在安全公开版本的日期暴露穿搭可用性和人工配色依据；超过未来30日的日期仅返回基础五行，`contentAvailable` 固定为 false。
+        日期标签基于同一次北京时间请求上下文；手动配色依据只来自当前公开版本。
+      parameters:
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/FortuneDate"
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/FortuneDate"
+      responses:
+        "200":
+          description: 完整连续日期摘要，不含穿搭正文或图片
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/DynamicCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicCalendarSummary"
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
         "503":
           $ref: "#/components/responses/PublicContentUnavailable"
 
@@ -127,12 +1750,14 @@ paths:
       tags: [Public content]
       summary: 获取指定命理日当前安全的公开内容
       description: |
-        用于分享落地页和既有日期链接，不表示产品提供历史浏览入口。
+        用于日历主动选日、分享落地页和既有日期链接。已发布的过去日期遵守90日保留期；
+        当前民用日之后未来30日内可查看穿搭；超过窗口即使已保存也不返回穿搭正文。
         如果调用方提供的预期版本已经被替换、回滚或下线，服务端返回当前安全版本，
         并在 `resolution` 中说明发生了版本变化。
       parameters:
         - $ref: "#/components/parameters/FortuneDate"
         - $ref: "#/components/parameters/ExpectedContentVersionOptional"
+        - $ref: "#/components/parameters/AudienceOptional"
       responses:
         "200":
           description: 返回指定日期当前安全的公开内容
@@ -168,10 +1793,12 @@ paths:
       operationId: getLookDetail
       tags: [Public content]
       summary: 获取指定内容版本中的穿搭详情
+      description: 与指定日期正文使用同一可见范围；超过当前民用日之后30日的穿搭详情不可查看。
       parameters:
         - $ref: "#/components/parameters/FortuneDate"
         - $ref: "#/components/parameters/LookId"
         - $ref: "#/components/parameters/ExpectedContentVersionRequired"
+        - $ref: "#/components/parameters/AudienceOptional"
       responses:
         "200":
           description: 返回与预期内容版本一致的穿搭详情
@@ -203,6 +1830,7 @@ paths:
       summary: 获取已有海报或创建海报渲染任务
       description: |
         海报只使用已经发布的内容、已审核图片和已冻结模板，不调用 AI 生图。
+        明天在北京时间民用今天 12:00:00 前及后天及以后的穿搭不生成或返回海报任务。
         相同业务意图的网络重试必须复用同一个 `Idempotency-Key`。
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -240,6 +1868,8 @@ paths:
               examples:
                 processing:
                   $ref: "#/components/examples/PosterJobProcessing"
+        "404":
+          $ref: "#/components/responses/ContentNotFound"
         "409":
           description: 内容版本已变化或幂等键被用于另一请求
           headers:
@@ -935,6 +2565,19 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/GenerateDailyContentRequest"
+            examples:
+              legacy:
+                value: { fortuneDate: "2026-08-02" }
+              womenOnly:
+                value:
+                  fortuneDate: "2026-08-02"
+                  audiences: [{ code: adult_women, label: 成年女性 }]
+              womenAndMen:
+                value:
+                  fortuneDate: "2026-08-02"
+                  audiences:
+                    - { code: adult_women, label: 成年女性 }
+                    - { code: adult_men, label: 成年男性 }
       responses:
         "202":
           description: 草稿文字已生成，模特图任务正在处理或等待处理
@@ -1071,6 +2714,7 @@ paths:
         文件与 JSON 元数据使用两个 multipart part；metadata 必须是没有 filename 的普通表单字段，
         字段值是符合 ImageAssetUploadMetadata 的 UTF-8 JSON 文本。服务端计算文件校验值、尺寸和格式；
         imageSlot 是新上传请求的必填字段；本次人工上传会原子成为该槽位的显式选择。
+        audience 可选，填写 men、women 或 adult_* 频道代码；省略时保持旧版单频道素材行为。
         历史未分槽记录只允许通过原幂等键重放，不接受新的未分槽上传。
         用户访问时不会触发生图。网络重试必须复用同一个 `Idempotency-Key`。
       security:
@@ -1091,6 +2735,7 @@ paths:
                 value:
                   file: "(binary image bytes)"
                   imageSlot: required_primary
+                  audience: men
                   metadata:
                     altText: 红色上衣和绿色下装的通勤穿搭
                     sourceType: ai_generated
@@ -1758,6 +3403,13 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/RequestImageSlotGenerationRequest"
+            examples:
+              legacy:
+                value: { reason: "重新准备这个图片槽位" }
+              men:
+                value:
+                  reason: "重新准备男装主图"
+                  audience: { code: adult_men, label: 成年男性 }
       responses:
         "202":
           description: 槽位已重新进入生成队列
@@ -1875,6 +3527,10 @@ paths:
       operationId: getDayCorrectionWorkingCopy
       tags: [Admin lifecycle]
       summary: 读取订正工作副本与当前修订号
+      description: |
+        当前服务端同时返回由该工作副本快照投影出的认证预览。预览绑定相同 draftId 和 draftRevision；
+        图片或图文结构不完整时 preview.content 为 null，不拼接旧版本内容。preview 为兼容旧响应保留为可选字段，
+        新实现的打开与读取操作均返回该字段。预览不表示已公开或已获得图片长期复用资格。
       security:
         - AdminSession: []
       parameters:
@@ -1949,21 +3605,71 @@ paths:
           $ref: "#/components/responses/ImageSetInvalid"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+  /admin/api/v1/day-corrections/{correctionId}/color-basis:
+    put:
+      operationId: setDayColorBasis
+      tags: [Admin lifecycle]
+      x-implementation-status: implemented
+      summary: 指定本日人工配色依据或恢复自动依据
+      description: |
+        只修改尚未应用的订正工作副本，保留原始历法与旧公开版本。五档、配色相关文案和失配图片状态
+        由同一服务端命令更新；失配槽位与旧任务不得继续选入或冻结。不修改实际衣物颜色来冒充新方案。
+        操作、审计、草稿修订、预留与任务失效在同一事务保存；相同幂等键和请求恢复原结果。
+        返回的 invalidatedImageSlots 是本次需要重新选用的图片位置；保存依据不表示已发布。
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: "#/components/parameters/CorrectionId"
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/XCsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetDayColorBasisRequest"
+      responses:
+        "200":
+          description: 本日配色依据与相关编辑状态已保存；读取工作副本取得同一修订的完整预览
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/DayCorrectionETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayColorBasisChangeResult"
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfValidationFailed"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/RevisionMismatch"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
   /admin/api/v1/day-corrections/{correctionId}/apply:
     post:
       operationId: applyDayCorrection
       tags: [Admin lifecycle]
-      summary: 保存订正并按当前公开交付日立即替换或按 18:00 公开边界排期
+      summary: 保存日期编辑并立即更新该日期的用户内容
       description: |
-        服务端从同一时刻解析 RequestContext 与 PublicContentContext。目标等于 servedFortuneDate 时
-        创建批准版本并立即替换；目标晚于 servedFortuneDate 时使用 PublicContentWindowResolver
-        给出的 effectiveFrom（目标日期前一日北京时间 18:00）排期；过去日期拒绝。23:00 命理
-        fortuneDate 只服务算法和时辰，不能用于选择立即替换或排期模式。
-        If-Match 必须原样回传最后一次读取或订正工作副本时收到的 opaque strong day-correction ETag；客户端不得自行拼接。
-        外部 Idempotency-Key 派生稳定且彼此隔离的 submit 与 publish/schedule 子键。若提交成功但
-        发布或排期暂时失败，批准版本与订正进度会保留，使用相同外部键重试只恢复发布步骤，
-        不创建第二个内容版本。发布与排期继续使用生命周期 revision、预期活跃版本、事务审计、
-        排期栅栏和公共缓存清理意图。
+        Issue #59：完整日期编辑保存后自动固定版本并立即切换该日期当前内容，
+        不再要求维护者单独审核或发布。未来日期可从日历查看，历史日期修改创建新版本；
+        首页仍按18:00选择当前内容，23:00命理算法保持。正常新请求mode为immediate，
+        scheduled仅保留对旧回执和既有任务的兼容。待补检查不伪造通过，也不阻塞匹配素材选用。
+        If-Match 必须原样回传最后一次读取或修改工作副本时收到的 opaque strong day-correction ETag。
+        外部 Idempotency-Key 派生稳定且隔离的 submit 与 publish 子键；保存进度持久化，
+        重试复用已创建版本，使用生命周期 revision、预期活跃版本、事务审计及缓存清理。
       security:
         - AdminSession: []
       parameters:
@@ -1979,7 +3685,7 @@ paths:
               $ref: "#/components/schemas/ApplyDayCorrectionRequest"
       responses:
         "200":
-          description: 已立即替换或已安排在固定 18:00 公开内容边界生效
+          description: 日期内容已保存生效；兼容旧请求的固定时间排期回执
           headers:
             X-Request-Id:
               $ref: "#/components/headers/XRequestId"
@@ -2263,7 +3969,7 @@ paths:
       description: |
         文件、订正原因和可选替代文本使用 multipart part。来源、权利、AI 标识、校验值等
         可信元数据全部由服务端根据上传事实生成；客户端不得自行声明。服务端上传并显式选择
-        当前槽位，随后在两张必备图齐全时物化 visual 模块并返回最新工作副本；客户端不得再发第二次 PATCH。
+        当前槽位，随后在主图及任一其他槽位的两张不同原图齐备时物化visual模块并返回最新工作副本；客户端不得再发第二次PATCH。
       security:
         - AdminSession: []
       parameters:
@@ -2358,8 +4064,1008 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
 
+  /admin/api/v1/outfit-templates:
+    get:
+      operationId: listOutfitTemplates
+      tags:
+        - Admin outfit library
+      summary: 查询搭配模板
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 读取结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitTemplatePage"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/templates/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/OutfitLibraryCursor"
+        - $ref: "#/components/parameters/OutfitLibraryLimit"
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: scenario
+          in: query
+          schema:
+            $ref: "#/components/schemas/OutfitLibraryCode"
+        - name: theme
+          in: query
+          schema:
+            $ref: "#/components/schemas/OutfitLibraryCode"
+        - name: enabled
+          in: query
+          schema:
+            type: boolean
+    post:
+      operationId: createOutfitTemplate
+      tags:
+        - Admin outfit library
+      summary: 创建搭配模板工作副本
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "201":
+          description: 操作结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/OutfitLibraryETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitTemplate"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/template/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfValidationFailed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/OutfitNotEligible"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/XCsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOutfitTemplateRequest"
+            examples:
+              example:
+                $ref: ./examples/outfit-library.json#/templateCreate/example
+  /admin/api/v1/outfit-templates/{templateId}:
+    get:
+      operationId: getOutfitTemplate
+      tags:
+        - Admin outfit library
+      summary: 读取模板工作副本与当前版本
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 读取结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/OutfitLibraryETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitTemplate"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/template/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/OutfitTemplateId"
+    put:
+      operationId: saveOutfitTemplate
+      tags:
+        - Admin outfit library
+      summary: 保存搭配模板工作副本
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 操作结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/OutfitLibraryETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitTemplate"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/template/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfValidationFailed"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/RevisionMismatch"
+        "422":
+          $ref: "#/components/responses/OutfitNotEligible"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/OutfitTemplateId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/XCsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveOutfitTemplateRequest"
+            examples:
+              example:
+                $ref: ./examples/outfit-library.json#/templateCreate/example
+  /admin/api/v1/outfit-templates/{templateId}/versions:
+    post:
+      operationId: freezeOutfitTemplate
+      tags:
+        - Admin outfit library
+      summary: 冻结模板新版本并选择其启用状态
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 操作结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/OutfitLibraryETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitTemplate"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/template/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfValidationFailed"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/RevisionMismatch"
+        "422":
+          $ref: "#/components/responses/OutfitNotEligible"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/OutfitTemplateId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/XCsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FreezeOutfitTemplateRequest"
+            examples:
+              example:
+                $ref: ./examples/outfit-library.json#/templateFreeze/example
+  /admin/api/v1/outfit-templates/{templateId}/availability:
+    put:
+      operationId: setOutfitTemplateAvailability
+      tags:
+        - Admin outfit library
+      summary: 启用或暂停模板后续选择
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 操作结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/OutfitLibraryETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitTemplate"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/template/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfValidationFailed"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/RevisionMismatch"
+        "422":
+          $ref: "#/components/responses/OutfitNotEligible"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/OutfitTemplateId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/XCsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetOutfitTemplateAvailabilityRequest"
+            examples:
+              example:
+                $ref: ./examples/outfit-library.json#/templateFreeze/example
+  /admin/api/v1/outfit-plans:
+    get:
+      operationId: listOutfitPlans
+      tags:
+        - Admin outfit library
+      summary: 查询具体搭配方案
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 读取结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitPlanPage"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/plans/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/OutfitLibraryCursor"
+        - $ref: "#/components/parameters/OutfitLibraryLimit"
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: scenario
+          in: query
+          schema:
+            $ref: "#/components/schemas/OutfitLibraryCode"
+        - name: theme
+          in: query
+          schema:
+            $ref: "#/components/schemas/OutfitLibraryCode"
+        - name: templateVersion
+          in: query
+          schema:
+            $ref: "#/components/schemas/OpaqueId"
+    post:
+      operationId: createOutfitPlan
+      tags:
+        - Admin outfit library
+      summary: 从冻结模板创建不可变具体方案
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "201":
+          description: 操作结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitPlan"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/plan/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfValidationFailed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/OutfitNotEligible"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/XCsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOutfitPlanRequest"
+            examples:
+              example:
+                $ref: ./examples/outfit-library.json#/planCreate/example
+  /admin/api/v1/outfit-plans/{planVersion}:
+    get:
+      operationId: getOutfitPlan
+      tags:
+        - Admin outfit library
+      summary: 读取不可变具体搭配方案
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 读取结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitPlan"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/plan/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/OutfitPlanVersion"
+  /admin/api/v1/outfit-images:
+    post:
+      operationId: uploadOutfitImage
+      tags: [Admin outfit library]
+      summary: 独立上传图片到图库，不修改日期内容
+      description: |
+        接收一个 file 和一个无 filename 的 metadata JSON 表单字段，复用既有来源元数据。
+        不接受日期、草稿或图片位置。新素材待分类、待检查；重复文件返回原素材，不覆盖来源、分类或停用状态。
+        相同操作者与幂等键重试返回原回执，异意重用返回409。入库和回执同事务；后台预览不表示匿名可见。
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/XCsrfToken"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/OutfitImageUploadMultipartRequest"
+      responses:
+        "200":
+          description: 已定位原素材，保持原元数据与分类
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitImageUploadResult"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/imageUploadExisting/example
+        "201":
+          description: 已独立入库，尚未选择任何日期
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitImageUploadResult"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/imageUploadNew/example
+        "400":
+          description: 元数据或文件无效
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: 后台会话失效
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CSRF校验失败
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: 幂等键异意重用
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: 图片超过8MiB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "415":
+          description: 不支持的图片格式
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: 存储服务暂时不可用，保留原请求标识重试
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      operationId: listOutfitImages
+      tags:
+        - Admin outfit library
+      summary: 查询图库分类与复用资格
+      description: |
+        查询分类与独立的素材复用资格。dayElement 按当前规则筛选实际颜色属于该日大吉、次吉或平的图片；
+        不凭图片色名直接当作日五行标签。imageSlot 进一步要求全身构图及对应主辅颜色位置，未指定日五行时
+        匹配任一日五行下的该用途。细节图可以参与通用配色检索，不作为封面候选。
+        此查询不代替具体日期、方案、季节、版本和近期使用的最终选用校验；不会提升素材检查或权利资格。
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 读取结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitImageProfilePage"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/images/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/OutfitLibraryCursor"
+        - $ref: "#/components/parameters/OutfitLibraryLimit"
+        - name: dayElement
+          in: query
+          description: 目标日期采用的五行配色依据；传 ElementCode，不传中文色名。
+          schema:
+            $ref: "#/components/schemas/ElementCode"
+          example: metal
+        - name: imageSlot
+          in: query
+          description: 预期封面用途；与日五行、月份和场景等条件组合检索。
+          schema:
+            $ref: "#/components/schemas/DailyImageSlot"
+          example: required_alternative
+        - name: planVersion
+          in: query
+          schema:
+            $ref: "#/components/schemas/OpaqueId"
+        - name: colorCode
+          in: query
+          schema:
+            $ref: "#/components/schemas/OutfitLibraryCode"
+        - name: category
+          in: query
+          schema:
+            $ref: "#/components/schemas/OutfitGarmentCategory"
+        - name: eligible
+          in: query
+          schema:
+            type: boolean
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: scenario
+          in: query
+          schema:
+            $ref: "#/components/schemas/OutfitLibraryCode"
+  /admin/api/v1/outfit-images/{assetId}/inspections:
+    get:
+      operationId: getOutfitImageInspections
+      tags: [Admin outfit library]
+      summary: 查看素材来源和追加检查历史
+      description: 只读返回最新检查和按修订倒序分页的历史，不修改已发布版本。cursor为上一页返回的不透明位置。
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: "#/components/parameters/AssetId"
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - name: cursor
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 32 }
+      responses:
+        "200":
+          description: 当前来源、检查与历史页
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/OutfitLibraryETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitImageInspectionHistory"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/inspectionHistory/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+    post:
+      operationId: appendOutfitImageInspection
+      tags: [Admin outfit library]
+      summary: 为原素材追加检查，不改写来源或已发布快照
+      description: |
+        允许部分检查保存。服务端依据六项检查、权利材料和AI来源计算结论；不自动启用复用、不自动下线。
+        If-Match对应当前来源与检查修订。相同幂等键重试返回原记录，旧修订拒绝。记录与回执同事务追加。
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      parameters:
+        - $ref: "#/components/parameters/AssetId"
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/XCsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutfitImageInspectionRequest"
+      responses:
+        "200":
+          description: 已追加检查或返回同一请求的原记录
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/OutfitLibraryETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitImageInspection"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/inspectionSaved/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfValidationFailed"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/RevisionMismatch"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+  /admin/api/v1/outfit-images/{assetId}:
+    get:
+      operationId: getOutfitImageProfile
+      tags:
+        - Admin outfit library
+      summary: 读取素材分类及其最新修订
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 读取结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/OutfitLibraryETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitImageProfile"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/profile/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/AssetId"
+    put:
+      operationId: saveOutfitImageProfile
+      tags:
+        - Admin outfit library
+      summary: 追加分类修订及复用开关
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 操作结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/OutfitLibraryETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutfitImageProfile"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/profile/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfValidationFailed"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/RevisionMismatch"
+        "422":
+          $ref: "#/components/responses/OutfitNotEligible"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/AssetId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/XCsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveOutfitImageProfileRequest"
+            examples:
+              example:
+                $ref: ./examples/outfit-library.json#/profileSave/example
+  /admin/api/v1/outfit-uses:
+    get:
+      operationId: listDailyOutfitUses
+      tags:
+        - Admin outfit library
+      summary: 查询日期预留与公开使用记录
+      description: "Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。"
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 读取结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyOutfitUsePage"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/uses/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/OutfitLibraryCursor"
+        - $ref: "#/components/parameters/OutfitLibraryLimit"
+        - $ref: "#/components/parameters/FortuneDateQueryOptional"
+        - name: assetId
+          in: query
+          schema:
+            $ref: "#/components/schemas/OpaqueId"
+        - name: planVersion
+          in: query
+          schema:
+            $ref: "#/components/schemas/OpaqueId"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/DailyOutfitUseStatus"
+  /admin/api/v1/day-corrections/{correctionId}/outfits/{imageSlot}:
+    get:
+      operationId: getDayOutfitSelection
+      tags:
+        - Admin outfit library
+      summary: 读取指定槽位的搭配与图片候选
+      description: 显式 audience 只读取草稿中已存在的对应频道；频道草稿省略 audience 或指定不存在的频道返回 INVALID_STATE_TRANSITION，不猜默认频道。旧无频道草稿省略时保持 legacy 行为。需完成迁移后使用。
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 读取结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/DayCorrectionETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayOutfitSelection"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/selection/example
+                menChannel:
+                  value:
+                    correctionId: correction-channel-example
+                    draftId: draft-channel-example
+                    fortuneDate: "2026-08-02"
+                    imageSlot: required_primary
+                    audience: { code: adult_men, label: 成年男性 }
+                    currentUse: null
+                    candidates: []
+                    nextCursor: null
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/CorrectionId"
+        - $ref: "#/components/parameters/ImageSlot"
+        - $ref: "#/components/parameters/OutfitLibraryCursor"
+        - $ref: "#/components/parameters/OutfitLibraryLimit"
+        - $ref: "#/components/parameters/OutfitSelectionAudience"
+    put:
+      operationId: selectDayOutfit
+      tags:
+        - Admin outfit library
+      summary: 整体选择具体方案并预留或准备图片
+      description: >-
+        If-Match 原样回传 day-correction ETag，并与工作副本及其 draftRevision
+        一起验证。幂等重试先恢复原结果；再次选择必须重新验证图库资格和预留。assetId=null 时同事务保存方案预留与生成任务，返回 202；已有图片可用返回
+        200。此操作不直接发布，仍需调用既有 apply 完成不可变版本替换。两种写入均已实现；生图未配置时返回 generation_unconfigured。生成完成后仅在槽位仍对应原选择时自动选入，存在后续修改时保留候选供明确采用。
+        显式 audience 必须是草稿中已存在的频道；频道草稿省略时返回 INVALID_STATE_TRANSITION，旧无频道草稿省略仍使用 legacy 身份。
+      x-implementation-status: implemented
+      security:
+        - AdminSession: []
+      responses:
+        "200":
+          description: 操作结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/DayCorrectionETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayOutfitSelectionResult"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/selectionResult/example
+        "202":
+          description: 缺图生成已排队；尚未替换公开版本
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStoreCacheControl"
+            ETag:
+              $ref: "#/components/headers/DayCorrectionETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayOutfitSelectionResult"
+              examples:
+                example:
+                  $ref: ./examples/outfit-library.json#/generationSelectionResult/example
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfValidationFailed"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/RevisionMismatch"
+        "422":
+          $ref: "#/components/responses/OutfitNotEligible"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "503":
+          $ref: "#/components/responses/AdminServiceUnavailable"
+      parameters:
+        - $ref: "#/components/parameters/CorrectionId"
+        - $ref: "#/components/parameters/ImageSlot"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/XCsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelectDayOutfitRequest"
+            examples:
+              example:
+                $ref: ./examples/outfit-library.json#/selectReuse/example
+              menChannel:
+                value:
+                  audience: { code: adult_men, label: 成年男性 }
+                  planVersion: outfit-plan-men-example
+                  assetId: asset-men-example
+                  allowRecentReuse: false
+                  reason: 为男装频道选择对应方案与素材
+
 components:
   securitySchemes:
+    WechatSession:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: 256位随机小程序用户会话，仅匹配服务端哈希；不用于管理员接口，不放入URL。
     AdminSession:
       type: apiKey
       in: cookie
@@ -2370,6 +5076,42 @@ components:
         所有后台写操作还必须校验可信同源 `Origin` 与会话绑定的 `X-CSRF-Token`。
 
   parameters:
+    OutfitSelectionAudience:
+      name: audience
+      in: query
+      required: false
+      schema:
+        $ref: "#/components/schemas/ProductionChannelAudienceCode"
+      description: 明确读取已存在的女装或男装频道；仅旧无频道草稿可省略，频道草稿省略不猜默认。
+    OutfitTemplateId:
+      name: templateId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/OpaqueId"
+    OutfitPlanVersion:
+      name: planVersion
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/OpaqueId"
+    OutfitLibraryCursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+        pattern: .*\S.*
+      description: 服务端签发的不透明 keyset 游标，绑定规范化筛选条件与稳定排序；不可解析或跨筛选复用。错误游标返回 INVALID_ARGUMENT。
+    OutfitLibraryLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
     FortuneDate:
       name: fortuneDate
       in: path
@@ -2448,6 +5190,13 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/ContentVersion"
+    AudienceOptional:
+      name: audience
+      in: query
+      required: false
+      description: 仅改变穿搭频道投影，不改变日期、五行、五档或内容版本；省略时保持旧兼容投影。
+      schema:
+        $ref: "#/components/schemas/UserAudience"
     IfMatch:
       name: If-Match
       in: header
@@ -2482,6 +5231,10 @@ components:
         maxLength: 256
 
   headers:
+    OutfitLibraryETag:
+      description: 绑定对象标识和当前修订的不透明强 ETag。客户端原样回传，不根据 revision 拼接；首次图库分类也必须回传读取所得 ETag。
+      schema:
+        type: string
     RepresentationDate:
       description: |
         服务端观察到该响应的时间，采用 HTTP `Date` 格式。网页以此校准 18:00 公开切换，
@@ -2549,6 +5302,1921 @@ components:
         example: public, max-age=0, s-maxage=42, must-revalidate
 
   schemas:
+    MiniProgramPosterLandingResponse:
+      type: object
+      additionalProperties: false
+      required: [fortuneDate, sourceVersionMatches, content]
+      properties:
+        fortuneDate:
+          $ref: "#/components/schemas/FortuneDate"
+        audience:
+          $ref: "#/components/schemas/UserAudience"
+        sourceVersionMatches:
+          type: boolean
+          description: 当前安全内容版本是否与码内摘要一致；false时客户端提示内容已更新。
+        content:
+          $ref: "#/components/schemas/DailyContent"
+    ShareCoverFormat:
+      type: string
+      enum: [friend, timeline]
+      description: 原生分享封面比例，friend为5:4、timeline为1:1。
+    UserAudience:
+      type: string
+      enum:
+        - all
+        - women
+        - men
+    UserAccountStatus:
+      type: string
+      enum:
+        - active
+        - suspended
+        - closed
+    UserPreferences:
+      type: object
+      additionalProperties: false
+      properties:
+        audience:
+          $ref: '#/components/schemas/UserAudience'
+        scenes:
+          type: array
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - commute
+              - casual
+      required:
+        - audience
+        - scenes
+    UserProfile:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        nickname:
+          type: string
+          minLength: 0
+          maxLength: 32
+        avatarDataUrl:
+          anyOf:
+            - type: string
+              minLength: 0
+              maxLength: 120100
+              pattern: ^data:image/jpeg;base64,[A-Za-z0-9+/=]+$
+            - type: 'null'
+        preferences:
+          $ref: '#/components/schemas/UserPreferences'
+        status:
+          $ref: '#/components/schemas/UserAccountStatus'
+        revision:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        lastLoginAt:
+          type: string
+          format: date-time
+        deletionRequestedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+      required:
+        - id
+        - nickname
+        - avatarDataUrl
+        - preferences
+        - status
+        - revision
+        - createdAt
+        - lastLoginAt
+        - deletionRequestedAt
+    UserPreferenceAvailability:
+      type: object
+      additionalProperties: false
+      properties:
+        audience:
+          $ref: '#/components/schemas/UserAudience'
+        enabled:
+          type: boolean
+        message:
+          type: string
+          minLength: 0
+          maxLength: 200
+      required:
+        - audience
+        - enabled
+        - message
+    UserProfileResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        profile:
+          $ref: '#/components/schemas/UserProfile'
+        audienceOptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserPreferenceAvailability'
+          maxItems: 3
+      required:
+        - profile
+        - audienceOptions
+    UserPointKind:
+      type: string
+      enum:
+        - add_to_mini_program
+        - share_friend
+        - share_timeline
+    UserPoints:
+      type: object
+      additionalProperties: false
+      properties:
+        balance:
+          type: integer
+          minimum: 0
+        dailyEarned:
+          type: integer
+          minimum: 0
+        dailyLimit:
+          type: integer
+          minimum: 0
+        date:
+          type: string
+          format: date
+      required:
+        - balance
+        - dailyEarned
+        - dailyLimit
+        - date
+    UserPointEventCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/UserPointKind'
+      required:
+        - kind
+    UserPointAward:
+      type: object
+      additionalProperties: false
+      properties:
+        awarded:
+          type: integer
+          minimum: 0
+        balance:
+          type: integer
+          minimum: 0
+        dailyEarned:
+          type: integer
+          minimum: 0
+        dailyLimit:
+          type: integer
+          minimum: 0
+        date:
+          type: string
+          format: date
+      required:
+        - awarded
+        - balance
+        - dailyEarned
+        - dailyLimit
+        - date
+    UserProfileUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        nickname:
+          type: string
+          minLength: 0
+          maxLength: 32
+        preferences:
+          $ref: '#/components/schemas/UserPreferences'
+        avatarBase64:
+          anyOf:
+            - type: string
+              minLength: 0
+              maxLength: 350000
+              pattern: ^[A-Za-z0-9+/=]*$
+            - type: 'null'
+      required:
+        - revision
+        - nickname
+        - preferences
+    UserAccountRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        action:
+          type: string
+          enum:
+            - request_deletion
+            - cancel_deletion
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+        - revision
+        - action
+        - reason
+    UserRecommendation:
+      type: object
+      additionalProperties: false
+      properties:
+        fortuneDate:
+          $ref: '#/components/schemas/FortuneDate'
+        contentVersion:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 128
+            - type: 'null'
+        preferences:
+          $ref: '#/components/schemas/UserPreferences'
+        looks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicLook'
+          maxItems: 3
+        availableCount:
+          type: integer
+          minimum: 0
+        targetCount:
+          type: integer
+          const: 3
+        status:
+          type: string
+          enum:
+            - ready
+            - insufficient
+            - unavailable
+        message:
+          type: string
+          minLength: 0
+          maxLength: 500
+        excluded:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              lookId:
+                type: string
+                minLength: 1
+                maxLength: 128
+              reason:
+                type: string
+                minLength: 1
+                maxLength: 100
+            required:
+              - lookId
+              - reason
+          maxItems: 3
+      required:
+        - fortuneDate
+        - contentVersion
+        - preferences
+        - looks
+        - availableCount
+        - targetCount
+        - status
+        - message
+        - excluded
+    UserFeedback:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        userId:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        category:
+          type: string
+          enum:
+            - content_error
+            - product_feedback
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        fortuneDate:
+          $ref: '#/components/schemas/FortuneDate'
+        contentVersion:
+          type: string
+          minLength: 1
+          maxLength: 128
+        lookId:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 128
+            - type: 'null'
+        status:
+          type: string
+          enum:
+            - received
+            - in_progress
+            - resolved
+        handlingNote:
+          type: string
+          minLength: 0
+          maxLength: 2000
+        revision:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - category
+        - message
+        - fortuneDate
+        - contentVersion
+        - lookId
+        - status
+        - handlingNote
+        - revision
+        - createdAt
+        - updatedAt
+    UserFeedbackCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+          enum:
+            - content_error
+            - product_feedback
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        fortuneDate:
+          $ref: '#/components/schemas/FortuneDate'
+        contentVersion:
+          type: string
+          minLength: 1
+          maxLength: 128
+        lookId:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 128
+            - type: 'null'
+      required:
+        - category
+        - message
+        - fortuneDate
+        - contentVersion
+        - lookId
+    UserFeedbackList:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserFeedback'
+          maxItems: 20
+        total:
+          type: integer
+          minimum: 0
+        nextOffset:
+          anyOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+      required:
+        - items
+        - total
+        - nextOffset
+    AdminUserSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        nickname:
+          type: string
+          minLength: 0
+          maxLength: 32
+        preferences:
+          $ref: '#/components/schemas/UserPreferences'
+        status:
+          $ref: '#/components/schemas/UserAccountStatus'
+        revision:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        lastLoginAt:
+          type: string
+          format: date-time
+        deletionRequestedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        favoriteCount:
+          type: integer
+          minimum: 0
+        feedbackCount:
+          type: integer
+          minimum: 0
+      required:
+        - id
+        - nickname
+        - preferences
+        - status
+        - revision
+        - createdAt
+        - lastLoginAt
+        - deletionRequestedAt
+        - favoriteCount
+        - feedbackCount
+    AdminUserList:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserSummary'
+          maxItems: 20
+        total:
+          type: integer
+          minimum: 0
+        nextOffset:
+          anyOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+        summary:
+          type: object
+          additionalProperties: false
+          properties:
+            totalUsers:
+              type: integer
+              minimum: 0
+            newUsersSevenDays:
+              type: integer
+              minimum: 0
+            loggedInSevenDays:
+              type: integer
+              minimum: 0
+            pendingDeletions:
+              type: integer
+              minimum: 0
+          required:
+            - totalUsers
+            - newUsersSevenDays
+            - loggedInSevenDays
+            - pendingDeletions
+      required:
+        - items
+        - total
+        - nextOffset
+        - summary
+    AdminUserEvent:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+          minLength: 1
+          maxLength: 64
+        actorKind:
+          type: string
+          enum:
+            - user
+            - admin
+        reason:
+          type: string
+          minLength: 0
+          maxLength: 2000
+        occurredAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - action
+        - actorKind
+        - reason
+        - occurredAt
+    AdminUserDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        profile:
+          $ref: '#/components/schemas/UserProfile'
+        favoriteCount:
+          type: integer
+          minimum: 0
+        feedbackCount:
+          type: integer
+          minimum: 0
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserEvent'
+          maxItems: 50
+      required:
+        - profile
+        - favoriteCount
+        - feedbackCount
+        - events
+    AdminUserAction:
+      type: object
+      additionalProperties: false
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        action:
+          type: string
+          enum:
+            - revoke_sessions
+            - suspend
+            - restore
+            - complete_deletion
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+        - revision
+        - action
+        - reason
+    AdminUserFeedbackUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+            - received
+            - in_progress
+            - resolved
+        handlingNote:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+        - revision
+        - status
+        - handlingNote
+    SaveOutfitFavorite:
+      type: object
+      additionalProperties: false
+      required:
+        - contentVersion
+      properties:
+        contentVersion:
+          $ref: '#/components/schemas/ContentVersion'
+    OutfitFavoriteState:
+      type: object
+      additionalProperties: false
+      required:
+        - saved
+        - contentVersion
+      properties:
+        saved:
+          type: boolean
+        contentVersion:
+          type:
+            - string
+            - 'null'
+          maxLength: 128
+    OutfitFavorite:
+      type: object
+      additionalProperties: false
+      required:
+        - fortuneDate
+        - lookId
+        - contentVersion
+        - savedAt
+        - preview
+      properties:
+        fortuneDate:
+          $ref: '#/components/schemas/FortuneDate'
+        lookId:
+          $ref: '#/components/schemas/OpaqueId'
+        contentVersion:
+          $ref: '#/components/schemas/ContentVersion'
+        savedAt:
+          type: string
+          format: date-time
+        preview:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - title
+                - imageUrl
+                - aiLabel
+              properties:
+                title:
+                  type: string
+                  maxLength: 80
+                imageUrl:
+                  type: string
+                  maxLength: 2048
+                aiLabel:
+                  type: string
+                  maxLength: 100
+            - type: 'null'
+    OutfitFavoriteList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - nextOffset
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/OutfitFavorite'
+        total:
+          type: integer
+          minimum: 0
+          maximum: 100
+        nextOffset:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 100
+    OutfitLibraryRevision:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+    OutfitLibraryCode:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[a-z][a-z0-9_:-]*$
+    OutfitGarmentCategory:
+      type: string
+      enum:
+        - top
+        - bottom
+        - dress
+        - outerwear
+        - shoes
+        - bag
+        - accessory
+    OutfitColorRole:
+      type: string
+      enum:
+        - primary
+        - secondary
+        - accent
+    OutfitWeight:
+      type: string
+      enum:
+        - light
+        - medium
+        - warm
+    OutfitTemplatePart:
+      type: object
+      additionalProperties: false
+      required:
+        - partId
+        - category
+        - layer
+        - itemName
+        - silhouette
+        - material
+        - length
+        - wearingMethod
+        - colorRole
+      properties:
+        partId:
+          $ref: "#/components/schemas/OutfitLibraryCode"
+        category:
+          $ref: "#/components/schemas/OutfitGarmentCategory"
+        layer:
+          type: string
+          enum:
+            - base
+            - outer
+            - standalone
+            - accessory
+        itemName:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: .*\S.*
+        silhouette:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: .*\S.*
+        material:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: .*\S.*
+        length:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: .*\S.*
+        wearingMethod:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: .*\S.*
+        colorRole:
+          $ref: "#/components/schemas/OutfitColorRole"
+    OutfitPlanColor:
+      type: object
+      additionalProperties: false
+      required:
+        - colorCode
+        - role
+      properties:
+        colorCode:
+          $ref: "#/components/schemas/OutfitLibraryCode"
+        role:
+          $ref: "#/components/schemas/OutfitColorRole"
+    OutfitPlanPart:
+      type: object
+      additionalProperties: false
+      required:
+        - partId
+        - category
+        - layer
+        - itemName
+        - silhouette
+        - material
+        - length
+        - wearingMethod
+        - colors
+      properties:
+        partId:
+          $ref: "#/components/schemas/OutfitLibraryCode"
+        category:
+          $ref: "#/components/schemas/OutfitGarmentCategory"
+        layer:
+          type: string
+          enum:
+            - base
+            - outer
+            - standalone
+            - accessory
+        itemName:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: .*\S.*
+        silhouette:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: .*\S.*
+        material:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: .*\S.*
+        length:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: .*\S.*
+        wearingMethod:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: .*\S.*
+        colors:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitPlanColor"
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+    OutfitTemplateDefinition:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - familyId
+        - scenario
+        - audience
+        - themeCodes
+        - applicableMonths
+        - weight
+        - purpose
+        - tip
+        - alternatives
+        - formulaKinds
+        - parts
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: .*\S.*
+        familyId:
+          $ref: "#/components/schemas/OutfitLibraryCode"
+        scenario:
+          $ref: "#/components/schemas/Scenario"
+        audience:
+          $ref: "#/components/schemas/Audience"
+        themeCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitLibraryCode"
+          minItems: 0
+          maxItems: 8
+          uniqueItems: true
+        applicableMonths:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 12
+          minItems: 1
+          maxItems: 12
+          uniqueItems: true
+        weight:
+          $ref: "#/components/schemas/OutfitWeight"
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: .*\S.*
+        tip:
+          type: string
+          minLength: 1
+          maxLength: 300
+          pattern: .*\S.*
+        alternatives:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookAlternative"
+          minItems: 0
+          maxItems: 12
+        formulaKinds:
+          type: array
+          items:
+            type: string
+            enum:
+              - mono
+              - dual
+              - triple
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitTemplatePart"
+          minItems: 1
+          maxItems: 12
+    OutfitTemplateVersion:
+      type: object
+      additionalProperties: false
+      required:
+        - templateVersion
+        - templateId
+        - definition
+        - createdAt
+      properties:
+        templateVersion:
+          $ref: "#/components/schemas/OpaqueId"
+        templateId:
+          $ref: "#/components/schemas/OpaqueId"
+        definition:
+          $ref: "#/components/schemas/OutfitTemplateDefinition"
+        createdAt:
+          type: string
+          format: date-time
+    OutfitTemplate:
+      type: object
+      additionalProperties: false
+      required:
+        - templateId
+        - revision
+        - workingDefinition
+        - selectedVersion
+        - enabled
+        - createdAt
+        - updatedAt
+      properties:
+        templateId:
+          $ref: "#/components/schemas/OpaqueId"
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        workingDefinition:
+          $ref: "#/components/schemas/OutfitTemplateDefinition"
+        selectedVersion:
+          anyOf:
+            - $ref: "#/components/schemas/OutfitTemplateVersion"
+            - type: "null"
+        enabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateOutfitTemplateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - definition
+        - reason
+      properties:
+        definition:
+          $ref: "#/components/schemas/OutfitTemplateDefinition"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          pattern: .*\S.*
+    SaveOutfitTemplateRequest:
+      $ref: "#/components/schemas/CreateOutfitTemplateRequest"
+    FreezeOutfitTemplateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - reason
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          pattern: .*\S.*
+    SetOutfitTemplateAvailabilityRequest:
+      $ref: "#/components/schemas/FreezeOutfitTemplateRequest"
+    OutfitPlanDefinition:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - familyId
+        - scenario
+        - audience
+        - themeCodes
+        - applicableMonths
+        - weight
+        - purpose
+        - tip
+        - alternatives
+        - formulaKind
+        - parts
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: .*\S.*
+        familyId:
+          $ref: "#/components/schemas/OutfitLibraryCode"
+        scenario:
+          $ref: "#/components/schemas/Scenario"
+        audience:
+          $ref: "#/components/schemas/Audience"
+        themeCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitLibraryCode"
+          minItems: 0
+          maxItems: 8
+          uniqueItems: true
+        applicableMonths:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 12
+          minItems: 1
+          maxItems: 12
+          uniqueItems: true
+        weight:
+          $ref: "#/components/schemas/OutfitWeight"
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: .*\S.*
+        tip:
+          type: string
+          minLength: 1
+          maxLength: 300
+          pattern: .*\S.*
+        alternatives:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookAlternative"
+          minItems: 0
+          maxItems: 12
+        formulaKind:
+          type: string
+          enum:
+            - mono
+            - dual
+            - triple
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitPlanPart"
+          minItems: 1
+          maxItems: 12
+    CreateOutfitPlanRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - templateVersion
+        - definition
+        - reason
+      properties:
+        templateVersion:
+          $ref: "#/components/schemas/OpaqueId"
+        definition:
+          $ref: "#/components/schemas/OutfitPlanDefinition"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          pattern: .*\S.*
+    OutfitPlan:
+      type: object
+      additionalProperties: false
+      required:
+        - planVersion
+        - templateVersion
+        - definition
+        - signature
+        - createdAt
+      properties:
+        planVersion:
+          $ref: "#/components/schemas/OpaqueId"
+        templateVersion:
+          $ref: "#/components/schemas/OpaqueId"
+        definition:
+          $ref: "#/components/schemas/OutfitPlanDefinition"
+        signature:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        createdAt:
+          type: string
+          format: date-time
+      description: >-
+        不可变具体方案。signature 由服务端规范化单品结构、穿法与实际颜色位置计算；不含日期、标题、模特和背景。创建时校验模板版本、partId
+        唯一性和唯一配色表；实际日槽位适用性在选择时重新验证。
+    OutfitImageProfileDefinition:
+      type: object
+      additionalProperties: false
+      required:
+        - planVersions
+        - parts
+        - scenario
+        - applicableMonths
+        - weight
+        - composition
+        - imageGroupId
+        - note
+      properties:
+        planVersions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpaqueId"
+          minItems: 0
+          maxItems: 20
+          uniqueItems: true
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitPlanPart"
+          minItems: 1
+          maxItems: 12
+        scenario:
+          $ref: "#/components/schemas/Scenario"
+        applicableMonths:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 12
+          minItems: 1
+          maxItems: 12
+          uniqueItems: true
+        weight:
+          $ref: "#/components/schemas/OutfitWeight"
+        composition:
+          type: string
+          enum:
+            - full_body
+            - detail
+            - outfit_board
+        imageGroupId:
+          $ref: "#/components/schemas/OpaqueId"
+        note:
+          type: string
+          maxLength: 1000
+    OutfitImageProfileVersion:
+      type: object
+      additionalProperties: false
+      required:
+        - revision
+        - definition
+        - confirmed
+        - reuseEnabled
+        - createdAt
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        definition:
+          $ref: "#/components/schemas/OutfitImageProfileDefinition"
+        confirmed:
+          type: boolean
+        reuseEnabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    SaveOutfitImageProfileRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - definition
+        - confirmed
+        - reuseEnabled
+        - reason
+      properties:
+        definition:
+          $ref: "#/components/schemas/OutfitImageProfileDefinition"
+        confirmed:
+          type: boolean
+        reuseEnabled:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          pattern: .*\S.*
+      allOf:
+        - if:
+            properties:
+              confirmed:
+                const: true
+            required:
+              - confirmed
+            type: object
+            additionalProperties: true
+          then:
+            properties:
+              definition:
+                properties:
+                  planVersions:
+                    minItems: 1
+                type: object
+                additionalProperties: true
+            type: object
+            additionalProperties: true
+    OutfitEligibilityReason:
+      type: string
+      enum:
+        - template_disabled
+        - template_version_changed
+        - month_mismatch
+        - scenario_mismatch
+        - audience_mismatch
+        - weight_mismatch
+        - same_day_duplicate
+        - color_mismatch
+        - garment_mismatch
+        - classification_pending
+        - review_incomplete
+        - rights_incomplete
+        - ai_label_incomplete
+        - asset_withdrawn
+        - asset_unavailable
+        - reuse_disabled
+        - composition_mismatch
+        - recently_used
+        - future_reserved
+        - generation_unconfigured
+        - generation_result_unknown
+        - no_eligible_plan
+    OutfitReuseEligibility:
+      type: object
+      additionalProperties: false
+      required:
+        - eligible
+        - reasons
+      properties:
+        eligible:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitEligibilityReason"
+          minItems: 0
+          maxItems: 20
+          uniqueItems: true
+    OutfitImageUploadMultipartRequest:
+      type: object
+      additionalProperties: false
+      required: [file, metadata]
+      properties:
+        file:
+          type: string
+          format: binary
+        metadata:
+          $ref: "#/components/schemas/ImageAssetUploadMetadata"
+          description: UTF-8 JSON普通表单字段；保留来源及生成信息，上传不代表检查通过。
+    OutfitImageUploadResult:
+      type: object
+      additionalProperties: false
+      required: [asset, previewUrl, reused]
+      properties:
+        asset:
+          $ref: "#/components/schemas/AdminImageAsset"
+        previewUrl:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        reused:
+          type: boolean
+          description: 是否定位了此前的同文件素材；幂等重试返回原回执，不更改此值。
+    OutfitImageCheckStatus:
+      type: string
+      enum: [pending, passed, failed]
+    OutfitImageChecks:
+      type: object
+      additionalProperties: false
+      required: [colorAndCopyConsistency, garmentAndPersonIntegrity, rightsAndIdentityRisk, scenarioAndImitability, mobileAndWechatPreview, aiLabelCompliance]
+      properties:
+        colorAndCopyConsistency:
+          $ref: "#/components/schemas/OutfitImageCheckStatus"
+        garmentAndPersonIntegrity:
+          $ref: "#/components/schemas/OutfitImageCheckStatus"
+        rightsAndIdentityRisk:
+          $ref: "#/components/schemas/OutfitImageCheckStatus"
+        scenarioAndImitability:
+          $ref: "#/components/schemas/OutfitImageCheckStatus"
+        mobileAndWechatPreview:
+          $ref: "#/components/schemas/OutfitImageCheckStatus"
+        aiLabelCompliance:
+          $ref: "#/components/schemas/OutfitImageCheckStatus"
+    OutfitImageRightsEvidence:
+      type: object
+      additionalProperties: false
+      required: [kind, reference]
+      properties:
+        kind:
+          type: string
+          enum: [license, terms_snapshot, purchase_receipt, consent, internal_record]
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: .*\S.*
+    OutfitImageInspectionRequest:
+      type: object
+      additionalProperties: false
+      required: [checks, rightsStatus, aiLabelStatus, rightsEvidence, notes]
+      properties:
+        checks:
+          $ref: "#/components/schemas/OutfitImageChecks"
+        rightsStatus:
+          $ref: "#/components/schemas/ImageRightsStatus"
+        aiLabelStatus:
+          $ref: "#/components/schemas/AiLabelStatus"
+        rightsEvidence:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/OutfitImageRightsEvidence"
+        notes:
+          type: string
+          maxLength: 2000
+      allOf:
+        - if:
+            properties:
+              rightsStatus: { const: cleared }
+          then:
+            properties:
+              rightsEvidence: { minItems: 1 }
+    OutfitImageInspection:
+      type: object
+      additionalProperties: false
+      required: [inspectionId, assetId, revision, actorId, recordedAt, reviewStatus, review, rightsRecords]
+      properties:
+        inspectionId:
+          $ref: "#/components/schemas/OpaqueId"
+        assetId:
+          $ref: "#/components/schemas/OpaqueId"
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        actorId:
+          $ref: "#/components/schemas/OpaqueId"
+        recordedAt:
+          $ref: "#/components/schemas/ZonedDateTime"
+        reviewStatus:
+          type: string
+          enum: [pending, approved, rejected]
+        review:
+          $ref: "#/components/schemas/OutfitImageInspectionRequest"
+        rightsRecords:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/RightsRecord"
+    OutfitImageInspectionHistory:
+      type: object
+      additionalProperties: false
+      required: [assetId, revision, source, latest, items, nextCursor]
+      properties:
+        assetId:
+          $ref: "#/components/schemas/OpaqueId"
+        revision:
+          $ref: "#/components/schemas/OutfitLibraryRevision"
+        source:
+          $ref: "#/components/schemas/AdminImageAsset"
+        latest:
+          anyOf:
+            - $ref: "#/components/schemas/OutfitImageInspection"
+            - type: "null"
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/OutfitImageInspection"
+        nextCursor:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 32
+            - type: "null"
+    OutfitImageProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - assetId
+        - revision
+        - previewUrl
+        - profile
+        - reuseEligibility
+        - lastUsedDate
+        - reservedDates
+      properties:
+        assetId:
+          $ref: "#/components/schemas/OpaqueId"
+        revision:
+          $ref: "#/components/schemas/OutfitLibraryRevision"
+        previewUrl:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          pattern: .*\S.*
+        profile:
+          anyOf:
+            - $ref: "#/components/schemas/OutfitImageProfileVersion"
+            - type: "null"
+        reuseEligibility:
+          $ref: "#/components/schemas/OutfitReuseEligibility"
+        lastUsedDate:
+          anyOf:
+            - $ref: "#/components/schemas/FortuneDate"
+            - type: "null"
+        reservedDates:
+          type: array
+          items:
+            $ref: "#/components/schemas/FortuneDate"
+          minItems: 0
+          maxItems: 62
+          uniqueItems: true
+      description: >-
+        assetId 始终指向既有不可变素材。无分类时 revision=0、profile=null、eligible=false；读取也返回 ETag，首次保存仍需
+        If-Match。暂停复用仅控制新选择；安全停用继续使用既有素材下线接口。
+      allOf:
+        - if:
+            properties:
+              revision:
+                const: 0
+            required:
+              - revision
+            type: object
+            additionalProperties: true
+          then:
+            properties:
+              profile:
+                type: "null"
+              reuseEligibility:
+                properties:
+                  eligible:
+                    const: false
+                type: object
+                additionalProperties: true
+            type: object
+            additionalProperties: true
+          else:
+            properties:
+              profile:
+                type: object
+            type: object
+            additionalProperties: true
+    DailyOutfitUseStatus:
+      type: string
+      enum:
+        - reserved
+        - published
+        - released
+        - replacement_required
+    DailyOutfitUseOrigin:
+      type: string
+      enum:
+        - library
+        - generated
+        - legacy_import
+        - legacy_content
+    DailyOutfitUse:
+      type: object
+      additionalProperties: false
+      required:
+        - useId
+        - revision
+        - fortuneDate
+        - draftId
+        - imageSlot
+        - planVersion
+        - assetId
+        - profileRevision
+        - contentVersion
+        - origin
+        - status
+        - reason
+        - createdAt
+        - updatedAt
+        - usedAt
+      properties:
+        audience:
+          $ref: "#/components/schemas/Audience"
+          description: 频道化使用记录所属人群；旧记录的 legacy 身份省略此字段，不根据资料或图片推测补齐。
+        publishedAssetIds:
+          type: array
+          maxItems: 6
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/OpaqueId"
+          description: 已知发布事件实际列出的封面及细节素材；assetId 仍指选用原图。未有发布凭据时省略，不代表用户实际浏览或穿着。
+        useId:
+          $ref: "#/components/schemas/OpaqueId"
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        fortuneDate:
+          $ref: "#/components/schemas/FortuneDate"
+        draftId:
+          $ref: "#/components/schemas/OpaqueId"
+        imageSlot:
+          $ref: "#/components/schemas/DailyImageSlot"
+        planVersion:
+          anyOf:
+            - $ref: "#/components/schemas/OpaqueId"
+            - type: "null"
+        assetId:
+          anyOf:
+            - $ref: "#/components/schemas/OpaqueId"
+            - type: "null"
+        profileRevision:
+          anyOf:
+            - type: integer
+              minimum: 1
+              maximum: 9007199254740991
+            - type: "null"
+        contentVersion:
+          anyOf:
+            - $ref: "#/components/schemas/ContentVersion"
+            - type: "null"
+        origin:
+          $ref: "#/components/schemas/DailyOutfitUseOrigin"
+        status:
+          $ref: "#/components/schemas/DailyOutfitUseStatus"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          pattern: .*\S.*
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        usedAt:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: "null"
+      description: >-
+        管理用日期记录，非公开内容状态机。legacy_import 是迁移导入，legacy_content 是运行时旧内容记录；两者不编造方案与分类版本。其余选择必须绑定方案，图库复用必须绑定已确认分类版本。usedAt
+        仅在已知真实发布时刻时填写，历史资料不足则为 null。
+      allOf:
+        - if:
+            properties:
+              origin:
+                enum: [legacy_import, legacy_content]
+            required:
+              - origin
+            type: object
+            additionalProperties: true
+          then:
+            properties:
+              planVersion:
+                type: "null"
+              profileRevision:
+                type: "null"
+              assetId:
+                type: string
+              contentVersion:
+                type: string
+            type: object
+            additionalProperties: true
+          else:
+            properties:
+              planVersion:
+                type: string
+            type: object
+            additionalProperties: true
+        - if:
+            properties:
+              origin:
+                const: library
+            required:
+              - origin
+            type: object
+            additionalProperties: true
+          then:
+            properties:
+              assetId:
+                type: string
+              profileRevision:
+                type: integer
+            type: object
+            additionalProperties: true
+        - if:
+            properties:
+              status:
+                const: published
+            required:
+              - status
+            type: object
+            additionalProperties: true
+          then:
+            properties:
+              assetId:
+                type: string
+              contentVersion:
+                type: string
+            type: object
+            additionalProperties: true
+    OutfitSelectionCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - plan
+        - assetId
+        - previewUrl
+        - requiresGeneration
+        - hardEligible
+        - reasons
+      properties:
+        canSavePendingInspection:
+          type: boolean
+          deprecated: true
+          description: 兼容旧草稿接口。Issue #59起待补检查不再影响匹配图片的hardEligible，正常候选此字段为false；软重复仍需allowRecentReuse。
+        imageOrigin:
+          type: [string, "null"]
+          enum: [library, current_generation, null]
+          description: library 为图库已有图片；current_generation 为当前工作副本拥有的本次生成候选，按首次发布规则判断。是否可选仍以 hardEligible 和 reasons 为准，本次生成不因此获得长期复用资格；待生成时为空。
+        plan:
+          $ref: "#/components/schemas/OutfitPlan"
+        assetId:
+          anyOf:
+            - $ref: "#/components/schemas/OpaqueId"
+            - type: "null"
+        previewUrl:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 2048
+              pattern: .*\S.*
+            - type: "null"
+        requiresGeneration:
+          type: boolean
+        hardEligible:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitEligibilityReason"
+          minItems: 0
+          maxItems: 20
+          uniqueItems: true
+      allOf:
+        - if:
+            properties:
+              requiresGeneration:
+                const: true
+            required:
+              - requiresGeneration
+            type: object
+            additionalProperties: true
+          then:
+            properties:
+              assetId:
+                type: "null"
+              previewUrl:
+                type: "null"
+            type: object
+            additionalProperties: true
+          else:
+            properties:
+              assetId:
+                type: string
+              previewUrl:
+                type: string
+            type: object
+            additionalProperties: true
+    DayOutfitSelection:
+      type: object
+      additionalProperties: false
+      required:
+        - correctionId
+        - draftId
+        - fortuneDate
+        - imageSlot
+        - currentUse
+        - candidates
+        - nextCursor
+      properties:
+        audience:
+          $ref: "#/components/schemas/ProductionChannelAudience"
+          description: 本次候选及当前选用所属的明确频道；legacy 响应省略。
+        correctionId:
+          $ref: "#/components/schemas/OpaqueId"
+        draftId:
+          $ref: "#/components/schemas/OpaqueId"
+        fortuneDate:
+          $ref: "#/components/schemas/FortuneDate"
+        imageSlot:
+          $ref: "#/components/schemas/DailyImageSlot"
+        currentUse:
+          anyOf:
+            - $ref: "#/components/schemas/DailyOutfitUse"
+            - type: "null"
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitSelectionCandidate"
+          minItems: 0
+          maxItems: 50
+        nextCursor:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 256
+              pattern: .*\S.*
+            - type: "null"
+    SelectDayOutfitRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - planVersion
+        - assetId
+        - allowRecentReuse
+        - reason
+      properties:
+        audience:
+          $ref: "#/components/schemas/ProductionChannelAudience"
+          description: 必须对应 draft.audience_channels 中已存在的频道；频道草稿不得省略，旧无频道草稿省略保持 legacy。
+        savePendingInspection:
+          type: boolean
+          deprecated: true
+          description: 兼容旧调用，默认false。Issue #59起匹配的待检查图片可直接正常选用，无需设置此项；仍保留原检查事实。不得用于放宽失败、颜色、分类、停用及同日重复限制，也不能以此发起生成。
+        planVersion:
+          $ref: "#/components/schemas/OpaqueId"
+        assetId:
+          anyOf:
+            - $ref: "#/components/schemas/OpaqueId"
+            - type: "null"
+        allowRecentReuse:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: .*\S.*
+      description: >-
+        只选择具体方案及匹配素材；assetId=null 明确请求缺图生成。allowRecentReuse
+        只放宽轮换软偏好，不能放宽颜色与素材安全；savePendingInspection 仅保存待重新确认的日期草稿，不获得复用或发布资格。服务端重新校验已读候选。事务保存成功后返回，尚未替换公开版本。
+      allOf:
+        - if:
+            properties:
+              savePendingInspection:
+                const: true
+            required: [savePendingInspection]
+            type: object
+            additionalProperties: true
+          then:
+            properties:
+              assetId:
+                type: string
+            type: object
+            additionalProperties: true
+    DayOutfitSelectionResult:
+      type: object
+      additionalProperties: false
+      required:
+        - correctionId
+        - draftId
+        - correctionRevision
+        - draftRevision
+        - use
+        - generationJobId
+      properties:
+        correctionId:
+          $ref: "#/components/schemas/OpaqueId"
+        draftId:
+          $ref: "#/components/schemas/OpaqueId"
+        correctionRevision:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        draftRevision:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        use:
+          $ref: "#/components/schemas/DailyOutfitUse"
+        generationJobId:
+          anyOf:
+            - $ref: "#/components/schemas/OpaqueId"
+            - type: "null"
+      allOf:
+        - if:
+            properties:
+              generationJobId:
+                type: string
+            required:
+              - generationJobId
+            type: object
+            additionalProperties: true
+          then:
+            properties:
+              use:
+                properties:
+                  origin:
+                    const: generated
+                  status:
+                    const: reserved
+                  assetId:
+                    type: "null"
+                  profileRevision:
+                    type: "null"
+                type: object
+                additionalProperties: true
+            type: object
+            additionalProperties: true
+          else:
+            properties:
+              use:
+                properties:
+                  assetId:
+                    type: string
+                type: object
+                additionalProperties: true
+            type: object
+            additionalProperties: true
+    OutfitTemplatePage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitTemplate"
+          minItems: 0
+          maxItems: 50
+        nextCursor:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 256
+              pattern: .*\S.*
+            - type: "null"
+    OutfitPlanPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitPlan"
+          minItems: 0
+          maxItems: 50
+        nextCursor:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 256
+              pattern: .*\S.*
+            - type: "null"
+    OutfitImageProfilePage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutfitImageProfile"
+          minItems: 0
+          maxItems: 50
+        nextCursor:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 256
+              pattern: .*\S.*
+            - type: "null"
+    DailyOutfitUsePage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyOutfitUse"
+          minItems: 0
+          maxItems: 50
+        nextCursor:
+          anyOf:
+            - type: string
+              minLength: 1
+              maxLength: 256
+              pattern: .*\S.*
+            - type: "null"
     FortuneDate:
       type: string
       format: date
@@ -3139,6 +7807,48 @@ components:
           type: string
           minLength: 1
           maxLength: 2000
+    PublicCalendarDay:
+      type: object
+      additionalProperties: false
+      required: [fortuneDate, weekdayText, dateLabel, dayElement, dayElementLabel, contentAvailable]
+      properties:
+        fortuneDate:
+          $ref: "#/components/schemas/FortuneDate"
+        weekdayText:
+          type: string
+          enum: [星期一, 星期二, 星期三, 星期四, 星期五, 星期六, 星期日]
+        dateLabel:
+          type: string
+          enum: [今天, 明天, 周一, 周二, 周三, 周四, 周五, 周六, 周日]
+        dayElement:
+          $ref: "#/components/schemas/ElementCode"
+        dayElementLabel:
+          type: string
+          enum: [木, 火, 土, 金, 水]
+        contentAvailable:
+          type: boolean
+          description: 仅当该日期的穿搭已经安全公开且处于当前民用日之后30日的可见时间窗内为 true。
+        colorBasis:
+          $ref: "#/components/schemas/PublicColorBasis"
+    PublicCalendarSummary:
+      type: object
+      additionalProperties: false
+      required: [startDate, endDate, requestContext, publicContentContext, days]
+      properties:
+        startDate:
+          $ref: "#/components/schemas/FortuneDate"
+        endDate:
+          $ref: "#/components/schemas/FortuneDate"
+        requestContext:
+          $ref: "#/components/schemas/RequestContext"
+        publicContentContext:
+          $ref: "#/components/schemas/PublicContentContext"
+        days:
+          type: array
+          minItems: 1
+          maxItems: 42
+          items:
+            $ref: "#/components/schemas/PublicCalendarDay"
     RequestContext:
       type: object
       additionalProperties: false
@@ -3203,6 +7913,7 @@ components:
     AdminIssueCode:
       type: string
       enum:
+        - DAILY_OUTFIT_INCOMPLETE
         - CURRENT_CONTENT_UNAVAILABLE
         - NEXT_DAY_OVERDUE
         - REQUIRED_IMAGE_MISSING
@@ -3215,7 +7926,7 @@ components:
     OptionalImageStatus:
       type: string
       enum: [not_requested, pending, ready, failed, omitted]
-      description: 可选图状态永远不阻止准备、排期、发布或日期健康。
+      description: 第三套状态不阻止已有安全内容展示，但未齐三套进入运营待办。
     RequiredImageReadiness:
       type: object
       additionalProperties: false
@@ -3234,6 +7945,64 @@ components:
           minimum: 0
           maximum: 2
           description: 有原图或同快照安全降级素材的必备槽位数量。
+    AdminPendingCorrection:
+      type: object
+      additionalProperties: false
+      description: 已存在的未生效编辑记录，不创建草稿、不预留图片、不续订编辑占用；终态 applied/abandoned 不返回。
+      required: [correctionId, draftId, correctionRevision, draftRevision, status, canContinueEditing, updatedAt]
+      properties:
+        primaryColors:
+          type: array
+          maxItems: 12
+          items:
+            $ref: "#/components/schemas/ColorRef"
+          description: 编辑草稿自己的大吉色，与展示版本分开。
+        canContinueEditing:
+          type: boolean
+          description: 订正为 open 且草稿尚未提交时可继续编辑；否则只能查看或处理生效状态。
+        correctionId:
+          $ref: "#/components/schemas/OpaqueId"
+        draftId:
+          $ref: "#/components/schemas/OpaqueId"
+        correctionRevision:
+          $ref: "#/components/schemas/DayCorrectionRevision"
+        draftRevision:
+          $ref: "#/components/schemas/DraftRevision"
+        status:
+          allOf:
+            - $ref: "#/components/schemas/DayCorrectionStatus"
+            - enum: [open, applying, submitted]
+        colorBasis:
+          $ref: "#/components/schemas/PublicColorBasis"
+        updatedAt:
+          $ref: "#/components/schemas/ZonedDateTime"
+    AdminOutfitProgress:
+      type: object
+      additionalProperties: false
+      required: [source, targetCount, selectedCount, pendingReviewCount, missingSlots]
+      properties:
+        source:
+          type: string
+          enum: [editing, draft, display, none]
+        targetCount:
+          type: integer
+          const: 3
+        selectedCount:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: 当前来源中已选中的不同原图数量，包含待检查素材；停用图不计。
+        pendingReviewCount:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 3
+          description: 已选图片中检查尚未通过的数量，不代表未配图；公开展示来源不提供检查事实时为 null。
+        missingSlots:
+          type: array
+          uniqueItems: true
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/DailyImageSlot"
     AdminDaySummary:
       type: object
       additionalProperties: false
@@ -3255,6 +8024,15 @@ components:
         - scheduleSlotRevision
         - updatedAt
       properties:
+        outfitProgress:
+          $ref: "#/components/schemas/AdminOutfitProgress"
+        colorBasis:
+          $ref: "#/components/schemas/PublicColorBasis"
+        pendingCorrection:
+          description: 同日期尚未生效的订正，独立于展示版本；缺省表示旧服务未提供该信息，null 表示当前无待处理订正。
+          oneOf:
+            - $ref: "#/components/schemas/AdminPendingCorrection"
+            - type: "null"
         fortuneDate:
           $ref: "#/components/schemas/FortuneDate"
         relation:
@@ -3266,6 +8044,7 @@ components:
         prepareBy:
           $ref: "#/components/schemas/ZonedDateTime"
         dayElement:
+          description: 原始历法五行；展示版本的配色依据由 colorBasis 提供，不能用未生效订正替代。
           $ref: "#/components/schemas/ElementCode"
         dayElementLabel:
           type: string
@@ -3507,6 +8286,14 @@ components:
     CalendarInfo:
       type: object
       additionalProperties: false
+      description: |
+        以内容 fortuneDate 为准的日历展示。ganzhiYear/ganzhiMonth 为服务端派生的只读展示值，
+        新服务成对提供；允许旧快照或旧响应省略二者。年以立春日期切换，月以节令日期切换，
+        使用固定 lunar-javascript 1.7.7 的日期级口径，不根据请求时辰变化。
+        日干支、23:00 命理日和五档算法保持既有规则。
+      dependentRequired:
+        ganzhiYear: [ganzhiMonth]
+        ganzhiMonth: [ganzhiYear]
       required:
         - weekdayText
         - lunarDateText
@@ -3527,6 +8314,18 @@ components:
           type: string
           minLength: 2
           maxLength: 8
+        ganzhiYear:
+          type: string
+          readOnly: true
+          pattern: '^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$'
+          description: 年干支，不带“年”；按所选日期的立春日期边界派生。
+          example: 丙午
+        ganzhiMonth:
+          type: string
+          readOnly: true
+          pattern: '^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$'
+          description: 月干支，不带“月”；按所选日期的节令日期边界派生。
+          example: 丙申
         branch:
           type: string
           enum: [子, 丑, 寅, 卯, 辰, 巳, 午, 未, 申, 酉, 戌, 亥]
@@ -3650,6 +8449,17 @@ components:
           type: string
           minLength: 1
           maxLength: 32
+    ProductionChannelAudienceCode:
+      type: string
+      enum: [adult_women, adult_men]
+    ProductionChannelAudience:
+      description: 管理员明确选择的女装或男装生产频道；不根据账号资料推断。
+      allOf:
+        - $ref: "#/components/schemas/Audience"
+        - type: object
+          properties:
+            code:
+              $ref: "#/components/schemas/ProductionChannelAudienceCode"
     OutfitSlot:
       type: object
       additionalProperties: false
@@ -3732,6 +8542,10 @@ components:
           type: string
           minLength: 1
           maxLength: 300
+    PublicImageVariant:
+      type: string
+      enum: [thumbnail, display]
+      description: thumbnail 为宽320px等比图，display 为宽768px等比图；不放大、不裁切，格式JPEG。
     PublicImageAsset:
       type: object
       additionalProperties: false
@@ -3749,7 +8563,13 @@ components:
           $ref: "#/components/schemas/OpaqueId"
         url:
           type: string
-          format: uri
+          description: HTTP(S)完整地址或站内图片交付路径；不接受协议相对地址和其他协议。
+          anyOf:
+            - type: string
+              format: uri
+              pattern: '^https?://[^\s\\]+$'
+            - type: string
+              pattern: '^/api/v1/image-assets/[A-Za-z0-9._~%-]+$'
         width:
           type: integer
           minimum: 1
@@ -3949,8 +8769,12 @@ components:
         - share
         - versions
       properties:
+        colorBasis:
+          $ref: "#/components/schemas/PublicColorBasis"
         fortuneDate:
           $ref: "#/components/schemas/FortuneDate"
+        audience:
+          $ref: "#/components/schemas/UserAudience"
         effectiveFrom:
           $ref: "#/components/schemas/ZonedDateTime"
         effectiveTo:
@@ -3967,14 +8791,14 @@ components:
           $ref: "#/components/schemas/BalanceSuggestion"
         outfitFormulas:
           type: array
-          minItems: 3
+          minItems: 0
           items:
             $ref: "#/components/schemas/OutfitFormula"
         looks:
           type: array
-          minItems: 2
+          minItems: 0
           maxItems: 3
-          description: 恰好两项 `requiredForPublish=true`，第三项如果存在必须为可选。
+          description: 频道投影可为空或包含1至3套；完整频道目标仍为三套，旧兼容投影沿用原槽位语义。
           items:
             $ref: "#/components/schemas/PublicLook"
         basis:
@@ -4039,6 +8863,10 @@ components:
       additionalProperties: false
       required: [fortuneDate, expectedContentVersion, channelId]
       properties:
+        audience:
+          type: string
+          enum: [women, men]
+          description: 穿搭频道，省略保持旧兼容投影；不复用其他频道的海报或二维码。
         fortuneDate:
           $ref: "#/components/schemas/FortuneDate"
         expectedContentVersion:
@@ -4072,6 +8900,10 @@ components:
         - assetUrl
         - entry
       properties:
+        audience:
+          type: string
+          enum: [women, men]
+          description: 穿搭频道，省略保持旧兼容投影；不复用其他频道的海报或二维码。
         jobId:
           $ref: "#/components/schemas/OpaqueId"
         status:
@@ -4219,6 +9051,30 @@ components:
           $ref: "#/components/schemas/ZonedDateTime"
         modules:
           $ref: "#/components/schemas/DraftModules"
+        preview:
+          $ref: "#/components/schemas/AdminDraftPreview"
+    AdminDraftPreview:
+      type: object
+      additionalProperties: false
+      description: |
+        由服务端从当前草稿快照生成的认证预览。draftId、draftRevision 必须与所在工作副本相同；
+        上下文是目标日期的预览上下文，不是浏览器设备时间或当前公开访问的请求上下文。
+        content 为 null 表示该快照尚不能形成完整预览；非空内容的日期必须与所在工作副本一致。
+        仅用于后台展示，不参与发布授权。页面不得把它作为公开版本发送到分享或公开内容接口。
+      required: [draftId, draftRevision, content, requestContext, publicContentContext]
+      properties:
+        draftId:
+          $ref: "#/components/schemas/OpaqueId"
+        draftRevision:
+          $ref: "#/components/schemas/DraftRevision"
+        content:
+          oneOf:
+            - $ref: "#/components/schemas/DailyContent"
+            - type: "null"
+        requestContext:
+          $ref: "#/components/schemas/RequestContext"
+        publicContentContext:
+          $ref: "#/components/schemas/PublicContentContext"
     SetTierExplanationCommand:
       type: object
       additionalProperties: false
@@ -4591,6 +9447,9 @@ components:
       additionalProperties: false
       required: [imageSlot, reason]
       properties:
+        audience:
+          $ref: "#/components/schemas/Audience"
+          description: 频道化选择所属人群；旧请求可省略。
         imageSlot:
           $ref: "#/components/schemas/DailyImageSlot"
         reason:
@@ -4607,6 +9466,9 @@ components:
       additionalProperties: false
       required: [reason]
       properties:
+        audience:
+          $ref: "#/components/schemas/ProductionChannelAudience"
+          description: 仅重试此频道的指定槽位；省略时保留旧 legacy 槽位行为。
         reason:
           type: string
           minLength: 1
@@ -4620,6 +9482,9 @@ components:
       additionalProperties: false
       required: [imageSlot, status, deliveryReady, attempts, attemptLimit, lastError, nextAttemptAt, canRetry]
       properties:
+        audience:
+          $ref: "#/components/schemas/Audience"
+          description: 频道化生产槽位所属人群；旧单频道生产状态可省略。
         imageSlot:
           type: string
           const: required_primary
@@ -4652,6 +9517,9 @@ components:
       additionalProperties: false
       required: [imageSlot, status, deliveryReady, attempts, attemptLimit, lastError, nextAttemptAt, canRetry]
       properties:
+        audience:
+          $ref: "#/components/schemas/Audience"
+          description: 频道化生产槽位所属人群；旧单频道生产状态可省略。
         imageSlot:
           type: string
           const: required_alternative
@@ -4684,6 +9552,9 @@ components:
       additionalProperties: false
       required: [imageSlot, status, deliveryReady, attempts, attemptLimit, lastError, nextAttemptAt, canRetry]
       properties:
+        audience:
+          $ref: "#/components/schemas/Audience"
+          description: 频道化生产槽位所属人群；旧单频道生产状态可省略。
         imageSlot:
           type: string
           const: optional
@@ -4710,6 +9581,102 @@ components:
             - type: "null"
         canRetry:
           type: boolean
+    SetManualDayColorBasisRequest:
+      type: object
+      additionalProperties: false
+      required: [mode, element, reason]
+      properties:
+        mode:
+          type: string
+          const: manual
+        element:
+          $ref: "#/components/schemas/ElementCode"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '.*\S.*'
+    RestoreAutomaticDayColorBasisRequest:
+      type: object
+      additionalProperties: false
+      required: [mode, reason]
+      properties:
+        mode:
+          type: string
+          const: automatic
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '.*\S.*'
+    SetDayColorBasisRequest:
+      oneOf:
+        - $ref: "#/components/schemas/SetManualDayColorBasisRequest"
+        - $ref: "#/components/schemas/RestoreAutomaticDayColorBasisRequest"
+    DayColorBasisMode:
+      type: string
+      enum: [automatic, manual]
+    DayColorBasisDecision:
+      type: object
+      additionalProperties: false
+      description: 服务端生成的本日配色决定，属于草稿与不可变版本快照；通用模块编辑不得创建、修改或删除它。
+      required: [decisionId, fortuneDate, mode, element, originalElement, actorId, reason, changedAt]
+      properties:
+        decisionId:
+          $ref: "#/components/schemas/OpaqueId"
+        fortuneDate:
+          $ref: "#/components/schemas/FortuneDate"
+        mode:
+          $ref: "#/components/schemas/DayColorBasisMode"
+        element:
+          $ref: "#/components/schemas/ElementCode"
+        originalElement:
+          $ref: "#/components/schemas/ElementCode"
+        actorId:
+          $ref: "#/components/schemas/OpaqueId"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: '.*\S.*'
+        changedAt:
+          $ref: "#/components/schemas/ZonedDateTime"
+    PublicColorBasis:
+      type: object
+      additionalProperties: false
+      description: 当日配色使用的依据；calendar.dayElement 始终表示原始历法结果。缺省表示沿用自动依据，不向公开端返回操作者、原因或决定编号。
+      required: [mode, element, elementLabel]
+      properties:
+        mode:
+          $ref: "#/components/schemas/DayColorBasisMode"
+        element:
+          $ref: "#/components/schemas/ElementCode"
+        elementLabel:
+          type: string
+          enum: [木, 火, 土, 金, 水]
+    DayColorBasisChangeResult:
+      type: object
+      additionalProperties: false
+      required: [correctionId, draftId, fortuneDate, correctionRevision, draftRevision, decision, invalidatedImageSlots]
+      properties:
+        correctionId:
+          $ref: "#/components/schemas/OpaqueId"
+        draftId:
+          $ref: "#/components/schemas/OpaqueId"
+        fortuneDate:
+          $ref: "#/components/schemas/FortuneDate"
+        correctionRevision:
+          $ref: "#/components/schemas/DayCorrectionRevision"
+        draftRevision:
+          $ref: "#/components/schemas/DraftRevision"
+        decision:
+          $ref: "#/components/schemas/DayColorBasisDecision"
+        invalidatedImageSlots:
+          type: array
+          uniqueItems: true
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/DailyImageSlot"
     CalendarAlgorithmModule:
       type: object
       additionalProperties: false
@@ -4720,6 +9687,8 @@ components:
         - calendarRuleVersion
         - algorithmVersion
       properties:
+        colorBasis:
+          $ref: "#/components/schemas/DayColorBasisDecision"
         calendar:
           $ref: "#/components/schemas/CalendarInfo"
         tiers:
@@ -4908,7 +9877,7 @@ components:
             - type: string
               format: uri
             - type: "null"
-          description: 上传完成前可为空；公开响应只返回已经审核通过的不可变 URL。
+          description: 可为空；无独立存储URL的素材在合法发布引用后通过既有公开图片接口交付。此字段非空不替代检查或发布授权。
         width:
           type: integer
           minimum: 1
@@ -5070,6 +10039,10 @@ components:
         imageSlot:
           $ref: "#/components/schemas/DailyImageSlot"
           description: 必填。明确把本次人工上传候选选入对应槽位。
+        audience:
+          type: string
+          enum: [women, men, all, adult_women, adult_men, adult_unisex, adult_general]
+          description: 可选的图片频道；省略时沿用旧版单频道素材。
         metadata:
           $ref: "#/components/schemas/ImageAssetUploadMetadata"
           description: 在线路中序列化为没有 filename 的普通 multipart 字段；字段值为 UTF-8 JSON 文本。
@@ -5231,7 +10204,7 @@ components:
           type: array
           minItems: 2
           maxItems: 3
-          description: 恰有两个必备槽位和最多一个可选槽位；lookId、sortOrder 与 coverAssetId 分别唯一。
+          description: 2至3套，必须有required_primary，另外可为required_alternative或optional；每个槽位最多一套，lookId、sortOrder和coverAssetId唯一。缺混色备选时主方案与第三套可先展示，保留1/3顺序。
           items:
             $ref: "#/components/schemas/LookDraft"
         assets:
@@ -5264,6 +10237,9 @@ components:
             - $ref: "#/components/schemas/DailyImageSlot"
             - type: "null"
           description: 候选在当前草稿中的目标槽位；旧历史候选可为空，服务端不得按上传顺序猜测。
+        audience:
+          $ref: "#/components/schemas/Audience"
+          description: 频道化候选所属人群；旧历史候选可省略。
         selectedForSlot:
           type: boolean
           description: 仅当该候选是其 imageSlot 当前显式选择时为 true；未分槽候选恒为 false。
@@ -5291,6 +10267,9 @@ components:
             - $ref: "#/components/schemas/DailyImageSlot"
             - type: "null"
           description: 候选在当前草稿中的目标槽位；旧历史候选可为空，服务端不得按上传顺序猜测。
+        audience:
+          $ref: "#/components/schemas/Audience"
+          description: 频道化候选所属人群；旧历史候选可省略。
         selectedForSlot:
           type: boolean
           description: 仅当该候选是其 imageSlot 当前显式选择时为 true；同槽其他历史候选为 false。
@@ -5396,6 +10375,9 @@ components:
         imageSlot:
           type: string
           enum: [required_primary, required_alternative, optional]
+        audience:
+          $ref: "#/components/schemas/Audience"
+          description: 频道化图片槽位所属人群；旧快照可省略，省略时按旧单频道规则读取。
         lookId:
           $ref: "#/components/schemas/OpaqueId"
         coverAssetId:
@@ -5448,6 +10430,7 @@ components:
         auditEventId:
           $ref: "#/components/schemas/OpaqueId"
     AdminDailyImageSet:
+      description: 至少主方案及另一个不同槽位；混色备选缺失时允许主方案与第三套，原槽位和回退引用不改写。
       type: object
       additionalProperties: false
       required:
@@ -5467,8 +10450,8 @@ components:
         slots:
           type: array
           minItems: 2
-          maxItems: 3
-          description: 恰有一个 required_primary、一个 required_alternative，optional 最多一个；只计封面槽位，lookId 与 coverAssetId 分别唯一。
+          maxItems: 6
+          description: 旧快照为2至3个无 audience 槽位；频道化快照按每个 audience 分组，各有2至3个槽位，频道内 coverage、lookId 与 coverAssetId 唯一。
           items:
             $ref: "#/components/schemas/ImageSetSlotDelivery"
         assets:
@@ -5481,8 +10464,10 @@ components:
           type: array
           description: |
             当前 assets 涉及的全局下线事实；旧版本读取时也必须应用其他版本已确认的同一素材下线。
-            每个 assetId 只返回最早的有效事件，withdrawalEventId、auditEventId 与 assetId 各自唯一，
-            且事件 assetId 必须属于同一 assets。
+            按不可变文件 sha256 应用停用，所有同文件别名同时失去交付资格。
+            同一文件只返回最早的有效事件，assetId 映射为本 assets 内的一个代表编号；
+            withdrawalEventId、auditEventId 保留原始记录编号，各自唯一，不为别名伪造事件。
+            事件 assetId 必须属于同一 assets；交付判断同时排除与它 sha256 相同的全部素材。
           items:
             $ref: "#/components/schemas/ImageAssetWithdrawalEvent"
     WithdrawImageAssetRequest:
@@ -5528,6 +10513,47 @@ components:
           $ref: "#/components/schemas/OpaqueId"
         sampleAssetId:
           $ref: "#/components/schemas/OpaqueId"
+    PendingChannelVisualAndRightsModule:
+      type: object
+      additionalProperties: false
+      required: [assetManifestVersion, assets, looks, rightsRecords]
+      description: 仅用于等待图片候选的频道草稿空壳，不声明已有图片。三个数组必须全空；冻结须先由已选择候选补齐，发布前检查不允许该空壳通过。完整 VisualAndRightsModule 的门槛保持不变。
+      properties:
+        assetManifestVersion:
+          type: string
+          const: pending-channel-selection-v1
+        assets:
+          type: array
+          maxItems: 0
+          items:
+            $ref: "#/components/schemas/AdminImageAsset"
+        looks:
+          type: array
+          maxItems: 0
+          items:
+            $ref: "#/components/schemas/LookDraft"
+        rightsRecords:
+          type: array
+          maxItems: 0
+          items:
+            $ref: "#/components/schemas/RightsRecord"
+    AudienceChannelModules:
+      type: object
+      additionalProperties: false
+      required: [audience, copy_and_formula, visual_and_rights]
+      description: |
+        同一内容版本内的人群频道事实。每个频道独立保存三套以内的方案、配方和图片引用，
+        但共享日期、历法、五档、有效期和内容版本。频道代码使用公共 Audience，不使用用户偏好
+        的 women/men/all 作为持久化事实。
+      properties:
+        audience:
+          $ref: "#/components/schemas/Audience"
+        copy_and_formula:
+          $ref: "#/components/schemas/CopyAndFormulaModule"
+        visual_and_rights:
+          oneOf:
+            - $ref: "#/components/schemas/VisualAndRightsModule"
+            - $ref: "#/components/schemas/PendingChannelVisualAndRightsModule"
     DraftModules:
       type: object
       additionalProperties: false
@@ -5553,6 +10579,13 @@ components:
           oneOf:
             - $ref: "#/components/schemas/PosterConsistencyModule"
             - type: "null"
+        audience_channels:
+          type: array
+          minItems: 1
+          maxItems: 4
+          description: 男女频道及兼容中性频道的独立内容模块；旧快照省略此字段时按原单频道读取。
+          items:
+            $ref: "#/components/schemas/AudienceChannelModules"
     ContentDraft:
       type: object
       additionalProperties: false
@@ -5614,6 +10647,14 @@ components:
       additionalProperties: false
       required: [fortuneDate]
       properties:
+        audiences:
+          type: array
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          description: 仅为管理员明确选择的频道准备任务；同一 code 不得重复。省略时保留旧单频道行为，不自动启用双频道。
+          items:
+            $ref: "#/components/schemas/ProductionChannelAudience"
         fortuneDate:
           $ref: "#/components/schemas/FortuneDate"
     DailyContentProductionStatus:
@@ -5636,6 +10677,10 @@ components:
         - lastError
         - updatedAt
       properties:
+        imagePreparationMode:
+          type: string
+          enum: [automatic_generation, library_reuse]
+          description: 图片准备方式；省略兼容历史自动生图。图库模式不创建生图任务，ready 表示所选图库素材已就绪，generation 计数保持零。
         fortuneDate:
           $ref: "#/components/schemas/FortuneDate"
         draftId:
@@ -5647,33 +10692,33 @@ components:
         imageSlots:
           type: array
           minItems: 3
-          maxItems: 3
-          description: 固定且唯一地按 required_primary、required_alternative、optional 返回逐槽当前 generation 状态。
-          prefixItems:
-            - $ref: "#/components/schemas/RequiredPrimaryImageSlotProduction"
-            - $ref: "#/components/schemas/RequiredAlternativeImageSlotProduction"
-            - $ref: "#/components/schemas/OptionalImageSlotProduction"
-          items: false
+          maxItems: 6
+          description: 旧状态为无 audience 的三槽数组；频道化状态按 audience 分组，每组固定 required_primary、required_alternative、optional 三槽，最多两组。
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/RequiredPrimaryImageSlotProduction"
+              - $ref: "#/components/schemas/RequiredAlternativeImageSlotProduction"
+              - $ref: "#/components/schemas/OptionalImageSlotProduction"
         requiredGenerationComplete:
           type: boolean
-          description: 仅表示两个必备槽位的当前 generation 均已完成；不表示图片已人工检查或已具备公开交付资格，optional 不参与计算。
+          description: 表示每个频道的两个必备槽位当前 generation 均已完成；不表示图片已人工检查或已具备公开交付资格，optional 不参与计算。
         requiredImagesReady:
           type: boolean
-          description: 两个必备槽位均已有显式选择的候选，可用于冻结发布；人工上传或选择可以在自动 generation 失败后恢复该状态。
+          description: 每个频道的两个必备槽位均已有显式选择的候选，可用于冻结发布；人工上传或选择可以在自动 generation 失败后恢复该状态。
         optionalImageStatus:
           $ref: "#/components/schemas/DailyImageSlotProductionStatus"
         completedImageSlots:
           type: integer
           minimum: 0
-          maximum: 2
+          maximum: 4
           deprecated: true
-          description: 两个必备槽位当前 generation 中已完成的数量；optional 单独读取 optionalImageStatus。
+          description: 所有频道必备槽位当前 generation 中已完成的数量；旧单频道最大为2，optional 单独读取 optionalImageStatus。
         pendingImageSlots:
           type: integer
           minimum: 0
-          maximum: 2
+          maximum: 4
           deprecated: true
-          description: 两个必备槽位当前 generation 中待处理的数量；failed 与 optional 均不计入。
+          description: 所有频道必备槽位当前 generation 中待处理的数量；旧单频道最大为2，failed 与 optional 均不计入。
         lastError:
           oneOf:
             - type: string
@@ -6025,12 +11070,66 @@ components:
             - type: string
               maxLength: 256
             - type: "null"
+    WechatLoginRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: wx.login返回的一次性code，不接受客户端身份字段。
+    WechatUser:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+    WechatSession:
+      type: object
+      additionalProperties: false
+      required: [expiresAt, user]
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+        user:
+          $ref: "#/components/schemas/WechatUser"
+    WechatLoginResponse:
+      type: object
+      additionalProperties: false
+      required: [accessToken, tokenType, expiresAt, user]
+      properties:
+        accessToken:
+          type: string
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: 只在创建会话时返回，客户端妥善保存，禁止进入日志或URL。
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresAt:
+          type: string
+          format: date-time
+        user:
+          $ref: "#/components/schemas/WechatUser"
     ErrorCode:
       type: string
       enum:
         - INVALID_ARGUMENT
         - INVALID_FORTUNE_DATE
         - AUTHENTICATION_FAILED
+        - FAVORITES_LIMIT_REACHED
+        - WECHAT_AUTH_UNAVAILABLE
+        - USER_ACCOUNT_RESTRICTED
+        - USER_REVISION_CONFLICT
+        - USER_OPERATION_CONFLICT
+        - USER_PREFERENCE_UNAVAILABLE
+        - USER_NOT_FOUND
         - UNAUTHENTICATED
         - FORBIDDEN
         - CSRF_VALIDATION_FAILED
@@ -6066,6 +11165,7 @@ components:
         - FEEDBACK_UNAVAILABLE
         - ANALYTICS_UNAVAILABLE
         - ADMIN_SERVICE_UNAVAILABLE
+        - OUTFIT_NOT_ELIGIBLE
     Error:
       type: object
       additionalProperties: false
@@ -6095,6 +11195,19 @@ components:
           $ref: "#/components/schemas/Error"
 
   responses:
+    OutfitNotEligible:
+      description: >-
+        OUTFIT_NOT_ELIGIBLE：方案、素材或目标槽位不符合硬条件；或轮换冲突且未允许放宽。details.reasons 使用
+        OutfitEligibilityReason，reasons 中 recently_used、future_reserved 仅代表软偏好。
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+        Cache-Control:
+          $ref: "#/components/headers/NoStoreCacheControl"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
     InvalidArgument:
       description: 请求字段或格式无效
       headers:

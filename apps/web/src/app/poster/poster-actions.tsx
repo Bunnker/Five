@@ -186,6 +186,7 @@ async function fetchPosterAsset(assetUrl: string, signal: AbortSignal): Promise<
 
 export function PosterActions({
   autoStart = false,
+  audience,
   channelId,
   fortuneDate,
   pollIntervalMs = 1_200,
@@ -194,6 +195,7 @@ export function PosterActions({
   sourceContentVersion,
 }: PosterActionsProps) {
   const intent: PosterIntent = {
+    ...(audience === undefined ? {} : { audience }),
     channelId,
     expectedContentVersion: sourceContentVersion,
     fortuneDate,
@@ -452,6 +454,7 @@ export function PosterActions({
     setStatusMessage(null);
     setViewState({ kind: "processing" });
     const intentFingerprint = JSON.stringify({
+      ...(audience === undefined ? {} : { audience }),
       channelId,
       expectedContentVersion: sourceContentVersion,
       fortuneDate,
@@ -469,6 +472,7 @@ export function PosterActions({
     try {
       const response = await fetch(posterJobEndpoint, {
         body: JSON.stringify({
+          ...(audience === undefined ? {} : { audience }),
           channelId,
           expectedContentVersion: sourceContentVersion,
           fortuneDate,

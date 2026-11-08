@@ -1,0 +1,76 @@
+<!-- proposal/first-use/index.wxml -->
+<view class="first-use-container" catchtap="catchTouchMove" catchtouchmove="catchTouchMove">
+
+  <!-- 普通步骤：四块遮罩覆盖视口，留出目标区域聚焦透明洞并阻止误点 -->
+  <block wx:if="{{!isCapsuleStep}}">
+    <view class="mask-block" style="{{topMaskStyle}}" catchtap="catchTouchMove"></view>
+    <view class="mask-block" style="{{bottomMaskStyle}}" catchtap="catchTouchMove"></view>
+    <view class="mask-block" style="{{leftMaskStyle}}" catchtap="catchTouchMove"></view>
+    <view class="mask-block" style="{{rightMaskStyle}}" catchtap="catchTouchMove"></view>
+    <!-- 浅金微光聚焦框 -->
+    <view class="focus-highlight" style="{{focusBoxStyle}}"></view>
+  </block>
+
+  <!-- 步骤3（胶囊步）：全屏柔和遮罩，无错误负数聚焦框 -->
+  <block wx:if="{{isCapsuleStep}}">
+    <view class="mask-block fullscreen-mask" catchtap="catchTouchMove"></view>
+    <!-- 指向右上原生胶囊左侧省略号的金色尖角箭头 -->
+    <view class="capsule-pointer" style="{{capsuleArrowStyle}}">
+      <view class="capsule-triangle"></view>
+      <view class="capsule-pulse"></view>
+    </view>
+  </block>
+
+  <!-- 提示卡片浮层（遵循Five米白宣纸与墨绿浅金质感） -->
+  <view class="guide-card {{isCapsuleStep ? 'card-capsule-mode' : ''}}" style="{{cardStyle}}">
+    <!-- 普通步骤中的卡片边沿尖角（指向目标） -->
+    <block wx:if="{{!isCapsuleStep}}">
+      <view class="card-caret caret-{{arrowPlacement}}" style="{{arrowStyle}}"></view>
+    </block>
+
+    <!-- 卡片顶部：徽标、标题、跳过 -->
+    <view class="card-header">
+      <view class="badge-title-wrap">
+        <text class="step-badge">{{stepContents[step].badge}}</text>
+        <text class="card-title">{{stepContents[step].title}}</text>
+      </view>
+      <button class="skip-btn" bindtap="onSkip">{{buttons.skip}}</button>
+    </view>
+
+    <!-- 卡片主体：说明文案（平实、自然、不玄虚） -->
+    <view class="card-body">
+      <text class="card-desc">{{stepContents[step].desc}}</text>
+
+      <!-- 步骤3专有：添加到我的小程序指引步骤与安卓条件提示 -->
+      <view wx:if="{{step === 3 && capsuleStep}}" class="capsule-guide-steps">
+        <view wx:for="{{addition.steps}}" wx:key="*this" class="guide-step-item">
+          <text class="step-num">{{index + 1}}</text>
+          <text class="step-text">{{item}}</text>
+        </view>
+
+        <!-- 安卓用户条件说明：添加桌面快捷方式 -->
+        <view wx:if="{{android}}" class="android-spec-box">
+          <view class="android-spec-tag">{{addition.androidLabel}}</view>
+          <text class="android-spec-text">{{addition.androidHint}}</text>
+        </view>
+        <view class="points-hint">完成添加，登录后可领取 <text>+5 积分</text></view>
+      </view>
+    </view>
+
+    <!-- 卡片底部：进度提示与操作按钮 -->
+    <view class="card-footer">
+      <view class="progress-box">
+        <text class="progress-current">{{step + 1}}</text>
+        <text class="progress-total">/5</text>
+      </view>
+
+      <view class="action-buttons">
+        <button wx:if="{{step > 0}}" class="btn-prev" bindtap="onPrevious">{{buttons.previous}}</button>
+        <button class="btn-next" bindtap="onNext">
+          {{step === 4 ? buttons.done : buttons.next}}
+        </button>
+      </view>
+    </view>
+  </view>
+
+</view>

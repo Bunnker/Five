@@ -1,0 +1,9 @@
+<view class="page"><jido-scene visual="creek" /><jido-nav title="静一静" back />
+  <scroll-view class="scroll" scroll-y><view class="body"><text class="eyebrow">给自己一点空隙</text><text class="title">此刻，歇一歇。</text><text class="copy">不必先说出烦恼，也能在这里停一停。</text>
+    <button class="card breath-card" bindtap="breathe" hover-class="pressed"><text class="card-mark">息</text><view class="card-text"><text class="card-title">静静呼吸</text><text class="card-copy">一呼一吸，按舒服的节奏慢下来。</text></view><text class="arrow">↗</text></button>
+    <text class="section-label">解忧引导</text>
+    <button wx:for="{{themes}}" wx:key="id" class="card" data-id="{{item.id}}" bindtap="guided" hover-class="pressed"><text class="card-mark">{{index === 0 ? '松' : index === 1 ? '缓' : '眠'}}</text><view class="card-text"><text class="card-title">{{item.title}}</text><text class="card-copy">约 2 分钟 · {{item.description}}</text></view><text class="arrow">↗</text></button>
+    <text class="section-label">让手指与心一起慢下来</text>
+    <button class="card" bindtap="ink" hover-class="pressed"><text class="card-mark">静</text><view class="card-text"><text class="card-title">静心抄写</text><text class="card-copy">一字一笔，留下属于自己的作品。</text></view><text class="arrow">↗</text></button>
+  </view></scroll-view>
+</view>

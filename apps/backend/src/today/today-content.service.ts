@@ -15,15 +15,20 @@ import {
   type RequestContext,
 } from "../request-context/request-context-resolver";
 import { parseZonedDateTime } from "../request-context/zoned-date-time";
+import { projectDailyContentAudience } from "./daily-content.service";
 import { TodayCachePolicy } from "./today-cache-policy";
 
 type DailyContent = components["schemas"]["DailyContent"];
 type TodayResponse = components["schemas"]["TodayResponse"];
+type UserAudience = components["schemas"]["UserAudience"];
 
 export const PUBLISHED_CONTENT_READER = Symbol("PUBLISHED_CONTENT_READER");
 
 export interface PublishedContentReader {
-  findActiveByFortuneDate(fortuneDate: string): Promise<DailyContent | null>;
+  findActiveByFortuneDate(
+    fortuneDate: string,
+    audience?: UserAudience,
+  ): Promise<DailyContent | null>;
 }
 
 export interface ReadyTodayContent {
@@ -83,7 +88,7 @@ export class TodayContentService {
     private readonly publicContentWindowResolver: PublicContentWindowResolver = new PublicContentWindowResolver(),
   ) {}
 
-  async read(): Promise<TodayContentResult> {
+  async read({ audience }: { audience?: UserAudience } = {}): Promise<TodayContentResult> {
     // One resolver call keeps every returned date and time field tied to the same instant.
     const requestContext = this.requestContextResolver.resolve();
     const publicContentContext = this.publicContentContextResolver.resolve(requestContext);
@@ -91,9 +96,17 @@ export class TodayContentService {
       publicContentContext.servedFortuneDate,
     );
     const generatedAt = parseZonedDateTime(requestContext.responseGeneratedAt);
-    const content = await this.publishedContentReader.findActiveByFortuneDate(
-      publicContentContext.servedFortuneDate,
-    );
+    const sourceContent =
+      audience === undefined
+        ? await this.publishedContentReader.findActiveByFortuneDate(
+            publicContentContext.servedFortuneDate,
+          )
+        : await this.publishedContentReader.findActiveByFortuneDate(
+            publicContentContext.servedFortuneDate,
+            audience,
+          );
+    const content =
+      sourceContent === null ? null : projectDailyContentAudience(sourceContent, audience);
 
     if (
       generatedAt === null ||

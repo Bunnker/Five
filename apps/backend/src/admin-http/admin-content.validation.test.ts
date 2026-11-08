@@ -4,9 +4,11 @@ import {
   isCreateDraftRequest,
   isDraftModuleUpdate,
   isExpectedActiveVersionRequest,
+  isGenerateDailyContentRequest,
   isIdempotencyKey,
   isMasterReviewEvidenceRequest,
   isRollbackRequest,
+  isRequestImageSlotGenerationRequest,
   isReviewDecisionRequest,
   isScheduleRequest,
   isWithdrawRequest,
@@ -14,6 +16,66 @@ import {
 } from "./admin-content.validation";
 
 describe("admin content HTTP validation", () => {
+  const women = { code: "adult_women", label: "成年女性" };
+  const men = { code: "adult_men", label: "成年男性" };
+
+  it("accepts omitted, single and dual explicit production channels without guessing defaults", () => {
+    for (const request of [
+      { fortuneDate: "2026-08-02" },
+      { fortuneDate: "2026-08-02", audiences: [women] },
+      { fortuneDate: "2026-08-02", audiences: [women, men] },
+    ])
+      expect(isGenerateDailyContentRequest(request)).toBe(true);
+  });
+
+  it.each([
+    [],
+    null,
+    [{ code: "unknown", label: "未知" }],
+    [{ code: "adult_unisex", label: "通用" }],
+    [{ code: "adult_general", label: "通用" }],
+    [{ code: "men", label: "男装" }],
+    [{ code: "adult_men" }],
+    [women, women],
+    [women, { ...women, label: "女装" }],
+    [women, men, women],
+  ])("rejects invalid production audience selection %j", (audiences) => {
+    expect(isGenerateDailyContentRequest({ fortuneDate: "2026-08-02", audiences })).toBe(false);
+  });
+
+  it("preserves real date and exact body validation for explicit production requests", () => {
+    expect(isGenerateDailyContentRequest({ fortuneDate: "2026-02-30", audiences: [men] })).toBe(
+      false,
+    );
+    expect(
+      isGenerateDailyContentRequest({
+        fortuneDate: "2026-08-02",
+        audiences: [men],
+        actorId: "forged",
+      }),
+    ).toBe(false);
+  });
+
+  it("accepts an explicitly selected retry channel and preserves omitted legacy requests", () => {
+    expect(isRequestImageSlotGenerationRequest({ reason: "重新准备主图" })).toBe(true);
+    expect(isRequestImageSlotGenerationRequest({ reason: "重新准备主图", audience: men })).toBe(
+      true,
+    );
+    expect(isRequestImageSlotGenerationRequest({ reason: "重新准备主图", audience: women })).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    null,
+    "men",
+    { code: "unknown", label: "未知" },
+    { code: "adult_unisex", label: "通用" },
+    { code: "adult_men" },
+  ])("rejects an invalid retry audience %j", (audience) => {
+    expect(isRequestImageSlotGenerationRequest({ reason: "重新准备主图", audience })).toBe(false);
+  });
+
   it("requires a real fortune date and the exact create-draft shape", () => {
     expect(isCreateDraftRequest({ copyFromContentVersion: null, fortuneDate: "2026-07-15" })).toBe(
       true,

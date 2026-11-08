@@ -1,0 +1,31 @@
+page { height: 100%; background: #142235; color: #e9e3d7; font-family: "Songti SC", "STSong", serif; font-size: 16px; font-weight: 400; }
+view, scroll-view, button, textarea { box-sizing: border-box; }
+button { margin: 0; padding: 0; color: inherit; border-radius: 0; background: transparent; line-height: 1.5; font-size: inherit; font-family: inherit; font-weight: 400; }
+button::after { border: 0; }
+.page button[disabled],
+.page button.pill[disabled],
+.page button.emotion[disabled] { color: #91a1ad; background: transparent; }
+.page { height: 100vh; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #142235; }
+.scroll { position: relative; z-index: 1; flex: 1; min-height: 0; height: 0; }
+.body { padding: 64rpx 48rpx 56rpx; }
+.eyebrow { display: block; font-size: 12px; letter-spacing: 4rpx; line-height: 1.9; color: #b4bfc5; }
+.title { display: block; margin-top: 28rpx; font-family: "FiveCalligraphy", "Kaiti SC", "STKaiti", "Songti SC", serif; font-size: 32px; font-weight: 400; line-height: 1.7; letter-spacing: 5rpx; white-space: pre-wrap; }
+.copy { display: block; margin-top: 24rpx; font-size: 16px; color: #cdd1d0; line-height: 2; white-space: pre-wrap; letter-spacing: 1rpx; }
+.muted { color: #b4bfc5; font-size: 12px; line-height: 1.9; }
+.footer { position: relative; z-index: 2; flex-shrink: 0; padding: 24rpx 48rpx calc(28rpx + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(20,34,53,0), rgba(20,34,53,.92) 70%); }
+.pill { min-height: 48px; padding: 24rpx 40rpx; border-radius: 16rpx; border: 1rpx solid rgba(214,187,141,.42); text-align: center; background: rgba(40,57,74,.7); color: #e9e3d7; font-size: 15px; letter-spacing: 2rpx; }
+.pill.small { min-height: 44px; padding: 20rpx 32rpx; }
+.page button.text-button { min-height: 44px; padding: 24rpx 12rpx; color: #c4cccf; font-size: 14px; letter-spacing: 1rpx; }
+.row { display: flex; align-items: center; justify-content: center; gap: 28rpx; }
+button.card { display: flex; align-items: center; width: 100%; text-align: left; border: 0; border-bottom: 1rpx solid rgba(180,191,197,.2); border-radius: 0; background: transparent; padding: 32rpx 0; margin-top: 0; min-height: 152rpx; }
+.card-text { flex: 1; min-width: 0; }
+.card-title { display: block; font-family: "FiveCalligraphy", "Kaiti SC", "STKaiti", "Songti SC", serif; font-size: 24px; letter-spacing: 4rpx; line-height: 1.65; color: #e9e3d7; }
+.card-copy { display: block; color: #c0c8cb; font-size: 14px; margin-top: 12rpx; line-height: 1.85; }
+.card-mark { flex-shrink: 0; width: 68rpx; margin-right: 28rpx; font-family: "FiveCalligraphy", "Kaiti SC", serif; font-size: 36px; color: #bca988; text-align: center; }
+.arrow { color: #b4bfc5; margin-left: 20rpx; font-size: 24px; font-family: sans-serif; font-weight: 300; }
+.section-label { display: block; color: #b4bfc5; font-size: 13px; margin: 56rpx 0 16rpx; letter-spacing: 3rpx; }
+.error { display: block; padding: 20rpx 0; color: #dfc28e; font-size: 14px; line-height: 1.9; }
+.pressed { opacity: .72; }
+
+.page button.sound-toggle { display: block; margin: 0 auto; color: #c4cccf; font-size: 13px; }
+.sound-error { text-align: center; font-size: 13px; padding: 8rpx 0; }

@@ -4,13 +4,13 @@ import { AttentionColorSection } from "../../components/attention-color-section"
 import { CiJiColorCard } from "../../components/ci-ji-color-card";
 import { DaJiColorCard } from "../../components/da-ji-color-card";
 import { PingColorCard } from "../../components/ping-color-card";
-import { PublicContentBoundaryGuard } from "../../components/public-content-boundary-guard";
 import { FoundationAction } from "../../components/visual-foundation";
 import { toColorGuideData } from "../../lib/color-guide";
-import { parsePublicChannelId, withPublicChannelId } from "../../lib/channel-links";
-import { loadToday } from "../../lib/today";
+import { withPublicChannelId } from "../../lib/channel-links";
 import {
   resolveTodayEntry,
+  loadEntryContent,
+  entryReturnHref,
   type TodayEntrySearchParams,
   type TodayEntryResolution,
 } from "../../lib/today-entry";
@@ -22,10 +22,10 @@ interface ColorsPageProps {
 }
 
 function ColorsNotice({
-  channelId,
   status,
+  returnHref,
 }: {
-  channelId: string | null;
+  returnHref: string;
   status: Exclude<TodayEntryResolution["status"], "ready">;
 }) {
   const notices = {
@@ -50,11 +50,8 @@ function ColorsNotice({
         <p className="outfit-page__eyebrow">完整颜色建议</p>
         <h1>{notice.title}</h1>
         <p>{notice.description}</p>
-        <a
-          className="outfit-page__back outfit-page__back--button"
-          href={withPublicChannelId("/", channelId)}
-        >
-          返回今日首页
+        <a className="outfit-page__back outfit-page__back--button" href={returnHref}>
+          返回当天内容
         </a>
       </section>
     </main>
@@ -63,35 +60,31 @@ function ColorsNotice({
 
 export default async function ColorsPage({ searchParams }: ColorsPageProps) {
   const [params, requestHeaders] = await Promise.all([searchParams, headers()]);
-  const entryChannelId = parsePublicChannelId(params.channelId);
-  const today = await loadToday({ requestId: requestHeaders.get("x-request-id") });
+  const today = await loadEntryContent(params, { requestId: requestHeaders.get("x-request-id") });
   const colorGuide = toColorGuideData(today);
   const resolution = resolveTodayEntry(today, params, {
     contentVersion: colorGuide?.contentVersion ?? null,
   });
 
   if (resolution.status !== "ready") {
-    return <ColorsNotice channelId={entryChannelId} status={resolution.status} />;
+    return <ColorsNotice returnHref={entryReturnHref(params)} status={resolution.status} />;
   }
 
   if (colorGuide === null) {
-    return <ColorsNotice channelId={entryChannelId} status="unavailable" />;
+    return <ColorsNotice returnHref={entryReturnHref(params)} status="unavailable" />;
   }
 
   return (
-    <PublicContentBoundaryGuard
-      effectiveTo={resolution.today.content.effectiveTo}
-      responseGeneratedAt={resolution.today.requestContext.responseGeneratedAt}
-    >
+    <>
       <main className="outfit-page">
         <article
           aria-labelledby="colors-page-title"
           className="outfit-page__sheet"
           data-content-version={resolution.contentVersion}
         >
-          <a className="outfit-page__back" href={withPublicChannelId("/", resolution.channelId)}>
+          <a className="outfit-page__back" href={entryReturnHref(params)}>
             <span aria-hidden="true">←</span>
-            返回今日首页
+            返回当天内容
           </a>
 
           <header className="outfit-page__header">
@@ -124,6 +117,6 @@ export default async function ColorsPage({ searchParams }: ColorsPageProps) {
           </div>
         </article>
       </main>
-    </PublicContentBoundaryGuard>
+    </>
   );
 }

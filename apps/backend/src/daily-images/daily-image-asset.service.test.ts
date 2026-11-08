@@ -184,6 +184,71 @@ function requiredImageSet(contentVersion: string): StoredDailyImageSet {
 }
 
 describe("DailyImageAssetService draft candidate seam", () => {
+  it.each([false, true])(
+    "applies file aliases across dates and rejects an alias fallback (unsafe=%s)",
+    async (unsafe) => {
+      const { images, lifecycle, store } = services();
+      const versions: string[] = [];
+      for (const date of ["2026-08-04", "2026-08-05"]) {
+        const draft = await lifecycle.createDraft({
+          actorId: "operator-1",
+          copyFromContentVersion: null,
+          fortuneDate: date,
+          requestId: `request-alias-${date}`,
+        });
+        if (draft.kind !== "created") throw new Error("fixture draft missing");
+        const submitted = await lifecycle.submitDraft({
+          actorId: "operator-1",
+          draftId: draft.draft.draftId,
+          expectedDraftRevision: 1,
+          idempotencyKey: `submit-alias-${date}`,
+          requestId: `request-submit-alias-${date}`,
+        });
+        if (submitted.kind !== "submitted") throw new Error("fixture version missing");
+        versions.push(submitted.result.contentVersion);
+      }
+      store.seedDailyImageSetForTest(requiredImageSet(versions[0]!));
+      const target = requiredImageSet(versions[1]!);
+      const aliased = JSON.parse(
+        JSON.stringify(target).replaceAll('"asset-1"', '"asset-alias"'),
+      ) as StoredDailyImageSet;
+      aliased.fortuneDate = "2026-08-05";
+      if (unsafe)
+        aliased.assets.find((asset) => asset.assetId === "asset-3")!.sha256 = "1".repeat(64);
+      store.seedDailyImageSetForTest(aliased);
+      store.publishVersionForTest(versions[1]!);
+      const result = await images.withdrawVersionAsset({
+        actorId: "operator-1",
+        assetId: "asset-1",
+        contentVersion: versions[0]!,
+        expectedActiveContentVersion: null,
+        expectedLifecycleRevision: 1,
+        idempotencyKey: "withdraw-alias-cross-date",
+        requestId: "request-withdraw-alias",
+        reason: "同一文件统一停用",
+      });
+      expect(result.kind).toBe(unsafe ? "active_version_asset_reference" : "withdrawn");
+      const current = await images.getDailyImageSet(versions[1]!);
+      expect(current?.slots[0]).toMatchObject({
+        coverAssetId: "asset-alias",
+        servedCoverAssetId: unsafe ? "asset-alias" : "asset-3",
+        deliveryStatus: unsafe ? "active" : "fallback",
+      });
+      expect(store.readCachePurgeIntentsForTest()).toHaveLength(unsafe ? 0 : 2);
+      if (!unsafe) {
+        expect(current?.withdrawalEvents).toEqual([
+          expect.objectContaining({ assetId: "asset-alias" }),
+        ]);
+        expect(store.readCachePurgeIntentsForTest()).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ fortuneDate: "2026-08-04", assetId: "asset-1" }),
+            expect.objectContaining({ fortuneDate: "2026-08-05", assetId: "asset-alias" }),
+          ]),
+        );
+      }
+    },
+  );
+
   it("keeps the first correction image pending and materializes the canonical visual after 2/2", async () => {
     const { images, lifecycle, store } = services();
     const created = await lifecycle.createDraft({
@@ -427,6 +492,85 @@ describe("DailyImageAssetService draft candidate seam", () => {
         .filter(({ selectedForSlot }) => selectedForSlot)
         .map(({ asset }) => asset.assetId),
     ).toEqual([second.result.asset.assetId]);
+  });
+
+  it("keeps same-slot candidates independent when their audiences differ", async () => {
+    const { images, lifecycle, store } = services();
+    const created = await lifecycle.createDraft({
+      actorId: "operator-1",
+      copyFromContentVersion: null,
+      fortuneDate: "2026-08-03",
+      requestId: "request-create-audience-slot-selection",
+    });
+    if (created.kind !== "created") return;
+
+    const women = await images.uploadDraftAsset({
+      actorId: "operator-1",
+      audience: { code: "adult_women", label: "成年女性" },
+      bytes: PNG,
+      declaredMediaType: "image/png",
+      draftId: created.draft.draftId,
+      expectedDraftRevision: 1,
+      idempotencyKey: "upload-women-primary-audience-0001",
+      imageSlot: "required_primary",
+      metadata,
+      requestId: "request-upload-women-primary",
+    });
+    expect(women).toMatchObject({ kind: "uploaded", result: { selectedForSlot: true } });
+
+    const reusedIdempotencyKey = await images.uploadDraftAsset({
+      actorId: "operator-1",
+      audience: { code: "adult_men", label: "成年男性" },
+      bytes: Buffer.concat([PNG, Buffer.from([2])]),
+      declaredMediaType: "image/png",
+      draftId: created.draft.draftId,
+      expectedDraftRevision: 1,
+      idempotencyKey: "upload-women-primary-audience-0001",
+      imageSlot: "required_primary",
+      metadata,
+      requestId: "request-upload-reused-audience-key",
+    });
+    expect(reusedIdempotencyKey).toEqual({ kind: "idempotency_conflict" });
+
+    const men = await images.uploadDraftAsset({
+      actorId: "operator-1",
+      audience: { code: "adult_men", label: "成年男性" },
+      bytes: Buffer.concat([PNG, Buffer.from([1])]),
+      declaredMediaType: "image/png",
+      draftId: created.draft.draftId,
+      expectedDraftRevision: 2,
+      idempotencyKey: "upload-men-primary-audience-0001",
+      imageSlot: "required_primary",
+      metadata: { ...metadata, altText: "男装通勤搭配" },
+      requestId: "request-upload-men-primary",
+    });
+    expect(men).toMatchObject({ kind: "uploaded", result: { selectedForSlot: true } });
+
+    const selected = (await store.listDraftImageAssets(created.draft.draftId)).filter(
+      (candidate) => candidate.selectedForSlot,
+    );
+    expect(selected).toHaveLength(2);
+    expect(selected.map((candidate) => candidate.audience?.code)).toEqual([
+      "adult_women",
+      "adult_men",
+    ]);
+    expect(new Set(selected.map((candidate) => candidate.imageSlot)).size).toBe(1);
+
+    if (men.kind === "uploaded") {
+      await expect(
+        images.selectDraftAssetForSlot({
+          actorId: "operator-1",
+          assetId: men.result.asset.assetId,
+          audience: { code: "adult_women", label: "成年女性" },
+          draftId: created.draft.draftId,
+          expectedDraftRevision: 3,
+          idempotencyKey: "select-wrong-audience-slot-0001",
+          imageSlot: "required_primary",
+          reason: "不应跨频道选择候选。",
+          requestId: "request-select-wrong-audience",
+        }),
+      ).resolves.toEqual({ kind: "not_found" });
+    }
   });
 
   it("advances the revision when explicitly freezing the same automatically selected asset", async () => {

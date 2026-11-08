@@ -1,0 +1,53 @@
+<view class="account-page"
+  ><button class="account-back" bindtap="back">← 返回</button
+  ><view class="account-title">反馈与处理记录</view
+  ><view class="account-intro">告诉我们哪里不合适，帮助改进每天的穿搭</view
+  ><view wx:if="{{message}}" class="account-message">{{message}}</view
+  ><button wx:if="{{!loggedIn}}" class="account-primary" bindtap="login">
+    登录后提交与查看反馈</button
+  ><block wx:else
+    ><view class="account-panel"
+      ><view class="account-section-title">提交反馈</view
+      ><view class="account-note"
+        >关联日期：{{date || '正在读取'}}{{lookId ? ' · 所选穿搭' : ''}}</view
+      ><view class="account-options"
+        ><button
+          class="account-option {{category === 'content_error' ? 'account-option-active' : ''}}"
+          data-value="content_error"
+          bindtap="category"
+        >
+          内容问题</button
+        ><button
+          class="account-option {{category === 'product_feedback' ? 'account-option-active' : ''}}"
+          data-value="product_feedback"
+          bindtap="category"
+        >
+          使用建议
+        </button></view
+      ><textarea
+        value="{{body}}"
+        bindinput="edit"
+        maxlength="2000"
+        placeholder="例如图片与当天颜色不一致、穿搭不适合等"
+      /><button class="account-primary" bindtap="submit" disabled="{{saving || !body || !version}}">
+        {{saving ? '提交中…' : '提交反馈'}}
+      </button></view
+    ><view class="account-section-title">我的反馈</view
+    ><view wx:if="{{loading}}" class="account-note">正在读取…</view
+    ><view wx:if="{{!loading && !items.length}}" class="account-note">暂无反馈记录</view
+    ><view wx:for="{{items}}" wx:key="id" class="account-panel"
+      ><view class="account-section-title">{{item.statusLabel}} · {{item.fortuneDate}}</view
+      ><view class="feedback-message">{{item.message}}</view
+      ><view wx:if="{{item.handlingNote}}" class="feedback-reply"
+        ><view>处理答复</view><text>{{item.handlingNote}}</text></view
+      ></view
+    ><button
+      wx:if="{{nextOffset !== null}}"
+      bindtap="more"
+      class="account-secondary"
+      disabled="{{loading}}"
+    >
+      查看更多记录
+    </button></block
+  ></view
+>

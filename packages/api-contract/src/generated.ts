@@ -4,6 +4,418 @@
  */
 
 export interface paths {
+    "/api/v1/mini-program-posters/{fortuneDate}/{contentVersion}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取带真实小程序码的所选日期日签海报
+         * @description 后台预生成的3比4图片，无具体推荐颜色。请求不触发生成；检查当前安全版本与日期窗口，固定no-store，受公共紧急开关保护。
+         */
+        get: operations["getMiniProgramPoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mini-program-poster-entries/{scene}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 解析小程序海报码并读取当前安全内容
+         * @description scene为日期、不透明版本摘要及可选频道后缀（w女装、m男装），最长30字节，仅定位公共内容，不是授权。旧版本码回到同一天当前安全内容；关闭、撤回、未开放或过期时拒绝交付。固定no-store。
+         */
+        get: operations["resolveMiniProgramPosterEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/share-covers/{fortuneDate}/{contentVersion}/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取已预生成的 B 版原生分享封面
+         * @description 无二维码的专用分享缩略图；每次检查当前安全内容版本、公开日期窗口及90日保留期。
+         *     固定no-store。请求不触发生成；未就绪或版本不符返回404，客户端使用包内品牌图。
+         *     紧急停止时拒绝访问。不可把存储直链用于公开交付。
+         */
+        get: operations["getShareCover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取本账号资料和可用偏好
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        get: operations["getUserProfile"];
+        /**
+         * 保存头像昵称及独立穿搭偏好
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        put: operations["updateUserProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取当前账号积分
+         * @description 私有响应固定no-store。积分按北京时间自然日统计，分享每天最多奖励2分。
+         */
+        get: operations["getUserPoints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/points/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 记录一次积分行为
+         * @description 仅接受添加常用入口和分享意图。请求使用幂等键；好友/群聊与朋友圈分享每天合计最多奖励2分，添加常用入口仅首次奖励5分。
+         *     小程序只能记录打开分享面板或完成引导后的意图，不能证明用户实际发送给了好友或群聊。
+         */
+        post: operations["createUserPointEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/account-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 本人申请或取消账号注销
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        post: operations["requestUserAccountAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/recommendations/{fortuneDate}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取符合本人偏好的当日穿搭
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        get: operations["getUserRecommendations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 分页查看自己的反馈及处理结果
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        get: operations["listUserFeedback"];
+        put?: never;
+        /**
+         * 提交关联日期及穿搭的反馈
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        post: operations["createUserFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 搜索用户及查看登录概况
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        get: operations["listAdminUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取用户资料及近期操作记录
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        get: operations["getAdminUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/users/{userId}/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查看用户当前仍有效的收藏
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        get: operations["getAdminUserFavorites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/users/{userId}/recommendations/{fortuneDate}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 按本人偏好预览所选日期实际推荐
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        get: operations["getAdminUserRecommendations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/users/{userId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 撤销会话或维护账号状态
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        post: operations["applyAdminUserAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/user-feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查看待处理反馈或指定用户反馈
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        get: operations["listAdminUserFeedback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/user-feedback/{feedbackId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 保存反馈处理状态和用户可见答复
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         */
+        put: operations["updateAdminUserFeedback"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分页读取本账号收藏，重新检查公开内容安全性 */
+        get: operations["listOutfitFavorites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/favorites/{fortuneDate}/{lookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取本账号是否收藏该穿搭 */
+        get: operations["getOutfitFavoriteState"];
+        /** 收藏当前可用版本；幂等，最多100条 */
+        put: operations["saveOutfitFavorite"];
+        post?: never;
+        /** 取消本账号收藏，幂等；紧急停止时仍可使用 */
+        delete: operations["deleteOutfitFavorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/wechat/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 使用一次性微信code建立小程序用户会话
+         * @description 用户主动发起。后端向微信交换身份，不接受客户端openid或userId。
+         *     仅签发用户会话，不授予管理员权限、会员、支付权益或未来内容权限。
+         *     会话使用256位随机Bearer token，绝对有效期7天；服务端仅持久化token哈希。
+         *     不在请求/响应日志中记录code、token、openid、AppSecret或session_key。
+         *     来源级限流为每HTTP进程每IP每分钟30次，存储有界；部署多进程时须配置共享入口限流。
+         */
+        post: operations["createWechatSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 验证当前小程序用户会话 */
+        get: operations["getWechatSession"];
+        put?: never;
+        post?: never;
+        /**
+         * 撤销当前小程序用户会话
+         * @description 仅撤销本次Bearer会话；合法格式但已过期、已撤销或不存在的token也返回204，保证重复退出幂等。
+         */
+        delete: operations["deleteWechatSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/today": {
         parameters: {
             query?: never;
@@ -36,9 +448,33 @@ export interface paths {
         };
         /**
          * 读取当前内容版本引用的不可变图片文件
-         * @description 发布后检查不阻止首次交付；问题图片仍可通过单图下线停止公开。
+         * @description 不传 variant 时读取不可变原图。thumbnail/display 读取后台提前生成的等比 JPEG，
+         *     尚未生成时兼容返回原图；用户访问不现场转码。所有规格均重新检查公开可用性，
+         *     已停用、未开放或没有安全公开引用的图片返回404，派生文件不绕过原图权限。
          */
         get: operations["getPublicImageAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 获取最多42天的基础五行与内容可用性
+         * @description 复用服务端算法与当前安全内容，不返回草稿或图片。所有查询日期的基础日五行仍可查看。
+         *     当前民用日之后未来30日内，存在安全公开版本的日期暴露穿搭可用性和人工配色依据；超过未来30日的日期仅返回基础五行，`contentAvailable` 固定为 false。
+         *     日期标签基于同一次北京时间请求上下文；手动配色依据只来自当前公开版本。
+         */
+        get: operations["getPublicCalendarSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -56,7 +492,8 @@ export interface paths {
         };
         /**
          * 获取指定命理日当前安全的公开内容
-         * @description 用于分享落地页和既有日期链接，不表示产品提供历史浏览入口。
+         * @description 用于日历主动选日、分享落地页和既有日期链接。已发布的过去日期遵守90日保留期；
+         *     当前民用日之后未来30日内可查看穿搭；超过窗口即使已保存也不返回穿搭正文。
          *     如果调用方提供的预期版本已经被替换、回滚或下线，服务端返回当前安全版本，
          *     并在 `resolution` 中说明发生了版本变化。
          */
@@ -76,7 +513,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 获取指定内容版本中的穿搭详情 */
+        /**
+         * 获取指定内容版本中的穿搭详情
+         * @description 与指定日期正文使用同一可见范围；超过当前民用日之后30日的穿搭详情不可查看。
+         */
         get: operations["getLookDetail"];
         put?: never;
         post?: never;
@@ -98,6 +538,7 @@ export interface paths {
         /**
          * 获取已有海报或创建海报渲染任务
          * @description 海报只使用已经发布的内容、已审核图片和已冻结模板，不调用 AI 生图。
+         *     明天在北京时间民用今天 12:00:00 前及后天及以后的穿搭不生成或返回海报任务。
          *     相同业务意图的网络重试必须复用同一个 `Idempotency-Key`。
          */
         post: operations["createPosterJob"];
@@ -520,6 +961,7 @@ export interface paths {
          * @description 文件与 JSON 元数据使用两个 multipart part；metadata 必须是没有 filename 的普通表单字段，
          *     字段值是符合 ImageAssetUploadMetadata 的 UTF-8 JSON 文本。服务端计算文件校验值、尺寸和格式；
          *     imageSlot 是新上传请求的必填字段；本次人工上传会原子成为该槽位的显式选择。
+         *     audience 可选，填写 men、women 或 adult_* 频道代码；省略时保持旧版单频道素材行为。
          *     历史未分槽记录只允许通过原幂等键重放，不接受新的未分槽上传。
          *     用户访问时不会触发生图。网络重试必须复用同一个 `Idempotency-Key`。
          */
@@ -856,7 +1298,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 读取订正工作副本与当前修订号 */
+        /**
+         * 读取订正工作副本与当前修订号
+         * @description 当前服务端同时返回由该工作副本快照投影出的认证预览。预览绑定相同 draftId 和 draftRevision；
+         *     图片或图文结构不完整时 preview.content 为 null，不拼接旧版本内容。preview 为兼容旧响应保留为可选字段，
+         *     新实现的打开与读取操作均返回该字段。预览不表示已公开或已获得图片长期复用资格。
+         */
         get: operations["getDayCorrectionWorkingCopy"];
         put?: never;
         post?: never;
@@ -872,6 +1319,29 @@ export interface paths {
         patch: operations["patchDayCorrectionWorkingCopy"];
         trace?: never;
     };
+    "/admin/api/v1/day-corrections/{correctionId}/color-basis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 指定本日人工配色依据或恢复自动依据
+         * @description 只修改尚未应用的订正工作副本，保留原始历法与旧公开版本。五档、配色相关文案和失配图片状态
+         *     由同一服务端命令更新；失配槽位与旧任务不得继续选入或冻结。不修改实际衣物颜色来冒充新方案。
+         *     操作、审计、草稿修订、预留与任务失效在同一事务保存；相同幂等键和请求恢复原结果。
+         *     返回的 invalidatedImageSlots 是本次需要重新选用的图片位置；保存依据不表示已发布。
+         */
+        put: operations["setDayColorBasis"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/v1/day-corrections/{correctionId}/apply": {
         parameters: {
             query?: never;
@@ -882,16 +1352,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 保存订正并按当前公开交付日立即替换或按 18:00 公开边界排期
-         * @description 服务端从同一时刻解析 RequestContext 与 PublicContentContext。目标等于 servedFortuneDate 时
-         *     创建批准版本并立即替换；目标晚于 servedFortuneDate 时使用 PublicContentWindowResolver
-         *     给出的 effectiveFrom（目标日期前一日北京时间 18:00）排期；过去日期拒绝。23:00 命理
-         *     fortuneDate 只服务算法和时辰，不能用于选择立即替换或排期模式。
-         *     If-Match 必须原样回传最后一次读取或订正工作副本时收到的 opaque strong day-correction ETag；客户端不得自行拼接。
-         *     外部 Idempotency-Key 派生稳定且彼此隔离的 submit 与 publish/schedule 子键。若提交成功但
-         *     发布或排期暂时失败，批准版本与订正进度会保留，使用相同外部键重试只恢复发布步骤，
-         *     不创建第二个内容版本。发布与排期继续使用生命周期 revision、预期活跃版本、事务审计、
-         *     排期栅栏和公共缓存清理意图。
+         * 保存日期编辑并立即更新该日期的用户内容
+         * @description Issue #59：完整日期编辑保存后自动固定版本并立即切换该日期当前内容，
+         *     不再要求维护者单独审核或发布。未来日期可从日历查看，历史日期修改创建新版本；
+         *     首页仍按18:00选择当前内容，23:00命理算法保持。正常新请求mode为immediate，
+         *     scheduled仅保留对旧回执和既有任务的兼容。待补检查不伪造通过，也不阻塞匹配素材选用。
+         *     If-Match 必须原样回传最后一次读取或修改工作副本时收到的 opaque strong day-correction ETag。
+         *     外部 Idempotency-Key 派生稳定且隔离的 submit 与 publish 子键；保存进度持久化，
+         *     重试复用已创建版本，使用生命周期 revision、预期活跃版本、事务审计及缓存清理。
          */
         post: operations["applyDayCorrection"];
         delete?: never;
@@ -1016,7 +1484,7 @@ export interface paths {
          * 上传图片并由服务端完成槽位选择和可视化替换
          * @description 文件、订正原因和可选替代文本使用 multipart part。来源、权利、AI 标识、校验值等
          *     可信元数据全部由服务端根据上传事实生成；客户端不得自行声明。服务端上传并显式选择
-         *     当前槽位，随后在两张必备图齐全时物化 visual 模块并返回最新工作副本；客户端不得再发第二次 PATCH。
+         *     当前槽位，随后在主图及任一其他槽位的两张不同原图齐备时物化visual模块并返回最新工作副本；客户端不得再发第二次PATCH。
          */
         post: operations["uploadDayCorrectionImage"];
         delete?: never;
@@ -1042,10 +1510,760 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/v1/outfit-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查询搭配模板
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        get: operations["listOutfitTemplates"];
+        put?: never;
+        /**
+         * 创建搭配模板工作副本
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        post: operations["createOutfitTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/outfit-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取模板工作副本与当前版本
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        get: operations["getOutfitTemplate"];
+        /**
+         * 保存搭配模板工作副本
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        put: operations["saveOutfitTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/outfit-templates/{templateId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 冻结模板新版本并选择其启用状态
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        post: operations["freezeOutfitTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/outfit-templates/{templateId}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 启用或暂停模板后续选择
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        put: operations["setOutfitTemplateAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/outfit-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查询具体搭配方案
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        get: operations["listOutfitPlans"];
+        put?: never;
+        /**
+         * 从冻结模板创建不可变具体方案
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        post: operations["createOutfitPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/outfit-plans/{planVersion}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取不可变具体搭配方案
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        get: operations["getOutfitPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/outfit-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查询图库分类与复用资格
+         * @description 查询分类与独立的素材复用资格。dayElement 按当前规则筛选实际颜色属于该日大吉、次吉或平的图片；
+         *     不凭图片色名直接当作日五行标签。imageSlot 进一步要求全身构图及对应主辅颜色位置，未指定日五行时
+         *     匹配任一日五行下的该用途。细节图可以参与通用配色检索，不作为封面候选。
+         *     此查询不代替具体日期、方案、季节、版本和近期使用的最终选用校验；不会提升素材检查或权利资格。
+         */
+        get: operations["listOutfitImages"];
+        put?: never;
+        /**
+         * 独立上传图片到图库，不修改日期内容
+         * @description 接收一个 file 和一个无 filename 的 metadata JSON 表单字段，复用既有来源元数据。
+         *     不接受日期、草稿或图片位置。新素材待分类、待检查；重复文件返回原素材，不覆盖来源、分类或停用状态。
+         *     相同操作者与幂等键重试返回原回执，异意重用返回409。入库和回执同事务；后台预览不表示匿名可见。
+         */
+        post: operations["uploadOutfitImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/outfit-images/{assetId}/inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查看素材来源和追加检查历史
+         * @description 只读返回最新检查和按修订倒序分页的历史，不修改已发布版本。cursor为上一页返回的不透明位置。
+         */
+        get: operations["getOutfitImageInspections"];
+        put?: never;
+        /**
+         * 为原素材追加检查，不改写来源或已发布快照
+         * @description 允许部分检查保存。服务端依据六项检查、权利材料和AI来源计算结论；不自动启用复用、不自动下线。
+         *     If-Match对应当前来源与检查修订。相同幂等键重试返回原记录，旧修订拒绝。记录与回执同事务追加。
+         */
+        post: operations["appendOutfitImageInspection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/outfit-images/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取素材分类及其最新修订
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        get: operations["getOutfitImageProfile"];
+        /**
+         * 追加分类修订及复用开关
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        put: operations["saveOutfitImageProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/outfit-uses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查询日期预留与公开使用记录
+         * @description Issue #45 管理能力已实现，需完成迁移后使用；日期选用写入和自动生产仍分阶段接入。
+         */
+        get: operations["listDailyOutfitUses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/v1/day-corrections/{correctionId}/outfits/{imageSlot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取指定槽位的搭配与图片候选
+         * @description 显式 audience 只读取草稿中已存在的对应频道；频道草稿省略 audience 或指定不存在的频道返回 INVALID_STATE_TRANSITION，不猜默认频道。旧无频道草稿省略时保持 legacy 行为。需完成迁移后使用。
+         */
+        get: operations["getDayOutfitSelection"];
+        /**
+         * 整体选择具体方案并预留或准备图片
+         * @description If-Match 原样回传 day-correction ETag，并与工作副本及其 draftRevision 一起验证。幂等重试先恢复原结果；再次选择必须重新验证图库资格和预留。assetId=null 时同事务保存方案预留与生成任务，返回 202；已有图片可用返回 200。此操作不直接发布，仍需调用既有 apply 完成不可变版本替换。两种写入均已实现；生图未配置时返回 generation_unconfigured。生成完成后仅在槽位仍对应原选择时自动选入，存在后续修改时保留候选供明确采用。 显式 audience 必须是草稿中已存在的频道；频道草稿省略时返回 INVALID_STATE_TRANSITION，旧无频道草稿省略仍使用 legacy 身份。
+         */
+        put: operations["selectDayOutfit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MiniProgramPosterLandingResponse: {
+            fortuneDate: components["schemas"]["FortuneDate"];
+            audience?: components["schemas"]["UserAudience"];
+            /** @description 当前安全内容版本是否与码内摘要一致；false时客户端提示内容已更新。 */
+            sourceVersionMatches: boolean;
+            content: components["schemas"]["DailyContent"];
+        };
+        /**
+         * @description 原生分享封面比例，friend为5:4、timeline为1:1。
+         * @enum {string}
+         */
+        ShareCoverFormat: "friend" | "timeline";
+        /** @enum {string} */
+        UserAudience: "all" | "women" | "men";
+        /** @enum {string} */
+        UserAccountStatus: "active" | "suspended" | "closed";
+        UserPreferences: {
+            audience: components["schemas"]["UserAudience"];
+            scenes: ("commute" | "casual")[];
+        };
+        UserProfile: {
+            /** Format: uuid */
+            id: string;
+            nickname: string;
+            avatarDataUrl: string | null;
+            preferences: components["schemas"]["UserPreferences"];
+            status: components["schemas"]["UserAccountStatus"];
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastLoginAt: string;
+            deletionRequestedAt: string | null;
+        };
+        UserPreferenceAvailability: {
+            audience: components["schemas"]["UserAudience"];
+            enabled: boolean;
+            message: string;
+        };
+        UserProfileResponse: {
+            profile: components["schemas"]["UserProfile"];
+            audienceOptions: components["schemas"]["UserPreferenceAvailability"][];
+        };
+        /** @enum {string} */
+        UserPointKind: "add_to_mini_program" | "share_friend" | "share_timeline";
+        UserPoints: {
+            balance: number;
+            dailyEarned: number;
+            dailyLimit: number;
+            /** Format: date */
+            date: string;
+        };
+        UserPointEventCreate: {
+            kind: components["schemas"]["UserPointKind"];
+        };
+        UserPointAward: {
+            awarded: number;
+            balance: number;
+            dailyEarned: number;
+            dailyLimit: number;
+            /** Format: date */
+            date: string;
+        };
+        UserProfileUpdate: {
+            revision: number;
+            nickname: string;
+            preferences: components["schemas"]["UserPreferences"];
+            avatarBase64?: string | null;
+        };
+        UserAccountRequest: {
+            revision: number;
+            /** @enum {string} */
+            action: "request_deletion" | "cancel_deletion";
+            reason: string;
+        };
+        UserRecommendation: {
+            fortuneDate: components["schemas"]["FortuneDate"];
+            contentVersion: string | null;
+            preferences: components["schemas"]["UserPreferences"];
+            looks: components["schemas"]["PublicLook"][];
+            availableCount: number;
+            /** @constant */
+            targetCount: 3;
+            /** @enum {string} */
+            status: "ready" | "insufficient" | "unavailable";
+            message: string;
+            excluded: {
+                lookId: string;
+                reason: string;
+            }[];
+        };
+        UserFeedback: {
+            id: string;
+            userId: string | null;
+            /** @enum {string} */
+            category: "content_error" | "product_feedback";
+            message: string;
+            fortuneDate: components["schemas"]["FortuneDate"];
+            contentVersion: string;
+            lookId: string | null;
+            /** @enum {string} */
+            status: "received" | "in_progress" | "resolved";
+            handlingNote: string;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        UserFeedbackCreate: {
+            /** @enum {string} */
+            category: "content_error" | "product_feedback";
+            message: string;
+            fortuneDate: components["schemas"]["FortuneDate"];
+            contentVersion: string;
+            lookId: string | null;
+        };
+        UserFeedbackList: {
+            items: components["schemas"]["UserFeedback"][];
+            total: number;
+            nextOffset: number | null;
+        };
+        AdminUserSummary: {
+            /** Format: uuid */
+            id: string;
+            nickname: string;
+            preferences: components["schemas"]["UserPreferences"];
+            status: components["schemas"]["UserAccountStatus"];
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastLoginAt: string;
+            deletionRequestedAt: string | null;
+            favoriteCount: number;
+            feedbackCount: number;
+        };
+        AdminUserList: {
+            items: components["schemas"]["AdminUserSummary"][];
+            total: number;
+            nextOffset: number | null;
+            summary: {
+                totalUsers: number;
+                newUsersSevenDays: number;
+                loggedInSevenDays: number;
+                pendingDeletions: number;
+            };
+        };
+        AdminUserEvent: {
+            /** Format: uuid */
+            id: string;
+            action: string;
+            /** @enum {string} */
+            actorKind: "user" | "admin";
+            reason: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        AdminUserDetail: {
+            profile: components["schemas"]["UserProfile"];
+            favoriteCount: number;
+            feedbackCount: number;
+            events: components["schemas"]["AdminUserEvent"][];
+        };
+        AdminUserAction: {
+            revision: number;
+            /** @enum {string} */
+            action: "revoke_sessions" | "suspend" | "restore" | "complete_deletion";
+            reason: string;
+        };
+        AdminUserFeedbackUpdate: {
+            revision: number;
+            /** @enum {string} */
+            status: "received" | "in_progress" | "resolved";
+            handlingNote: string;
+        };
+        SaveOutfitFavorite: {
+            contentVersion: components["schemas"]["ContentVersion"];
+        };
+        OutfitFavoriteState: {
+            saved: boolean;
+            contentVersion: string | null;
+        };
+        OutfitFavorite: {
+            fortuneDate: components["schemas"]["FortuneDate"];
+            lookId: components["schemas"]["OpaqueId"];
+            contentVersion: components["schemas"]["ContentVersion"];
+            /** Format: date-time */
+            savedAt: string;
+            preview: {
+                title: string;
+                imageUrl: string;
+                aiLabel: string;
+            } | null;
+        };
+        OutfitFavoriteList: {
+            items: components["schemas"]["OutfitFavorite"][];
+            total: number;
+            nextOffset: number | null;
+        };
+        OutfitLibraryRevision: number;
+        OutfitLibraryCode: string;
+        /** @enum {string} */
+        OutfitGarmentCategory: "top" | "bottom" | "dress" | "outerwear" | "shoes" | "bag" | "accessory";
+        /** @enum {string} */
+        OutfitColorRole: "primary" | "secondary" | "accent";
+        /** @enum {string} */
+        OutfitWeight: "light" | "medium" | "warm";
+        OutfitTemplatePart: {
+            partId: components["schemas"]["OutfitLibraryCode"];
+            category: components["schemas"]["OutfitGarmentCategory"];
+            /** @enum {string} */
+            layer: "base" | "outer" | "standalone" | "accessory";
+            itemName: string;
+            silhouette: string;
+            material: string;
+            length: string;
+            wearingMethod: string;
+            colorRole: components["schemas"]["OutfitColorRole"];
+        };
+        OutfitPlanColor: {
+            colorCode: components["schemas"]["OutfitLibraryCode"];
+            role: components["schemas"]["OutfitColorRole"];
+        };
+        OutfitPlanPart: {
+            partId: components["schemas"]["OutfitLibraryCode"];
+            category: components["schemas"]["OutfitGarmentCategory"];
+            /** @enum {string} */
+            layer: "base" | "outer" | "standalone" | "accessory";
+            itemName: string;
+            silhouette: string;
+            material: string;
+            length: string;
+            wearingMethod: string;
+            colors: components["schemas"]["OutfitPlanColor"][];
+        };
+        OutfitTemplateDefinition: {
+            name: string;
+            familyId: components["schemas"]["OutfitLibraryCode"];
+            scenario: components["schemas"]["Scenario"];
+            audience: components["schemas"]["Audience"];
+            themeCodes: components["schemas"]["OutfitLibraryCode"][];
+            applicableMonths: number[];
+            weight: components["schemas"]["OutfitWeight"];
+            purpose: string;
+            tip: string;
+            alternatives: components["schemas"]["LookAlternative"][];
+            formulaKinds: ("mono" | "dual" | "triple")[];
+            parts: components["schemas"]["OutfitTemplatePart"][];
+        };
+        OutfitTemplateVersion: {
+            templateVersion: components["schemas"]["OpaqueId"];
+            templateId: components["schemas"]["OpaqueId"];
+            definition: components["schemas"]["OutfitTemplateDefinition"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OutfitTemplate: {
+            templateId: components["schemas"]["OpaqueId"];
+            revision: number;
+            workingDefinition: components["schemas"]["OutfitTemplateDefinition"];
+            selectedVersion: components["schemas"]["OutfitTemplateVersion"] | null;
+            enabled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateOutfitTemplateRequest: {
+            definition: components["schemas"]["OutfitTemplateDefinition"];
+            reason: string;
+        };
+        SaveOutfitTemplateRequest: components["schemas"]["CreateOutfitTemplateRequest"];
+        FreezeOutfitTemplateRequest: {
+            enabled: boolean;
+            reason: string;
+        };
+        SetOutfitTemplateAvailabilityRequest: components["schemas"]["FreezeOutfitTemplateRequest"];
+        OutfitPlanDefinition: {
+            name: string;
+            familyId: components["schemas"]["OutfitLibraryCode"];
+            scenario: components["schemas"]["Scenario"];
+            audience: components["schemas"]["Audience"];
+            themeCodes: components["schemas"]["OutfitLibraryCode"][];
+            applicableMonths: number[];
+            weight: components["schemas"]["OutfitWeight"];
+            purpose: string;
+            tip: string;
+            alternatives: components["schemas"]["LookAlternative"][];
+            /** @enum {string} */
+            formulaKind: "mono" | "dual" | "triple";
+            parts: components["schemas"]["OutfitPlanPart"][];
+        };
+        CreateOutfitPlanRequest: {
+            templateVersion: components["schemas"]["OpaqueId"];
+            definition: components["schemas"]["OutfitPlanDefinition"];
+            reason: string;
+        };
+        /** @description 不可变具体方案。signature 由服务端规范化单品结构、穿法与实际颜色位置计算；不含日期、标题、模特和背景。创建时校验模板版本、partId 唯一性和唯一配色表；实际日槽位适用性在选择时重新验证。 */
+        OutfitPlan: {
+            planVersion: components["schemas"]["OpaqueId"];
+            templateVersion: components["schemas"]["OpaqueId"];
+            definition: components["schemas"]["OutfitPlanDefinition"];
+            signature: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OutfitImageProfileDefinition: {
+            planVersions: components["schemas"]["OpaqueId"][];
+            parts: components["schemas"]["OutfitPlanPart"][];
+            scenario: components["schemas"]["Scenario"];
+            applicableMonths: number[];
+            weight: components["schemas"]["OutfitWeight"];
+            /** @enum {string} */
+            composition: "full_body" | "detail" | "outfit_board";
+            imageGroupId: components["schemas"]["OpaqueId"];
+            note: string;
+        };
+        OutfitImageProfileVersion: {
+            revision: number;
+            definition: components["schemas"]["OutfitImageProfileDefinition"];
+            confirmed: boolean;
+            reuseEnabled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SaveOutfitImageProfileRequest: {
+            definition: components["schemas"]["OutfitImageProfileDefinition"];
+            confirmed: boolean;
+            reuseEnabled: boolean;
+            reason: string;
+        } & unknown;
+        /** @enum {string} */
+        OutfitEligibilityReason: "template_disabled" | "template_version_changed" | "month_mismatch" | "scenario_mismatch" | "audience_mismatch" | "weight_mismatch" | "same_day_duplicate" | "color_mismatch" | "garment_mismatch" | "classification_pending" | "review_incomplete" | "rights_incomplete" | "ai_label_incomplete" | "asset_withdrawn" | "asset_unavailable" | "reuse_disabled" | "composition_mismatch" | "recently_used" | "future_reserved" | "generation_unconfigured" | "generation_result_unknown" | "no_eligible_plan";
+        OutfitReuseEligibility: {
+            eligible: boolean;
+            reasons: components["schemas"]["OutfitEligibilityReason"][];
+        };
+        OutfitImageUploadMultipartRequest: {
+            /** Format: binary */
+            file: string;
+            /** @description UTF-8 JSON普通表单字段；保留来源及生成信息，上传不代表检查通过。 */
+            metadata: components["schemas"]["ImageAssetUploadMetadata"];
+        };
+        OutfitImageUploadResult: {
+            asset: components["schemas"]["AdminImageAsset"];
+            previewUrl: string;
+            /** @description 是否定位了此前的同文件素材；幂等重试返回原回执，不更改此值。 */
+            reused: boolean;
+        };
+        /** @enum {string} */
+        OutfitImageCheckStatus: "pending" | "passed" | "failed";
+        OutfitImageChecks: {
+            colorAndCopyConsistency: components["schemas"]["OutfitImageCheckStatus"];
+            garmentAndPersonIntegrity: components["schemas"]["OutfitImageCheckStatus"];
+            rightsAndIdentityRisk: components["schemas"]["OutfitImageCheckStatus"];
+            scenarioAndImitability: components["schemas"]["OutfitImageCheckStatus"];
+            mobileAndWechatPreview: components["schemas"]["OutfitImageCheckStatus"];
+            aiLabelCompliance: components["schemas"]["OutfitImageCheckStatus"];
+        };
+        OutfitImageRightsEvidence: {
+            /** @enum {string} */
+            kind: "license" | "terms_snapshot" | "purchase_receipt" | "consent" | "internal_record";
+            reference: string;
+        };
+        OutfitImageInspectionRequest: {
+            checks: components["schemas"]["OutfitImageChecks"];
+            rightsStatus: components["schemas"]["ImageRightsStatus"];
+            aiLabelStatus: components["schemas"]["AiLabelStatus"];
+            rightsEvidence: components["schemas"]["OutfitImageRightsEvidence"][];
+            notes: string;
+        } & unknown;
+        OutfitImageInspection: {
+            inspectionId: components["schemas"]["OpaqueId"];
+            assetId: components["schemas"]["OpaqueId"];
+            revision: number;
+            actorId: components["schemas"]["OpaqueId"];
+            recordedAt: components["schemas"]["ZonedDateTime"];
+            /** @enum {string} */
+            reviewStatus: "pending" | "approved" | "rejected";
+            review: components["schemas"]["OutfitImageInspectionRequest"];
+            rightsRecords: components["schemas"]["RightsRecord"][];
+        };
+        OutfitImageInspectionHistory: {
+            assetId: components["schemas"]["OpaqueId"];
+            revision: components["schemas"]["OutfitLibraryRevision"];
+            source: components["schemas"]["AdminImageAsset"];
+            latest: components["schemas"]["OutfitImageInspection"] | null;
+            items: components["schemas"]["OutfitImageInspection"][];
+            nextCursor: string | null;
+        };
+        /** @description assetId 始终指向既有不可变素材。无分类时 revision=0、profile=null、eligible=false；读取也返回 ETag，首次保存仍需 If-Match。暂停复用仅控制新选择；安全停用继续使用既有素材下线接口。 */
+        OutfitImageProfile: {
+            assetId: components["schemas"]["OpaqueId"];
+            revision: components["schemas"]["OutfitLibraryRevision"];
+            previewUrl: string;
+            profile: components["schemas"]["OutfitImageProfileVersion"] | null;
+            reuseEligibility: components["schemas"]["OutfitReuseEligibility"];
+            lastUsedDate: components["schemas"]["FortuneDate"] | null;
+            reservedDates: components["schemas"]["FortuneDate"][];
+        } & unknown;
+        /** @enum {string} */
+        DailyOutfitUseStatus: "reserved" | "published" | "released" | "replacement_required";
+        /** @enum {string} */
+        DailyOutfitUseOrigin: "library" | "generated" | "legacy_import" | "legacy_content";
+        /** @description 管理用日期记录，非公开内容状态机。legacy_import 是迁移导入，legacy_content 是运行时旧内容记录；两者不编造方案与分类版本。其余选择必须绑定方案，图库复用必须绑定已确认分类版本。usedAt 仅在已知真实发布时刻时填写，历史资料不足则为 null。 */
+        DailyOutfitUse: {
+            /** @description 频道化使用记录所属人群；旧记录的 legacy 身份省略此字段，不根据资料或图片推测补齐。 */
+            audience?: components["schemas"]["Audience"];
+            /** @description 已知发布事件实际列出的封面及细节素材；assetId 仍指选用原图。未有发布凭据时省略，不代表用户实际浏览或穿着。 */
+            publishedAssetIds?: components["schemas"]["OpaqueId"][];
+            useId: components["schemas"]["OpaqueId"];
+            revision: number;
+            fortuneDate: components["schemas"]["FortuneDate"];
+            draftId: components["schemas"]["OpaqueId"];
+            imageSlot: components["schemas"]["DailyImageSlot"];
+            planVersion: components["schemas"]["OpaqueId"] | null;
+            assetId: components["schemas"]["OpaqueId"] | null;
+            profileRevision: number | null;
+            contentVersion: components["schemas"]["ContentVersion"] | null;
+            origin: components["schemas"]["DailyOutfitUseOrigin"];
+            status: components["schemas"]["DailyOutfitUseStatus"];
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            usedAt: string | null;
+        } & (unknown & unknown & unknown);
+        OutfitSelectionCandidate: {
+            /**
+             * @deprecated
+             * @description 兼容旧草稿接口。Issue
+             */
+            canSavePendingInspection?: boolean;
+            /**
+             * @description library 为图库已有图片；current_generation 为当前工作副本拥有的本次生成候选，按首次发布规则判断。是否可选仍以 hardEligible 和 reasons 为准，本次生成不因此获得长期复用资格；待生成时为空。
+             * @enum {string|null}
+             */
+            imageOrigin?: "library" | "current_generation" | null;
+            plan: components["schemas"]["OutfitPlan"];
+            assetId: components["schemas"]["OpaqueId"] | null;
+            previewUrl: string | null;
+            requiresGeneration: boolean;
+            hardEligible: boolean;
+            reasons: components["schemas"]["OutfitEligibilityReason"][];
+        } & unknown;
+        DayOutfitSelection: {
+            /** @description 本次候选及当前选用所属的明确频道；legacy 响应省略。 */
+            audience?: components["schemas"]["ProductionChannelAudience"];
+            correctionId: components["schemas"]["OpaqueId"];
+            draftId: components["schemas"]["OpaqueId"];
+            fortuneDate: components["schemas"]["FortuneDate"];
+            imageSlot: components["schemas"]["DailyImageSlot"];
+            currentUse: components["schemas"]["DailyOutfitUse"] | null;
+            candidates: components["schemas"]["OutfitSelectionCandidate"][];
+            nextCursor: string | null;
+        };
+        /** @description 只选择具体方案及匹配素材；assetId=null 明确请求缺图生成。allowRecentReuse 只放宽轮换软偏好，不能放宽颜色与素材安全；savePendingInspection 仅保存待重新确认的日期草稿，不获得复用或发布资格。服务端重新校验已读候选。事务保存成功后返回，尚未替换公开版本。 */
+        SelectDayOutfitRequest: {
+            /** @description 必须对应 draft.audience_channels 中已存在的频道；频道草稿不得省略，旧无频道草稿省略保持 legacy。 */
+            audience?: components["schemas"]["ProductionChannelAudience"];
+            /**
+             * @deprecated
+             * @description 兼容旧调用，默认false。Issue
+             */
+            savePendingInspection?: boolean;
+            planVersion: components["schemas"]["OpaqueId"];
+            assetId: components["schemas"]["OpaqueId"] | null;
+            allowRecentReuse: boolean;
+            reason: string;
+        } & unknown;
+        DayOutfitSelectionResult: {
+            correctionId: components["schemas"]["OpaqueId"];
+            draftId: components["schemas"]["OpaqueId"];
+            correctionRevision: number;
+            draftRevision: number;
+            use: components["schemas"]["DailyOutfitUse"];
+            generationJobId: components["schemas"]["OpaqueId"] | null;
+        } & unknown;
+        OutfitTemplatePage: {
+            items: components["schemas"]["OutfitTemplate"][];
+            nextCursor: string | null;
+        };
+        OutfitPlanPage: {
+            items: components["schemas"]["OutfitPlan"][];
+            nextCursor: string | null;
+        };
+        OutfitImageProfilePage: {
+            items: components["schemas"]["OutfitImageProfile"][];
+            nextCursor: string | null;
+        };
+        DailyOutfitUsePage: {
+            items: components["schemas"]["DailyOutfitUse"][];
+            nextCursor: string | null;
+        };
         /**
          * Format: date
          * @description Five 命理日；北京时间 23:00 进入下一命理日。
@@ -1262,6 +2480,26 @@ export interface components {
             confirmationPhrase: "恢复全部公开内容";
             reason: string;
         };
+        PublicCalendarDay: {
+            fortuneDate: components["schemas"]["FortuneDate"];
+            /** @enum {string} */
+            weekdayText: "星期一" | "星期二" | "星期三" | "星期四" | "星期五" | "星期六" | "星期日";
+            /** @enum {string} */
+            dateLabel: "今天" | "明天" | "周一" | "周二" | "周三" | "周四" | "周五" | "周六" | "周日";
+            dayElement: components["schemas"]["ElementCode"];
+            /** @enum {string} */
+            dayElementLabel: "木" | "火" | "土" | "金" | "水";
+            /** @description 仅当该日期的穿搭已经安全公开且处于当前民用日之后30日的可见时间窗内为 true。 */
+            contentAvailable: boolean;
+            colorBasis?: components["schemas"]["PublicColorBasis"];
+        };
+        PublicCalendarSummary: {
+            startDate: components["schemas"]["FortuneDate"];
+            endDate: components["schemas"]["FortuneDate"];
+            requestContext: components["schemas"]["RequestContext"];
+            publicContentContext: components["schemas"]["PublicContentContext"];
+            days: components["schemas"]["PublicCalendarDay"][];
+        };
         RequestContext: {
             responseGeneratedAt: components["schemas"]["ZonedDateTime"];
             /** Format: date */
@@ -1293,9 +2531,9 @@ export interface components {
          */
         AdminOperationalStatus: "published_healthy" | "published_degraded" | "scheduled_ready" | "preparing" | "overdue" | "generation_failed" | "publication_failed" | "missing" | "invariant_broken";
         /** @enum {string} */
-        AdminIssueCode: "CURRENT_CONTENT_UNAVAILABLE" | "NEXT_DAY_OVERDUE" | "REQUIRED_IMAGE_MISSING" | "REQUIRED_IMAGE_GENERATION_FAILED" | "CONTENT_GENERATION_FAILED" | "AUTO_PUBLICATION_FAILED" | "ACTIVE_VERSION_INCONSISTENT" | "REQUIRED_IMAGE_DEGRADED" | "SAFE_FALLBACK_EXHAUSTED";
+        AdminIssueCode: "DAILY_OUTFIT_INCOMPLETE" | "CURRENT_CONTENT_UNAVAILABLE" | "NEXT_DAY_OVERDUE" | "REQUIRED_IMAGE_MISSING" | "REQUIRED_IMAGE_GENERATION_FAILED" | "CONTENT_GENERATION_FAILED" | "AUTO_PUBLICATION_FAILED" | "ACTIVE_VERSION_INCONSISTENT" | "REQUIRED_IMAGE_DEGRADED" | "SAFE_FALLBACK_EXHAUSTED";
         /**
-         * @description 可选图状态永远不阻止准备、排期、发布或日期健康。
+         * @description 第三套状态不阻止已有安全内容展示，但未齐三套进入运营待办。
          * @enum {string}
          */
         OptionalImageStatus: "not_requested" | "pending" | "ready" | "failed" | "omitted";
@@ -1307,12 +2545,42 @@ export interface components {
             /** @description 有原图或同快照安全降级素材的必备槽位数量。 */
             deliverySafeCount: number;
         };
+        /** @description 已存在的未生效编辑记录，不创建草稿、不预留图片、不续订编辑占用；终态 applied/abandoned 不返回。 */
+        AdminPendingCorrection: {
+            /** @description 编辑草稿自己的大吉色，与展示版本分开。 */
+            primaryColors?: components["schemas"]["ColorRef"][];
+            /** @description 订正为 open 且草稿尚未提交时可继续编辑；否则只能查看或处理生效状态。 */
+            canContinueEditing: boolean;
+            correctionId: components["schemas"]["OpaqueId"];
+            draftId: components["schemas"]["OpaqueId"];
+            correctionRevision: components["schemas"]["DayCorrectionRevision"];
+            draftRevision: components["schemas"]["DraftRevision"];
+            status: components["schemas"]["DayCorrectionStatus"] & ("open" | "applying" | "submitted");
+            colorBasis?: components["schemas"]["PublicColorBasis"];
+            updatedAt: components["schemas"]["ZonedDateTime"];
+        };
+        AdminOutfitProgress: {
+            /** @enum {string} */
+            source: "editing" | "draft" | "display" | "none";
+            /** @constant */
+            targetCount: 3;
+            /** @description 当前来源中已选中的不同原图数量，包含待检查素材；停用图不计。 */
+            selectedCount: number;
+            /** @description 已选图片中检查尚未通过的数量，不代表未配图；公开展示来源不提供检查事实时为 null。 */
+            pendingReviewCount: number | null;
+            missingSlots: components["schemas"]["DailyImageSlot"][];
+        };
         AdminDaySummary: {
+            outfitProgress?: components["schemas"]["AdminOutfitProgress"];
+            colorBasis?: components["schemas"]["PublicColorBasis"];
+            /** @description 同日期尚未生效的订正，独立于展示版本；缺省表示旧服务未提供该信息，null 表示当前无待处理订正。 */
+            pendingCorrection?: components["schemas"]["AdminPendingCorrection"] | null;
             fortuneDate: components["schemas"]["FortuneDate"];
             relation: components["schemas"]["AdminDayRelation"];
             effectiveFrom: components["schemas"]["ZonedDateTime"];
             effectiveTo: components["schemas"]["ZonedDateTime"];
             prepareBy: components["schemas"]["ZonedDateTime"];
+            /** @description 原始历法五行；展示版本的配色依据由 colorBasis 提供，不能用未生效订正替代。 */
             dayElement: components["schemas"]["ElementCode"];
             /** @enum {string} */
             dayElementLabel: "木" | "火" | "土" | "金" | "水";
@@ -1397,10 +2665,26 @@ export interface components {
             readonlySelectionKeys: string[];
             concurrency: components["schemas"]["AdminDayConcurrency"];
         };
+        /**
+         * @description 以内容 fortuneDate 为准的日历展示。ganzhiYear/ganzhiMonth 为服务端派生的只读展示值，
+         *     新服务成对提供；允许旧快照或旧响应省略二者。年以立春日期切换，月以节令日期切换，
+         *     使用固定 lunar-javascript 1.7.7 的日期级口径，不根据请求时辰变化。
+         *     日干支、23:00 命理日和五档算法保持既有规则。
+         */
         CalendarInfo: {
             weekdayText: string;
             lunarDateText: string;
             ganzhiDay: string;
+            /**
+             * @description 年干支，不带“年”；按所选日期的立春日期边界派生。
+             * @example 丙午
+             */
+            readonly ganzhiYear?: string;
+            /**
+             * @description 月干支，不带“月”；按所选日期的节令日期边界派生。
+             * @example 丙申
+             */
+            readonly ganzhiMonth?: string;
             /** @enum {string} */
             branch: "子" | "丑" | "寅" | "卯" | "辰" | "巳" | "午" | "未" | "申" | "酉" | "戌" | "亥";
             dayElement: components["schemas"]["ElementCode"];
@@ -1447,6 +2731,12 @@ export interface components {
             code: string;
             label: string;
         };
+        /** @enum {string} */
+        ProductionChannelAudienceCode: "adult_women" | "adult_men";
+        /** @description 管理员明确选择的女装或男装生产频道；不根据账号资料推断。 */
+        ProductionChannelAudience: components["schemas"]["Audience"] & {
+            code?: components["schemas"]["ProductionChannelAudienceCode"];
+        };
         OutfitSlot: {
             /** @enum {string} */
             role: "primary" | "secondary" | "accent";
@@ -1468,9 +2758,14 @@ export interface components {
             lookIds: components["schemas"]["OpaqueId"][];
             disclaimer: string;
         };
+        /**
+         * @description thumbnail 为宽320px等比图，display 为宽768px等比图；不放大、不裁切，格式JPEG。
+         * @enum {string}
+         */
+        PublicImageVariant: "thumbnail" | "display";
         PublicImageAsset: {
             assetId: components["schemas"]["OpaqueId"];
-            /** Format: uri */
+            /** @description HTTP(S)完整地址或站内图片交付路径；不接受协议相对地址和其他协议。 */
             url: string;
             width: number;
             height: number;
@@ -1526,14 +2821,16 @@ export interface components {
             posterTemplateVersion: string;
         };
         DailyContent: {
+            colorBasis?: components["schemas"]["PublicColorBasis"];
             fortuneDate: components["schemas"]["FortuneDate"];
+            audience?: components["schemas"]["UserAudience"];
             effectiveFrom: components["schemas"]["ZonedDateTime"];
             effectiveTo: components["schemas"]["ZonedDateTime"];
             calendar: components["schemas"]["CalendarInfo"];
             tiers: components["schemas"]["Tier"][];
             balanceSuggestion: components["schemas"]["BalanceSuggestion"];
             outfitFormulas: components["schemas"]["OutfitFormula"][];
-            /** @description 恰好两项 `requiredForPublish=true`，第三项如果存在必须为可选。 */
+            /** @description 频道投影可为空或包含1至3套；完整频道目标仍为三套，旧兼容投影沿用原槽位语义。 */
             looks: components["schemas"]["PublicLook"][];
             basis: components["schemas"]["Basis"];
             share: components["schemas"]["ShareContent"];
@@ -1562,6 +2859,11 @@ export interface components {
             look: components["schemas"]["PublicLook"];
         };
         CreatePosterJobRequest: {
+            /**
+             * @description 穿搭频道，省略保持旧兼容投影；不复用其他频道的海报或二维码。
+             * @enum {string}
+             */
+            audience?: "women" | "men";
             fortuneDate: components["schemas"]["FortuneDate"];
             expectedContentVersion: components["schemas"]["ContentVersion"];
             channelId: string;
@@ -1573,6 +2875,11 @@ export interface components {
             landingUrl: string;
         };
         PosterJob: {
+            /**
+             * @description 穿搭频道，省略保持旧兼容投影；不复用其他频道的海报或二维码。
+             * @enum {string}
+             */
+            audience?: "women" | "men";
             jobId: components["schemas"]["OpaqueId"];
             /** @enum {string} */
             status: "processing" | "ready" | "failed" | "version_changed";
@@ -1625,6 +2932,20 @@ export interface components {
             createdAt: components["schemas"]["ZonedDateTime"];
             updatedAt: components["schemas"]["ZonedDateTime"];
             modules: components["schemas"]["DraftModules"];
+            preview?: components["schemas"]["AdminDraftPreview"];
+        };
+        /**
+         * @description 由服务端从当前草稿快照生成的认证预览。draftId、draftRevision 必须与所在工作副本相同；
+         *     上下文是目标日期的预览上下文，不是浏览器设备时间或当前公开访问的请求上下文。
+         *     content 为 null 表示该快照尚不能形成完整预览；非空内容的日期必须与所在工作副本一致。
+         *     仅用于后台展示，不参与发布授权。页面不得把它作为公开版本发送到分享或公开内容接口。
+         */
+        AdminDraftPreview: {
+            draftId: components["schemas"]["OpaqueId"];
+            draftRevision: components["schemas"]["DraftRevision"];
+            content: components["schemas"]["DailyContent"] | null;
+            requestContext: components["schemas"]["RequestContext"];
+            publicContentContext: components["schemas"]["PublicContentContext"];
         };
         SetTierExplanationCommand: {
             /**
@@ -1776,6 +3097,8 @@ export interface components {
             copyEnabled: true;
         };
         SelectDraftImageAssetRequest: {
+            /** @description 频道化选择所属人群；旧请求可省略。 */
+            audience?: components["schemas"]["Audience"];
             imageSlot: components["schemas"]["DailyImageSlot"];
             reason: string;
         };
@@ -1785,11 +3108,15 @@ export interface components {
          */
         DailyImageSlot: "required_primary" | "required_alternative" | "optional";
         RequestImageSlotGenerationRequest: {
+            /** @description 仅重试此频道的指定槽位；省略时保留旧 legacy 槽位行为。 */
+            audience?: components["schemas"]["ProductionChannelAudience"];
             reason: string;
         };
         /** @enum {string} */
         DailyImageSlotProductionStatus: "not_requested" | "pending" | "ready" | "failed";
         RequiredPrimaryImageSlotProduction: {
+            /** @description 频道化生产槽位所属人群；旧单频道生产状态可省略。 */
+            audience?: components["schemas"]["Audience"];
             /** @constant */
             imageSlot: "required_primary";
             /** @enum {string} */
@@ -1803,6 +3130,8 @@ export interface components {
             canRetry: boolean;
         };
         RequiredAlternativeImageSlotProduction: {
+            /** @description 频道化生产槽位所属人群；旧单频道生产状态可省略。 */
+            audience?: components["schemas"]["Audience"];
             /** @constant */
             imageSlot: "required_alternative";
             /** @enum {string} */
@@ -1816,6 +3145,8 @@ export interface components {
             canRetry: boolean;
         };
         OptionalImageSlotProduction: {
+            /** @description 频道化生产槽位所属人群；旧单频道生产状态可省略。 */
+            audience?: components["schemas"]["Audience"];
             /** @constant */
             imageSlot: "optional";
             status: components["schemas"]["DailyImageSlotProductionStatus"];
@@ -1827,7 +3158,49 @@ export interface components {
             nextAttemptAt: components["schemas"]["ZonedDateTime"] | null;
             canRetry: boolean;
         };
+        SetManualDayColorBasisRequest: {
+            /** @constant */
+            mode: "manual";
+            element: components["schemas"]["ElementCode"];
+            reason: string;
+        };
+        RestoreAutomaticDayColorBasisRequest: {
+            /** @constant */
+            mode: "automatic";
+            reason: string;
+        };
+        SetDayColorBasisRequest: components["schemas"]["SetManualDayColorBasisRequest"] | components["schemas"]["RestoreAutomaticDayColorBasisRequest"];
+        /** @enum {string} */
+        DayColorBasisMode: "automatic" | "manual";
+        /** @description 服务端生成的本日配色决定，属于草稿与不可变版本快照；通用模块编辑不得创建、修改或删除它。 */
+        DayColorBasisDecision: {
+            decisionId: components["schemas"]["OpaqueId"];
+            fortuneDate: components["schemas"]["FortuneDate"];
+            mode: components["schemas"]["DayColorBasisMode"];
+            element: components["schemas"]["ElementCode"];
+            originalElement: components["schemas"]["ElementCode"];
+            actorId: components["schemas"]["OpaqueId"];
+            reason: string;
+            changedAt: components["schemas"]["ZonedDateTime"];
+        };
+        /** @description 当日配色使用的依据；calendar.dayElement 始终表示原始历法结果。缺省表示沿用自动依据，不向公开端返回操作者、原因或决定编号。 */
+        PublicColorBasis: {
+            mode: components["schemas"]["DayColorBasisMode"];
+            element: components["schemas"]["ElementCode"];
+            /** @enum {string} */
+            elementLabel: "木" | "火" | "土" | "金" | "水";
+        };
+        DayColorBasisChangeResult: {
+            correctionId: components["schemas"]["OpaqueId"];
+            draftId: components["schemas"]["OpaqueId"];
+            fortuneDate: components["schemas"]["FortuneDate"];
+            correctionRevision: components["schemas"]["DayCorrectionRevision"];
+            draftRevision: components["schemas"]["DraftRevision"];
+            decision: components["schemas"]["DayColorBasisDecision"];
+            invalidatedImageSlots: components["schemas"]["DailyImageSlot"][];
+        };
         CalendarAlgorithmModule: {
+            colorBasis?: components["schemas"]["DayColorBasisDecision"];
             calendar: components["schemas"]["CalendarInfo"];
             tiers: components["schemas"]["Tier"][];
             calendarDataVersion: string;
@@ -1899,7 +3272,7 @@ export interface components {
          */
         AdminImageAsset: {
             assetId: components["schemas"]["OpaqueId"];
-            /** @description 上传完成前可为空；公开响应只返回已经审核通过的不可变 URL。 */
+            /** @description 可为空；无独立存储URL的素材在合法发布引用后通过既有公开图片接口交付。此字段非空不替代检查或发布授权。 */
             fileUrl: string | null;
             width: number;
             height: number;
@@ -1942,6 +3315,11 @@ export interface components {
             file: string;
             /** @description 必填。明确把本次人工上传候选选入对应槽位。 */
             imageSlot: components["schemas"]["DailyImageSlot"];
+            /**
+             * @description 可选的图片频道；省略时沿用旧版单频道素材。
+             * @enum {string}
+             */
+            audience?: "women" | "men" | "all" | "adult_women" | "adult_men" | "adult_unisex" | "adult_general";
             /** @description 在线路中序列化为没有 filename 的普通 multipart 字段；字段值为 UTF-8 JSON 文本。 */
             metadata: components["schemas"]["ImageAssetUploadMetadata"];
         };
@@ -2003,7 +3381,7 @@ export interface components {
             recordedAt: components["schemas"]["ZonedDateTime"];
         };
         VisualAndRightsModule: {
-            /** @description 恰有两个必备槽位和最多一个可选槽位；lookId、sortOrder 与 coverAssetId 分别唯一。 */
+            /** @description 2至3套，必须有required_primary，另外可为required_alternative或optional；每个槽位最多一套，lookId、sortOrder和coverAssetId唯一。缺混色备选时主方案与第三套可先展示，保留1/3顺序。 */
             looks: components["schemas"]["LookDraft"][];
             assets: components["schemas"]["AdminImageAsset"][];
             rightsRecords: components["schemas"]["RightsRecord"][];
@@ -2015,6 +3393,8 @@ export interface components {
             draftRevision: components["schemas"]["DraftRevision"];
             /** @description 候选在当前草稿中的目标槽位；旧历史候选可为空，服务端不得按上传顺序猜测。 */
             imageSlot: components["schemas"]["DailyImageSlot"] | null;
+            /** @description 频道化候选所属人群；旧历史候选可省略。 */
+            audience?: components["schemas"]["Audience"];
             /** @description 仅当该候选是其 imageSlot 当前显式选择时为 true；未分槽候选恒为 false。 */
             selectedForSlot: boolean;
             asset: components["schemas"]["AdminImageAsset"];
@@ -2030,6 +3410,8 @@ export interface components {
         DraftImageCandidate: {
             /** @description 候选在当前草稿中的目标槽位；旧历史候选可为空，服务端不得按上传顺序猜测。 */
             imageSlot: components["schemas"]["DailyImageSlot"] | null;
+            /** @description 频道化候选所属人群；旧历史候选可省略。 */
+            audience?: components["schemas"]["Audience"];
             /** @description 仅当该候选是其 imageSlot 当前显式选择时为 true；同槽其他历史候选为 false。 */
             selectedForSlot: boolean;
             asset: components["schemas"]["AdminImageAsset"];
@@ -2056,6 +3438,8 @@ export interface components {
         ImageSetSlotDelivery: {
             /** @enum {string} */
             imageSlot: "required_primary" | "required_alternative" | "optional";
+            /** @description 频道化图片槽位所属人群；旧快照可省略，省略时按旧单频道规则读取。 */
+            audience?: components["schemas"]["Audience"];
             lookId: components["schemas"]["OpaqueId"];
             coverAssetId: components["schemas"]["OpaqueId"];
             detailAssetIds: components["schemas"]["OpaqueId"][];
@@ -2101,18 +3485,21 @@ export interface components {
             withdrawnAt: components["schemas"]["ZonedDateTime"];
             auditEventId: components["schemas"]["OpaqueId"];
         };
+        /** @description 至少主方案及另一个不同槽位；混色备选缺失时允许主方案与第三套，原槽位和回退引用不改写。 */
         AdminDailyImageSet: {
             fortuneDate: components["schemas"]["FortuneDate"];
             contentVersion: components["schemas"]["ContentVersion"];
             lifecycleRevision: components["schemas"]["LifecycleRevision"];
-            /** @description 恰有一个 required_primary、一个 required_alternative，optional 最多一个；只计封面槽位，lookId 与 coverAssetId 分别唯一。 */
+            /** @description 旧快照为2至3个无 audience 槽位；频道化快照按每个 audience 分组，各有2至3个槽位，频道内 coverage、lookId 与 coverAssetId 唯一。 */
             slots: components["schemas"]["ImageSetSlotDelivery"][];
             /** @description assetId 必须唯一，并覆盖槽位、交付投影与下线事件的所有素材引用。 */
             assets: components["schemas"]["AdminImageAsset"][];
             /**
              * @description 当前 assets 涉及的全局下线事实；旧版本读取时也必须应用其他版本已确认的同一素材下线。
-             *     每个 assetId 只返回最早的有效事件，withdrawalEventId、auditEventId 与 assetId 各自唯一，
-             *     且事件 assetId 必须属于同一 assets。
+             *     按不可变文件 sha256 应用停用，所有同文件别名同时失去交付资格。
+             *     同一文件只返回最早的有效事件，assetId 映射为本 assets 内的一个代表编号；
+             *     withdrawalEventId、auditEventId 保留原始记录编号，各自唯一，不为别名伪造事件。
+             *     事件 assetId 必须属于同一 assets；交付判断同时排除与它 sha256 相同的全部素材。
              */
             withdrawalEvents: components["schemas"]["ImageAssetWithdrawalEvent"][];
         };
@@ -2135,11 +3522,31 @@ export interface components {
             templateId: components["schemas"]["OpaqueId"];
             sampleAssetId: components["schemas"]["OpaqueId"];
         };
+        /** @description 仅用于等待图片候选的频道草稿空壳，不声明已有图片。三个数组必须全空；冻结须先由已选择候选补齐，发布前检查不允许该空壳通过。完整 VisualAndRightsModule 的门槛保持不变。 */
+        PendingChannelVisualAndRightsModule: {
+            /** @constant */
+            assetManifestVersion: "pending-channel-selection-v1";
+            assets: components["schemas"]["AdminImageAsset"][];
+            looks: components["schemas"]["LookDraft"][];
+            rightsRecords: components["schemas"]["RightsRecord"][];
+        };
+        /**
+         * @description 同一内容版本内的人群频道事实。每个频道独立保存三套以内的方案、配方和图片引用，
+         *     但共享日期、历法、五档、有效期和内容版本。频道代码使用公共 Audience，不使用用户偏好
+         *     的 women/men/all 作为持久化事实。
+         */
+        AudienceChannelModules: {
+            audience: components["schemas"]["Audience"];
+            copy_and_formula: components["schemas"]["CopyAndFormulaModule"];
+            visual_and_rights: components["schemas"]["VisualAndRightsModule"] | components["schemas"]["PendingChannelVisualAndRightsModule"];
+        };
         DraftModules: {
             calendar_algorithm: components["schemas"]["CalendarAlgorithmModule"] | null;
             copy_and_formula: components["schemas"]["CopyAndFormulaModule"] | null;
             visual_and_rights: components["schemas"]["VisualAndRightsModule"] | null;
             poster_consistency: components["schemas"]["PosterConsistencyModule"] | null;
+            /** @description 男女频道及兼容中性频道的独立内容模块；旧快照省略此字段时按原单频道读取。 */
+            audience_channels?: components["schemas"]["AudienceChannelModules"][];
         };
         ContentDraft: {
             draftId: components["schemas"]["OpaqueId"];
@@ -2168,34 +3575,37 @@ export interface components {
             copyFromContentVersion: components["schemas"]["NullableContentVersion"];
         };
         GenerateDailyContentRequest: {
+            /** @description 仅为管理员明确选择的频道准备任务；同一 code 不得重复。省略时保留旧单频道行为，不自动启用双频道。 */
+            audiences?: components["schemas"]["ProductionChannelAudience"][];
             fortuneDate: components["schemas"]["FortuneDate"];
         };
         /** @enum {string} */
         DailyContentProductionStatus: "generating" | "awaiting_review" | "failed";
         DailyContentProduction: {
+            /**
+             * @description 图片准备方式；省略兼容历史自动生图。图库模式不创建生图任务，ready 表示所选图库素材已就绪，generation 计数保持零。
+             * @enum {string}
+             */
+            imagePreparationMode?: "automatic_generation" | "library_reuse";
             fortuneDate: components["schemas"]["FortuneDate"];
             draftId: components["schemas"]["OpaqueId"];
             draftRevision: components["schemas"]["DraftRevision"];
             status: components["schemas"]["DailyContentProductionStatus"];
-            /** @description 固定且唯一地按 required_primary、required_alternative、optional 返回逐槽当前 generation 状态。 */
-            imageSlots: [
-                components["schemas"]["RequiredPrimaryImageSlotProduction"],
-                components["schemas"]["RequiredAlternativeImageSlotProduction"],
-                components["schemas"]["OptionalImageSlotProduction"]
-            ];
-            /** @description 仅表示两个必备槽位的当前 generation 均已完成；不表示图片已人工检查或已具备公开交付资格，optional 不参与计算。 */
+            /** @description 旧状态为无 audience 的三槽数组；频道化状态按 audience 分组，每组固定 required_primary、required_alternative、optional 三槽，最多两组。 */
+            imageSlots: (components["schemas"]["RequiredPrimaryImageSlotProduction"] | components["schemas"]["RequiredAlternativeImageSlotProduction"] | components["schemas"]["OptionalImageSlotProduction"])[];
+            /** @description 表示每个频道的两个必备槽位当前 generation 均已完成；不表示图片已人工检查或已具备公开交付资格，optional 不参与计算。 */
             requiredGenerationComplete: boolean;
-            /** @description 两个必备槽位均已有显式选择的候选，可用于冻结发布；人工上传或选择可以在自动 generation 失败后恢复该状态。 */
+            /** @description 每个频道的两个必备槽位均已有显式选择的候选，可用于冻结发布；人工上传或选择可以在自动 generation 失败后恢复该状态。 */
             requiredImagesReady: boolean;
             optionalImageStatus: components["schemas"]["DailyImageSlotProductionStatus"];
             /**
              * @deprecated
-             * @description 两个必备槽位当前 generation 中已完成的数量；optional 单独读取 optionalImageStatus。
+             * @description 所有频道必备槽位当前 generation 中已完成的数量；旧单频道最大为2，optional 单独读取 optionalImageStatus。
              */
             completedImageSlots: number;
             /**
              * @deprecated
-             * @description 两个必备槽位当前 generation 中待处理的数量；failed 与 optional 均不计入。
+             * @description 所有频道必备槽位当前 generation 中待处理的数量；旧单频道最大为2，failed 与 optional 均不计入。
              */
             pendingImageSlots: number;
             lastError: string | null;
@@ -2320,8 +3730,29 @@ export interface components {
             items: components["schemas"]["AuditEvent"][];
             nextCursor: string | null;
         };
+        WechatLoginRequest: {
+            /** @description wx.login返回的一次性code，不接受客户端身份字段。 */
+            code: string;
+        };
+        WechatUser: {
+            id: components["schemas"]["OpaqueId"];
+        };
+        WechatSession: {
+            /** Format: date-time */
+            expiresAt: string;
+            user: components["schemas"]["WechatUser"];
+        };
+        WechatLoginResponse: {
+            /** @description 只在创建会话时返回，客户端妥善保存，禁止进入日志或URL。 */
+            accessToken: string;
+            /** @enum {string} */
+            tokenType: "Bearer";
+            /** Format: date-time */
+            expiresAt: string;
+            user: components["schemas"]["WechatUser"];
+        };
         /** @enum {string} */
-        ErrorCode: "INVALID_ARGUMENT" | "INVALID_FORTUNE_DATE" | "AUTHENTICATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "CSRF_VALIDATION_FAILED" | "RESOURCE_NOT_FOUND" | "CONTENT_NOT_FOUND" | "LOOK_NOT_FOUND" | "CONTENT_VERSION_CHANGED" | "ACTIVE_CONTENT_VERSION_CHANGED" | "ALGORITHM_FIELD_READ_ONLY" | "DAY_CORRECTION_PAST_DATE" | "DAY_CORRECTION_RELEASE_UNAVAILABLE" | "IDEMPOTENCY_KEY_REUSED" | "EMERGENCY_CONTROL_CONFLICT" | "INVALID_STATE_TRANSITION" | "VERSION_WITHDRAWN" | "HISTORICAL_CONTENT_EXPIRED" | "REVISION_MISMATCH" | "REQUIRED_REVIEW_MISSING" | "MASTER_REVIEW_EVIDENCE_MISSING" | "PUBLISH_PRECHECK_FAILED" | "IMAGE_FILE_INVALID" | "IMAGE_FILE_TOO_LARGE" | "IMAGE_MEDIA_TYPE_UNSUPPORTED" | "IMAGE_REVIEW_INCOMPLETE" | "IMAGE_SET_INVALID" | "IMAGE_WITHDRAWAL_BLOCKED" | "SCHEDULE_TIME_INVALID" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "CONTENT_NOT_READY" | "PUBLIC_ACCESS_STOPPED" | "POSTER_GENERATION_UNAVAILABLE" | "FEEDBACK_UNAVAILABLE" | "ANALYTICS_UNAVAILABLE" | "ADMIN_SERVICE_UNAVAILABLE";
+        ErrorCode: "INVALID_ARGUMENT" | "INVALID_FORTUNE_DATE" | "AUTHENTICATION_FAILED" | "FAVORITES_LIMIT_REACHED" | "WECHAT_AUTH_UNAVAILABLE" | "USER_ACCOUNT_RESTRICTED" | "USER_REVISION_CONFLICT" | "USER_OPERATION_CONFLICT" | "USER_PREFERENCE_UNAVAILABLE" | "USER_NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "CSRF_VALIDATION_FAILED" | "RESOURCE_NOT_FOUND" | "CONTENT_NOT_FOUND" | "LOOK_NOT_FOUND" | "CONTENT_VERSION_CHANGED" | "ACTIVE_CONTENT_VERSION_CHANGED" | "ALGORITHM_FIELD_READ_ONLY" | "DAY_CORRECTION_PAST_DATE" | "DAY_CORRECTION_RELEASE_UNAVAILABLE" | "IDEMPOTENCY_KEY_REUSED" | "EMERGENCY_CONTROL_CONFLICT" | "INVALID_STATE_TRANSITION" | "VERSION_WITHDRAWN" | "HISTORICAL_CONTENT_EXPIRED" | "REVISION_MISMATCH" | "REQUIRED_REVIEW_MISSING" | "MASTER_REVIEW_EVIDENCE_MISSING" | "PUBLISH_PRECHECK_FAILED" | "IMAGE_FILE_INVALID" | "IMAGE_FILE_TOO_LARGE" | "IMAGE_MEDIA_TYPE_UNSUPPORTED" | "IMAGE_REVIEW_INCOMPLETE" | "IMAGE_SET_INVALID" | "IMAGE_WITHDRAWAL_BLOCKED" | "SCHEDULE_TIME_INVALID" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "CONTENT_NOT_READY" | "PUBLIC_ACCESS_STOPPED" | "POSTER_GENERATION_UNAVAILABLE" | "FEEDBACK_UNAVAILABLE" | "ANALYTICS_UNAVAILABLE" | "ADMIN_SERVICE_UNAVAILABLE" | "OUTFIT_NOT_ELIGIBLE";
         Error: {
             code: components["schemas"]["ErrorCode"];
             message: string;
@@ -2336,6 +3767,17 @@ export interface components {
         };
     };
     responses: {
+        /** @description OUTFIT_NOT_ELIGIBLE：方案、素材或目标槽位不符合硬条件；或轮换冲突且未允许放宽。details.reasons 使用 OutfitEligibilityReason，reasons 中 recently_used、future_reserved 仅代表软偏好。 */
+        OutfitNotEligible: {
+            headers: {
+                "X-Request-Id": components["headers"]["XRequestId"];
+                "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
         /** @description 请求字段或格式无效 */
         InvalidArgument: {
             headers: {
@@ -2715,6 +4157,13 @@ export interface components {
         };
     };
     parameters: {
+        /** @description 明确读取已存在的女装或男装频道；仅旧无频道草稿可省略，频道草稿省略不猜默认。 */
+        OutfitSelectionAudience: components["schemas"]["ProductionChannelAudienceCode"];
+        OutfitTemplateId: components["schemas"]["OpaqueId"];
+        OutfitPlanVersion: components["schemas"]["OpaqueId"];
+        /** @description 服务端签发的不透明 keyset 游标，绑定规范化筛选条件与稳定排序；不可解析或跨筛选复用。错误游标返回 INVALID_ARGUMENT。 */
+        OutfitLibraryCursor: string;
+        OutfitLibraryLimit: number;
         FortuneDate: components["schemas"]["FortuneDate"];
         FortuneDateQuery: components["schemas"]["FortuneDate"];
         FortuneDateQueryOptional: components["schemas"]["FortuneDate"];
@@ -2728,6 +4177,8 @@ export interface components {
         ModuleCode: components["schemas"]["ModuleCode"];
         ExpectedContentVersionOptional: components["schemas"]["ContentVersion"];
         ExpectedContentVersionRequired: components["schemas"]["ContentVersion"];
+        /** @description 仅改变穿搭频道投影，不改变日期、五行、五档或内容版本；省略时保持旧兼容投影。 */
+        AudienceOptional: components["schemas"]["UserAudience"];
         /**
          * @description 草稿写操作使用响应中的草稿 ETag；生命周期写操作使用内容版本 ETag；
          *     全局紧急控制使用公开内容开关 ETag。调用方必须原样回传，不能自行拼接。
@@ -2743,6 +4194,8 @@ export interface components {
     };
     requestBodies: never;
     headers: {
+        /** @description 绑定对象标识和当前修订的不透明强 ETag。客户端原样回传，不根据 revision 拼接；首次图库分类也必须回传读取所得 ETag。 */
+        OutfitLibraryETag: string;
         /**
          * @description 服务端观察到该响应的时间，采用 HTTP `Date` 格式。网页以此校准 18:00 公开切换，
          *     不得用设备时钟自行推进 `servedFortuneDate`。
@@ -2784,9 +4237,1868 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getToday: {
+    getMiniProgramPoster: {
+        parameters: {
+            query?: {
+                /** @description 明确请求女装或男装频道；省略保留旧兼容内容。 */
+                audience?: "women" | "men";
+            };
+            header?: never;
+            path: {
+                fortuneDate: string;
+                contentVersion: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已就绪的960×1280 PNG，包含真实小程序码 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description 未就绪、无可读内容、未开放、过期或版本已改变 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 海报服务暂不可用或公共紧急停止 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    resolveMiniProgramPosterEntry: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                scene: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 所选日期的当前安全内容及版本匹配结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MiniProgramPosterLandingResponse"];
+                };
+            };
+            /** @description 非法scene、日期未开放、撤回、过期或无安全内容 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 内容暂不可用或公共紧急停止 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getShareCover: {
+        parameters: {
+            query?: {
+                /** @description 明确请求女装或男装频道；省略保留旧兼容内容。 */
+                audience?: "women" | "men";
+            };
+            header?: never;
+            path: {
+                fortuneDate: string;
+                contentVersion: string;
+                format: components["schemas"]["ShareCoverFormat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 好友1000×800或朋友圈1000×1000 PNG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description 无可用封面、非法参数、未开放、过期、版本已替换或撤回 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 服务暂不可用或公共紧急停止 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getUserProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfileResponse"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateUserProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfileResponse"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getUserPoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPoints"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createUserPointEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPointEventCreate"];
+            };
+        };
+        responses: {
+            /** @description 已处理（重复或达到上限时awarded为0） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPointAward"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    requestUserAccountAction: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfileResponse"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getUserRecommendations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fortuneDate: components["schemas"]["FortuneDate"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRecommendation"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listUserFeedback: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserFeedbackList"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createUserFeedback: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserFeedbackCreate"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserFeedback"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listAdminUsers: {
+        parameters: {
+            query?: {
+                offset?: number;
+                q?: string;
+                status?: components["schemas"]["UserAccountStatus"];
+                audience?: components["schemas"]["UserAudience"];
+                deletionRequested?: "true";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserList"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getAdminUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getAdminUserFavorites: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitFavoriteList"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getAdminUserRecommendations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+                fortuneDate: components["schemas"]["FortuneDate"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRecommendation"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    applyAdminUserAction: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+            };
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserAction"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listAdminUserFeedback: {
+        parameters: {
+            query?: {
+                offset?: number;
+                userId?: string;
+                status?: "received" | "in_progress" | "resolved";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserFeedbackList"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateAdminUserFeedback: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+            };
+            path: {
+                feedbackId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserFeedbackUpdate"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserFeedback"];
+                };
+            };
+            /** @description 字段无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求来源或CSRF不合法 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 用户、反馈或相关资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 修订、账号状态或重复请求冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 操作频繁，请按Retry-After稍后重试 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listOutfitFavorites: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功；始终no-store */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitFavoriteList"];
+                };
+            };
+            /** @description 参数无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 穿搭不可用 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 版本已改变或收藏已达100条 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求过于频繁 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用或公开内容已停止 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getOutfitFavoriteState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fortuneDate: components["schemas"]["FortuneDate"];
+                lookId: components["schemas"]["OpaqueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功；始终no-store */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitFavoriteState"];
+                };
+            };
+            /** @description 参数无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 穿搭不可用 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 版本已改变或收藏已达100条 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求过于频繁 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用或公开内容已停止 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    saveOutfitFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fortuneDate: components["schemas"]["FortuneDate"];
+                lookId: components["schemas"]["OpaqueId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOutfitFavorite"];
+            };
+        };
+        responses: {
+            /** @description 成功；始终no-store */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitFavoriteState"];
+                };
+            };
+            /** @description 参数无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 穿搭不可用 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 版本已改变或收藏已达100条 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求过于频繁 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用或公开内容已停止 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    deleteOutfitFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fortuneDate: components["schemas"]["FortuneDate"];
+                lookId: components["schemas"]["OpaqueId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已取消，无正文 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 参数无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 穿搭不可用 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 版本已改变或收藏已达100条 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求过于频繁 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务不可用或公开内容已停止 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createWechatSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WechatLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description 微信登录成功 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WechatLoginResponse"];
+                };
+            };
+            /** @description INVALID_ARGUMENT：请求格式不正确 */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description AUTHENTICATION_FAILED：code无效、过期或已经使用 */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED：请求过于频繁 */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description WECHAT_AUTH_UNAVAILABLE：微信配置、上游或数据库暂不可用 */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getWechatSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 用户会话有效 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WechatSession"];
+                };
+            };
+            /** @description UNAUTHENTICATED：token缺失、无效、过期或已撤销 */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED：认证请求过于频繁 */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description WECHAT_AUTH_UNAVAILABLE：会话服务暂不可用 */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    deleteWechatSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 当前会话已撤销或已不存在 */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED：token缺失或格式无效 */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED：认证请求过于频繁 */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description WECHAT_AUTH_UNAVAILABLE：会话服务暂不可用 */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getToday: {
+        parameters: {
+            query?: {
+                /** @description 仅改变穿搭频道投影，不改变日期、五行、五档或内容版本；省略时保持旧兼容投影。 */
+                audience?: components["parameters"]["AudienceOptional"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2824,7 +6136,9 @@ export interface operations {
     };
     getPublicImageAsset: {
         parameters: {
-            query?: never;
+            query?: {
+                variant?: components["schemas"]["PublicImageVariant"];
+            };
             header?: never;
             path: {
                 assetId: components["schemas"]["OpaqueId"];
@@ -2846,6 +6160,7 @@ export interface operations {
                     "image/png": string;
                 };
             };
+            400: components["responses"]["InvalidArgument"];
             /** @description 图片不存在 */
             404: {
                 headers: {
@@ -2856,10 +6171,39 @@ export interface operations {
             503: components["responses"]["PublicContentUnavailable"];
         };
     };
+    getPublicCalendarSummary: {
+        parameters: {
+            query: {
+                startDate: components["schemas"]["FortuneDate"];
+                endDate: components["schemas"]["FortuneDate"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 完整连续日期摘要，不含穿搭正文或图片 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["DynamicCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCalendarSummary"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            503: components["responses"]["PublicContentUnavailable"];
+        };
+    };
     getDailyContent: {
         parameters: {
             query?: {
                 expectedContentVersion?: components["parameters"]["ExpectedContentVersionOptional"];
+                /** @description 仅改变穿搭频道投影，不改变日期、五行、五档或内容版本；省略时保持旧兼容投影。 */
+                audience?: components["parameters"]["AudienceOptional"];
             };
             header?: never;
             path: {
@@ -2892,6 +6236,8 @@ export interface operations {
         parameters: {
             query: {
                 expectedContentVersion: components["parameters"]["ExpectedContentVersionRequired"];
+                /** @description 仅改变穿搭频道投影，不改变日期、五行、五档或内容版本；省略时保持旧兼容投影。 */
+                audience?: components["parameters"]["AudienceOptional"];
             };
             header?: never;
             path: {
@@ -2955,6 +6301,7 @@ export interface operations {
                     "application/json": components["schemas"]["PosterJob"];
                 };
             };
+            404: components["responses"]["ContentNotFound"];
             /** @description 内容版本已变化或幂等键被用于另一请求 */
             409: {
                 headers: {
@@ -4484,6 +7831,55 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    setDayColorBasis: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description 草稿写操作使用响应中的草稿 ETag；生命周期写操作使用内容版本 ETag；
+                 *     全局紧急控制使用公开内容开关 ETag。调用方必须原样回传，不能自行拼接。
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+            };
+            path: {
+                correctionId: components["parameters"]["CorrectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDayColorBasisRequest"];
+            };
+        };
+        responses: {
+            /** @description 本日配色依据与相关编辑状态已保存；读取工作副本取得同一修订的完整预览 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["DayCorrectionETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayColorBasisChangeResult"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfValidationFailed"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["RevisionMismatch"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     applyDayCorrection: {
         parameters: {
             query?: never;
@@ -4512,7 +7908,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 已立即替换或已安排在固定 18:00 公开内容边界生效 */
+            /** @description 日期内容已保存生效；兼容旧请求的固定时间排期回执 */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["XRequestId"];
@@ -4835,6 +8231,812 @@ export interface operations {
             };
             400: components["responses"]["InvalidArgument"];
             401: components["responses"]["Unauthenticated"];
+        };
+    };
+    listOutfitTemplates: {
+        parameters: {
+            query?: {
+                /** @description 服务端签发的不透明 keyset 游标，绑定规范化筛选条件与稳定排序；不可解析或跨筛选复用。错误游标返回 INVALID_ARGUMENT。 */
+                cursor?: components["parameters"]["OutfitLibraryCursor"];
+                limit?: components["parameters"]["OutfitLibraryLimit"];
+                month?: number;
+                scenario?: components["schemas"]["OutfitLibraryCode"];
+                theme?: components["schemas"]["OutfitLibraryCode"];
+                enabled?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 读取结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitTemplatePage"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    createOutfitTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOutfitTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description 操作结果 */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["OutfitLibraryETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitTemplate"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfValidationFailed"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["OutfitNotEligible"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    getOutfitTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["OutfitTemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 读取结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["OutfitLibraryETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitTemplate"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ResourceNotFound"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    saveOutfitTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+                /**
+                 * @description 草稿写操作使用响应中的草稿 ETag；生命周期写操作使用内容版本 ETag；
+                 *     全局紧急控制使用公开内容开关 ETag。调用方必须原样回传，不能自行拼接。
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                templateId: components["parameters"]["OutfitTemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOutfitTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description 操作结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["OutfitLibraryETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitTemplate"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfValidationFailed"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["RevisionMismatch"];
+            422: components["responses"]["OutfitNotEligible"];
+            428: components["responses"]["PreconditionRequired"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    freezeOutfitTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+                /**
+                 * @description 草稿写操作使用响应中的草稿 ETag；生命周期写操作使用内容版本 ETag；
+                 *     全局紧急控制使用公开内容开关 ETag。调用方必须原样回传，不能自行拼接。
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                templateId: components["parameters"]["OutfitTemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreezeOutfitTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description 操作结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["OutfitLibraryETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitTemplate"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfValidationFailed"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["RevisionMismatch"];
+            422: components["responses"]["OutfitNotEligible"];
+            428: components["responses"]["PreconditionRequired"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    setOutfitTemplateAvailability: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+                /**
+                 * @description 草稿写操作使用响应中的草稿 ETag；生命周期写操作使用内容版本 ETag；
+                 *     全局紧急控制使用公开内容开关 ETag。调用方必须原样回传，不能自行拼接。
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                templateId: components["parameters"]["OutfitTemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetOutfitTemplateAvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description 操作结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["OutfitLibraryETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitTemplate"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfValidationFailed"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["RevisionMismatch"];
+            422: components["responses"]["OutfitNotEligible"];
+            428: components["responses"]["PreconditionRequired"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    listOutfitPlans: {
+        parameters: {
+            query?: {
+                /** @description 服务端签发的不透明 keyset 游标，绑定规范化筛选条件与稳定排序；不可解析或跨筛选复用。错误游标返回 INVALID_ARGUMENT。 */
+                cursor?: components["parameters"]["OutfitLibraryCursor"];
+                limit?: components["parameters"]["OutfitLibraryLimit"];
+                month?: number;
+                scenario?: components["schemas"]["OutfitLibraryCode"];
+                theme?: components["schemas"]["OutfitLibraryCode"];
+                templateVersion?: components["schemas"]["OpaqueId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 读取结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitPlanPage"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    createOutfitPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOutfitPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description 操作结果 */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitPlan"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfValidationFailed"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["OutfitNotEligible"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    getOutfitPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planVersion: components["parameters"]["OutfitPlanVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 读取结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitPlan"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ResourceNotFound"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    listOutfitImages: {
+        parameters: {
+            query?: {
+                /** @description 服务端签发的不透明 keyset 游标，绑定规范化筛选条件与稳定排序；不可解析或跨筛选复用。错误游标返回 INVALID_ARGUMENT。 */
+                cursor?: components["parameters"]["OutfitLibraryCursor"];
+                limit?: components["parameters"]["OutfitLibraryLimit"];
+                /**
+                 * @description 目标日期采用的五行配色依据；传 ElementCode，不传中文色名。
+                 * @example metal
+                 */
+                dayElement?: components["schemas"]["ElementCode"];
+                /**
+                 * @description 预期封面用途；与日五行、月份和场景等条件组合检索。
+                 * @example required_alternative
+                 */
+                imageSlot?: components["schemas"]["DailyImageSlot"];
+                planVersion?: components["schemas"]["OpaqueId"];
+                colorCode?: components["schemas"]["OutfitLibraryCode"];
+                category?: components["schemas"]["OutfitGarmentCategory"];
+                eligible?: boolean;
+                month?: number;
+                scenario?: components["schemas"]["OutfitLibraryCode"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 读取结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitImageProfilePage"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    uploadOutfitImage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["OutfitImageUploadMultipartRequest"];
+            };
+        };
+        responses: {
+            /** @description 已定位原素材，保持原元数据与分类 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitImageUploadResult"];
+                };
+            };
+            /** @description 已独立入库，尚未选择任何日期 */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitImageUploadResult"];
+                };
+            };
+            /** @description 元数据或文件无效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 后台会话失效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description CSRF校验失败 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 幂等键异意重用 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 图片超过8MiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 不支持的图片格式 */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 存储服务暂时不可用，保留原请求标识重试 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getOutfitImageInspections: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 当前来源、检查与历史页 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["OutfitLibraryETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitImageInspectionHistory"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ResourceNotFound"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    appendOutfitImageInspection: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description 草稿写操作使用响应中的草稿 ETag；生命周期写操作使用内容版本 ETag；
+                 *     全局紧急控制使用公开内容开关 ETag。调用方必须原样回传，不能自行拼接。
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+            };
+            path: {
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutfitImageInspectionRequest"];
+            };
+        };
+        responses: {
+            /** @description 已追加检查或返回同一请求的原记录 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["OutfitLibraryETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitImageInspection"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfValidationFailed"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["RevisionMismatch"];
+            428: components["responses"]["PreconditionRequired"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    getOutfitImageProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 读取结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["OutfitLibraryETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitImageProfile"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ResourceNotFound"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    saveOutfitImageProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+                /**
+                 * @description 草稿写操作使用响应中的草稿 ETag；生命周期写操作使用内容版本 ETag；
+                 *     全局紧急控制使用公开内容开关 ETag。调用方必须原样回传，不能自行拼接。
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOutfitImageProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description 操作结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["OutfitLibraryETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutfitImageProfile"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfValidationFailed"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["RevisionMismatch"];
+            422: components["responses"]["OutfitNotEligible"];
+            428: components["responses"]["PreconditionRequired"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    listDailyOutfitUses: {
+        parameters: {
+            query?: {
+                /** @description 服务端签发的不透明 keyset 游标，绑定规范化筛选条件与稳定排序；不可解析或跨筛选复用。错误游标返回 INVALID_ARGUMENT。 */
+                cursor?: components["parameters"]["OutfitLibraryCursor"];
+                limit?: components["parameters"]["OutfitLibraryLimit"];
+                fortuneDate?: components["parameters"]["FortuneDateQueryOptional"];
+                assetId?: components["schemas"]["OpaqueId"];
+                planVersion?: components["schemas"]["OpaqueId"];
+                status?: components["schemas"]["DailyOutfitUseStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 读取结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyOutfitUsePage"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    getDayOutfitSelection: {
+        parameters: {
+            query?: {
+                /** @description 服务端签发的不透明 keyset 游标，绑定规范化筛选条件与稳定排序；不可解析或跨筛选复用。错误游标返回 INVALID_ARGUMENT。 */
+                cursor?: components["parameters"]["OutfitLibraryCursor"];
+                limit?: components["parameters"]["OutfitLibraryLimit"];
+                /** @description 明确读取已存在的女装或男装频道；仅旧无频道草稿可省略，频道草稿省略不猜默认。 */
+                audience?: components["parameters"]["OutfitSelectionAudience"];
+            };
+            header?: never;
+            path: {
+                correctionId: components["parameters"]["CorrectionId"];
+                imageSlot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 读取结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["DayCorrectionETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayOutfitSelection"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["AdminServiceUnavailable"];
+        };
+    };
+    selectDayOutfit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+                /**
+                 * @description 草稿写操作使用响应中的草稿 ETag；生命周期写操作使用内容版本 ETag；
+                 *     全局紧急控制使用公开内容开关 ETag。调用方必须原样回传，不能自行拼接。
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                correctionId: components["parameters"]["CorrectionId"];
+                imageSlot: components["parameters"]["ImageSlot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectDayOutfitRequest"];
+            };
+        };
+        responses: {
+            /** @description 操作结果 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["DayCorrectionETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayOutfitSelectionResult"];
+                };
+            };
+            /** @description 缺图生成已排队；尚未替换公开版本 */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["DayCorrectionETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayOutfitSelectionResult"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfValidationFailed"];
+            404: components["responses"]["ResourceNotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["RevisionMismatch"];
+            422: components["responses"]["OutfitNotEligible"];
+            428: components["responses"]["PreconditionRequired"];
+            503: components["responses"]["AdminServiceUnavailable"];
         };
     };
 }

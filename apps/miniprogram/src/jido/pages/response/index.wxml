@@ -1,0 +1,13 @@
+<view class="page"><jido-scene visual="{{visual}}" paused="{{paused || hidden}}" /><jido-nav title="几渡回应" back />
+  <scroll-view class="scroll" scroll-y><view class="body response-body">
+    <text class="eyebrow">{{preview ? '界面预览 · 以下为示例回应' : phaseLabel}}</text>
+    <block wx:if="{{textOnly}}"><view wx:for="{{segments}}" wx:key="index" class="segment"><text class="response-text {{item.phase === 'quote' ? 'quote' : ''}}">{{item.text}}</text><text wx:if="{{item.source}}" class="source">{{item.source}}</text></view></block>
+    <block wx:else><text class="response-text {{quote ? 'quote' : ''}}">{{currentText || '听见了，正在为你整理回应。'}}</text><text wx:if="{{currentSource}}" class="source">{{currentSource}}</text></block>
+    <text wx:if="{{voiceError}}" class="error">{{voiceError}}</text><text wx:if="{{error}}" class="error">{{error}}</text><button wx:if="{{error}}" class="text-button" bindtap="start">重试回应</button>
+  </view></scroll-view>
+  <view class="footer response-footer"><block wx:if="{{!crisis}}"><button class="text-button sound-toggle" bindtap="toggleSound">{{soundOn ? '关掉环境声' : complete ? '静静听一会' : '听一点环境声'}}</button><text wx:if="{{soundError}}" class="error sound-error">{{soundError}}</text></block>
+    <block wx:if="{{complete}}"><text class="aftercare">{{crisis ? '先照顾此刻的自己' : '可以在这里，再停一会儿。'}}</text><view class="row"><button wx:if="{{!crisis}}" class="pill small" bindtap="again">再说一说</button><button class="text-button" bindtap="finish">先到这里</button></view></block>
+    <button wx:elif="{{!textOnly && !error}}" class="pill small" bindtap="togglePause">{{paused ? '继续听' : '暂停聆听'}}</button>
+    <view class="row"><button wx:if="{{!textOnly}}" class="text-button" bindtap="onlyText">只看文字</button><button wx:if="{{!crisis}}" class="text-button" bindtap="quiet">去静一静 ↗</button></view>
+  </view>
+</view>

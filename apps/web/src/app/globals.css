@@ -4474,12 +4474,11 @@ h1 {
   content: "";
 }
 
-.admin-calendar-day[data-complete="1"],
-.admin-calendar-day[data-complete="2"] {
+.admin-calendar-day[data-images-ready="false"] {
   background: rgb(185 154 104 / 12%);
 }
 
-.admin-calendar-day[data-complete="3"] {
+.admin-calendar-day[data-images-ready="true"] {
   background: rgb(63 117 88 / 11%);
 }
 
@@ -10555,6 +10554,7 @@ h1 {
   border: 1px solid var(--admin-line);
   border-radius: 8px;
   padding: 0;
+  background: var(--canvas);
 }
 
 .admin-operations .admin-phone-preview--compact {
@@ -11466,7 +11466,7 @@ h1 {
   }
 }
 
-@media (min-width: 901px) and (max-width: 1089px) {
+@media (max-width: 1089px) {
   .admin-root--operations-v2 .admin-day-detail__header,
   .admin-root--operations-v2 .admin-day-detail__workspace {
     grid-template-columns: minmax(0, 1fr);

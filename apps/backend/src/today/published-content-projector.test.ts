@@ -307,7 +307,66 @@ function activeImageSet(): StoredDailyImageSet {
   };
 }
 
+function channelImageSet(code: "adult_women" | "adult_men", label: string): StoredDailyImageSet {
+  const imageSet = activeImageSet();
+  imageSet.slots = imageSet.slots.map(
+    (slot) =>
+      ({
+        ...slot,
+        audience: { code, label },
+      }) as StoredDailyImageSet["slots"][number],
+  );
+  return imageSet;
+}
+
 describe("projectPublishedDailyContent", () => {
+  it.each(["public", "admin"])(
+    "derives year and month for an old %s snapshot without rewriting its calendar",
+    (audience) => {
+      const version = publishedVersion();
+      const original = structuredClone(version);
+      const originalCalendar = original.snapshot.calendar_algorithm!.calendar;
+      const imageSet = activeImageSet();
+
+      const projected =
+        audience === "public"
+          ? projectPublishedDailyContent(version, imageSet)
+          : projectAdminDailyContentSnapshot(version, imageSet, new Set(["published"]));
+
+      expect(originalCalendar).not.toHaveProperty("ganzhiYear");
+      expect(originalCalendar).not.toHaveProperty("ganzhiMonth");
+      expect(projected?.calendar).toEqual({
+        ...originalCalendar,
+        ganzhiMonth: "丙申",
+        ganzhiYear: "丙午",
+      });
+      // 历史快照的日干支带“日”后缀，也不能在年月展示补齐时改写。
+      expect(projected?.calendar.ganzhiDay).toBe("庚申日");
+      expect(version).toEqual(original);
+      expect(projected?.calendar).not.toBe(version.snapshot.calendar_algorithm!.calendar);
+    },
+  );
+
+  it("derives year and month from the version date instead of stale snapshot display values", () => {
+    const version = publishedVersion({ fortuneDate: "2026-09-10" });
+    version.snapshot.calendar_algorithm!.calendar = {
+      ...version.snapshot.calendar_algorithm!.calendar,
+      ganzhiMonth: "丙申",
+      ganzhiYear: "乙巳",
+    };
+    const original = structuredClone(version);
+    const imageSet = { ...activeImageSet(), fortuneDate: version.fortuneDate };
+
+    const projected = projectPublishedDailyContent(version, imageSet);
+
+    expect(projected?.calendar).toEqual({
+      ...original.snapshot.calendar_algorithm!.calendar,
+      ganzhiMonth: "丁酉",
+      ganzhiYear: "丙午",
+    });
+    expect(version).toEqual(original);
+  });
+
   it("exposes only the currently served cover and detail image fields", () => {
     const projected = projectPublishedDailyContent(publishedVersion(), activeImageSet());
 
@@ -404,6 +463,37 @@ describe("projectPublishedDailyContent", () => {
     ]);
   });
 
+  it("keeps the safe primary visible when the only supplemental look is omitted", () => {
+    const version = publishedVersion();
+    const visual = version.snapshot.visual_and_rights!;
+    visual.looks = visual.looks.filter((look) => look.imageSlot !== "required_alternative");
+    version.snapshot.copy_and_formula!.outfitFormulas =
+      version.snapshot.copy_and_formula!.outfitFormulas.filter(
+        (formula) => formula.formulaId !== "formula-alternative",
+      );
+    const imageSet = activeImageSet();
+    imageSet.slots = imageSet.slots.filter((slot) => slot.imageSlot !== "required_alternative");
+
+    expect(
+      projectPublishedDailyContent(version, imageSet)?.looks.map((look) => look.sortOrder),
+    ).toEqual([1, 3]);
+
+    const optionalSlot = imageSet.slots[1]!;
+    if (optionalSlot.imageSlot !== "optional") throw new Error("optional slot missing");
+    imageSet.slots[1] = { ...optionalSlot, deliveryStatus: "omitted", servedCoverAssetId: null };
+    imageSet.withdrawalEvents.push({
+      assetId: optionalCover.assetId,
+      auditEventId: "audit-only-supplemental-withdrawn",
+      reason: "补充图片停止交付。",
+      withdrawalEventId: "withdraw-only-supplemental",
+      withdrawnAt: "2026-08-02T12:00:00.000Z",
+    });
+
+    const projected = projectPublishedDailyContent(version, imageSet);
+    expect(projected?.looks.map((look) => look.lookId)).toEqual(["look-primary"]);
+    expect(projected?.tiers).toHaveLength(5);
+  });
+
   it.each([
     ["an unpublished version", publishedVersion({ state: "approved" })],
     ["a missing effectiveFrom", publishedVersion({ effectiveFrom: null })],
@@ -443,5 +533,109 @@ describe("projectPublishedDailyContent", () => {
       "/admin/api/v1/image-assets/asset-primary-detail/preview",
       "/admin/api/v1/image-assets/asset-alternative-cover/preview",
     ]);
+  });
+
+  it("projects an independent audience channel without changing shared date/version facts", () => {
+    const version = publishedVersion();
+    const snapshot = version.snapshot;
+    const baseCopy = snapshot.copy_and_formula!;
+    const baseVisual = snapshot.visual_and_rights!;
+    const womenCopy = structuredClone(baseCopy);
+    const womenVisual = structuredClone(baseVisual);
+    const menCopy = structuredClone(baseCopy);
+    const menVisual = structuredClone(baseVisual);
+    womenCopy.outfitFormulas = womenCopy.outfitFormulas.map((formula) => ({
+      ...formula,
+      audience: { code: "adult_women", label: "成年女性" },
+    }));
+    womenVisual.looks = womenVisual.looks.map((look) => ({
+      ...look,
+      audience: { code: "adult_women", label: "成年女性" },
+    }));
+    menCopy.outfitFormulas = menCopy.outfitFormulas.map((formula) => ({
+      ...formula,
+      audience: { code: "adult_men", label: "成年男性" },
+    }));
+    menVisual.looks = menVisual.looks.map((look) => ({
+      ...look,
+      audience: { code: "adult_men", label: "成年男性" },
+    }));
+    snapshot.audience_channels = [
+      {
+        audience: { code: "adult_women", label: "成年女性" },
+        copy_and_formula: womenCopy,
+        visual_and_rights: womenVisual,
+      },
+      {
+        audience: { code: "adult_men", label: "成年男性" },
+        copy_and_formula: menCopy,
+        visual_and_rights: menVisual,
+      },
+    ];
+
+    const projected = projectPublishedDailyContent(
+      version,
+      channelImageSet("adult_men", "成年男性"),
+      "men",
+    );
+
+    expect(projected?.audience).toBe("men");
+    expect(projected?.looks).toHaveLength(3);
+    expect(projected?.looks.every((look) => look.audience.code === "adult_men")).toBe(true);
+    expect(
+      projected?.outfitFormulas.every((formula) => formula.audience.code === "adult_men"),
+    ).toBe(true);
+    expect(projected?.fortuneDate).toBe(fortuneDate);
+    expect(projected?.versions.contentVersion).toBe(contentVersion);
+  });
+
+  it("prefers an exact audience channel even when a compatibility channel appears first", () => {
+    const version = publishedVersion();
+    const snapshot = version.snapshot;
+    const baseCopy = snapshot.copy_and_formula!;
+    const baseVisual = snapshot.visual_and_rights!;
+    const compatibleCopy = structuredClone(baseCopy);
+    const compatibleVisual = structuredClone(baseVisual);
+    const exactCopy = structuredClone(baseCopy);
+    const exactVisual = structuredClone(baseVisual);
+    compatibleCopy.outfitFormulas = compatibleCopy.outfitFormulas.map((formula) => ({
+      ...formula,
+      audience: { code: "adult_general", label: "通用" },
+    }));
+    compatibleVisual.looks = compatibleVisual.looks.map((look) => ({
+      ...look,
+      audience: { code: "adult_general", label: "通用" },
+    }));
+    exactCopy.outfitFormulas = exactCopy.outfitFormulas.map((formula) => ({
+      ...formula,
+      audience: { code: "adult_men", label: "成年男性" },
+    }));
+    exactVisual.looks = exactVisual.looks.map((look) => ({
+      ...look,
+      audience: { code: "adult_men", label: "成年男性" },
+    }));
+    snapshot.audience_channels = [
+      {
+        audience: { code: "adult_general", label: "通用" },
+        copy_and_formula: compatibleCopy,
+        visual_and_rights: compatibleVisual,
+      },
+      {
+        audience: { code: "adult_men", label: "成年男性" },
+        copy_and_formula: exactCopy,
+        visual_and_rights: exactVisual,
+      },
+    ];
+
+    const projected = projectPublishedDailyContent(
+      version,
+      channelImageSet("adult_men", "成年男性"),
+      "men",
+    );
+
+    expect(projected?.looks.every((look) => look.audience.code === "adult_men")).toBe(true);
+    expect(
+      projected?.outfitFormulas.every((formula) => formula.audience.code === "adult_men"),
+    ).toBe(true);
   });
 });

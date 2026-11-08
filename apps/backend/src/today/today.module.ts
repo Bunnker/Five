@@ -1,3 +1,5 @@
+import { CalendarSummaryService } from "./calendar-summary.service";
+import { CalendarSummaryController } from "./calendar-summary.controller";
 import { Module } from "@nestjs/common";
 import type { Pool } from "pg";
 
@@ -46,11 +48,31 @@ export function dailyContentResolutionReaderFor(
 }
 
 @Module({
-  controllers: [DailyContentController, LookDetailController, TodayController],
-  exports: [PUBLISHED_CONTENT_READER],
+  controllers: [
+    DailyContentController,
+    LookDetailController,
+    TodayController,
+    CalendarSummaryController,
+  ],
+  exports: [PUBLISHED_CONTENT_READER, DAILY_CONTENT_READER],
   imports: [PublicContentModule, RequestContextModule],
   providers: [
     TodayCachePolicy,
+    {
+      provide: CalendarSummaryService,
+      inject: [
+        RequestContextResolver,
+        PublicContentContextResolver,
+        PUBLISHED_CONTENT_READER,
+        TodayCachePolicy,
+      ],
+      useFactory: (
+        context: RequestContextResolver,
+        publicContext: PublicContentContextResolver,
+        reader: PublishedContentReader,
+        cache: TodayCachePolicy,
+      ) => new CalendarSummaryService(context, publicContext, reader, cache),
+    },
     {
       inject: [{ optional: true, token: DATABASE_POOL }],
       provide: PUBLISHED_CONTENT_READER,
@@ -92,10 +114,12 @@ export function dailyContentResolutionReaderFor(
         ),
     },
     {
-      inject: [PUBLISHED_CONTENT_READER],
+      inject: [PUBLISHED_CONTENT_READER, RequestContextResolver],
       provide: LookDetailService,
-      useFactory: (publishedContentReader: PublishedContentReader) =>
-        new LookDetailService(publishedContentReader),
+      useFactory: (
+        publishedContentReader: PublishedContentReader,
+        requestContextResolver: RequestContextResolver,
+      ) => new LookDetailService(publishedContentReader, requestContextResolver),
     },
     {
       inject: [PUBLISHED_CONTENT_READER],

@@ -41,7 +41,12 @@ function requestPath(request: PublicAccessGateRequest): string | null {
 
 function isGatedPublicPath(path: string | null): boolean {
   return (
+    path?.startsWith("/api/v1/share-covers/") === true ||
+    path?.startsWith("/api/v1/mini-program-posters/") === true ||
+    path?.startsWith("/api/v1/mini-program-poster-entries/") === true ||
     path === "/api/v1/today" ||
+    path === "/api/v1/calendar" ||
+    path?.startsWith("/api/v1/me/recommendations/") === true ||
     path?.startsWith("/api/v1/daily/") === true ||
     path?.startsWith("/api/v1/image-assets/") === true ||
     path === "/api/v1/poster-jobs" ||
@@ -91,7 +96,10 @@ export function installPublicAccessGate(
 ): void {
   instance.addHook("onRequest", (request, reply, done) => {
     const path = requestPath(request);
-    if (!isGatedPublicPath(path)) {
+    if (
+      !isGatedPublicPath(path) &&
+      !(path?.startsWith("/api/v1/me/favorites") && request.method !== "DELETE")
+    ) {
       done();
       return;
     }

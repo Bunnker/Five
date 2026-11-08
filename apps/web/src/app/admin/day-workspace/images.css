@@ -1,0 +1,233 @@
+/* Bring the approved OJO outfit rows into the real date workspace. */
+.admin-root--ojo .day-image-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 16px;
+}
+
+.admin-root--ojo .day-image-list .admin-image-slot-card {
+  grid-template-columns: minmax(150px, 200px) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
+  gap: 10px 20px;
+  padding: 16px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: var(--admin-paper);
+  box-shadow: none;
+}
+
+.admin-root--ojo .day-image-list .admin-image-slot-card[data-active="true"] {
+  border-color: var(--admin-pine);
+}
+
+.admin-root--ojo .day-image-list .admin-image-slot-card[hidden],
+.day-image-sources[hidden],
+.day-optional-toggle[hidden] {
+  display: none;
+}
+
+.admin-root--ojo .day-image-list .admin-image-slot-card > header {
+  display: grid;
+  grid-column: 2;
+  min-height: 0;
+  gap: 8px;
+}
+
+.admin-root--ojo .day-image-list .admin-image-slot-card > header span {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.admin-root--ojo .day-image-list .admin-image-slot-card > header strong {
+  font-family: var(--admin-font);
+  font-size: 18px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.admin-root--ojo .day-image-list .admin-image-slot-card > header small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.admin-root--ojo .day-image-list .day-image-preview,
+.admin-root--ojo .day-image-list .admin-image-slot-card__empty {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  aspect-ratio: 2 / 3;
+  border-radius: 4px;
+  background: var(--admin-canvas);
+}
+
+.day-image-preview {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.day-image-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.day-image-preview > span {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--admin-line);
+  border-radius: 4px;
+  background: var(--admin-paper);
+  color: var(--admin-ink);
+  font-size: 12px;
+}
+
+.admin-root--ojo .day-image-list .day-image-status {
+  grid-column: 2;
+  color: var(--admin-safe);
+  font-size: 13px;
+}
+
+.day-image-actions {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.day-image-actions__primary,
+.day-image-sources__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-root .day-image-actions button,
+.day-optional-toggle {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  background: var(--admin-paper);
+  color: var(--admin-pine);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.admin-root .day-image-actions .admin-button--primary {
+  border-color: var(--admin-pine);
+  background: var(--admin-pine);
+  color: white;
+}
+
+.admin-root .day-image-actions .day-image-actions__more {
+  border-color: transparent;
+  color: var(--admin-muted);
+}
+
+.admin-root .day-image-actions .day-image-actions__danger {
+  color: var(--admin-danger);
+  border-color: var(--admin-danger);
+}
+
+.day-image-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.day-image-actions button:focus-visible,
+.day-optional-toggle:focus-visible,
+.day-image-preview:focus-visible {
+  outline: 2px solid var(--admin-pine);
+  outline-offset: 3px;
+}
+
+.day-image-sources {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  background: var(--admin-canvas);
+}
+
+.day-image-sources p {
+  margin: 0 0 10px;
+  color: var(--admin-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.day-image-list .admin-correction-image-choices,
+.day-image-list .admin-correction-upload-form,
+.day-image-list [role="status"] {
+  grid-column: 1 / -1;
+}
+
+.admin-root .day-image-list .admin-correction-image-choices img {
+  height: 180px;
+  object-fit: contain;
+  background: var(--admin-canvas);
+}
+
+.day-image-list .admin-correction-image-choices span,
+.day-image-list .admin-correction-image-choices strong {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.admin-root--ojo .admin-day-apply[data-has-changes="false"] {
+  position: static;
+  box-shadow: none;
+}
+
+.day-optional-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  border-style: dashed;
+  text-align: left;
+}
+
+.day-optional-toggle span {
+  color: var(--admin-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .admin-root--ojo .day-image-list .admin-image-slot-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .admin-root--ojo .day-image-list .admin-image-slot-card > header,
+  .admin-root--ojo .day-image-list .day-image-status,
+  .day-image-actions {
+    grid-column: 1;
+  }
+
+  .admin-root--ojo .day-image-list .day-image-preview,
+  .admin-root--ojo .day-image-list .admin-image-slot-card__empty {
+    grid-row: 2;
+    max-width: 240px;
+    justify-self: center;
+  }
+
+  .day-optional-toggle {
+    flex-wrap: wrap;
+  }
+}

@@ -9,6 +9,7 @@ export type GeneratedContentDraft = components["schemas"]["ContentDraft"];
 export type ImageProductionSlot = DailyImageSlot;
 
 export interface StoredImageProductionJob {
+  readonly audience?: components["schemas"]["Audience"];
   readonly fortuneDate: string;
   readonly imageSlot: ImageProductionSlot;
   readonly jobId: string;
@@ -33,7 +34,8 @@ export interface EnsureGeneratedDayInput {
 }
 
 export type EnsureGeneratedDayStoreResult =
-  | { readonly kind: "created" }
+  | { readonly kind: "created"; readonly production?: DailyContentProduction }
+  | { readonly kind: "protected" }
   | { readonly kind: "existing"; readonly production: DailyContentProduction }
   | { readonly kind: "idempotency_conflict" };
 

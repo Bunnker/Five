@@ -1,3 +1,5 @@
+import { lockImageFileAliases } from "./postgres-image-withdrawals";
+import sharp from "sharp";
 import { randomUUID } from "node:crypto";
 
 import type { components } from "@five/api-contract";
@@ -136,7 +138,16 @@ describeDatabase("Postgres daily image assets", () => {
     for (let index = 0; index < 5; index += 1) {
       const uploaded = await images.uploadDraftAsset({
         actorId: "operator-integration",
-        bytes: PNG,
+        bytes: await sharp({
+          create: {
+            width: 1,
+            height: 1,
+            channels: 3,
+            background: { r: index * 30, g: 150, b: 90 },
+          },
+        })
+          .png()
+          .toBuffer(),
         declaredMediaType: "image/png",
         draftId: draft.draft.draftId,
         expectedDraftRevision: draftRevision,
@@ -231,7 +242,11 @@ describeDatabase("Postgres daily image assets", () => {
       publicationClient.release();
     }
     await expect(images.readPublicAssetBinary(assetIds[0]!)).resolves.toMatchObject({
-      bytes: PNG,
+      bytes: await sharp({
+        create: { width: 1, height: 1, channels: 3, background: { r: 0, g: 150, b: 90 } },
+      })
+        .png()
+        .toBuffer(),
       mediaType: "image/png",
     });
     await expect(
@@ -299,7 +314,11 @@ describeDatabase("Postgres daily image assets", () => {
     });
     await expect(images.readPublicAssetBinary(assetIds[0]!)).resolves.toBeNull();
     await expect(images.readAssetBinary(assetIds[0]!)).resolves.toMatchObject({
-      bytes: PNG,
+      bytes: await sharp({
+        create: { width: 1, height: 1, channels: 3, background: { r: 0, g: 150, b: 90 } },
+      })
+        .png()
+        .toBuffer(),
       mediaType: "image/png",
     });
     const persistedRows = await pool.query<{ audits: string; purges: string; withdrawals: string }>(
@@ -366,6 +385,54 @@ describeDatabase("Postgres daily image assets", () => {
       requestId: opaque("request-create-global-image-projection"),
     });
     if (globalProjectionDraft.kind !== "created") return;
+    const aliasId = opaque("asset-alias-after-withdrawal");
+    const sourceAsset = (await store.readImageAsset(assetIds[0]!))!;
+    await store.transaction((transaction) =>
+      transaction.insertDraftImageAsset({
+        ...sourceAsset,
+        asset: { ...sourceAsset.asset, assetId: aliasId },
+        draftId: globalProjectionDraft.draft.draftId,
+        fortuneDate: "2026-10-03",
+        imageSlot: "required_primary",
+        reviewLocked: true,
+        selectedForSlot: false,
+        selectionSource: null,
+      }),
+    );
+    const aliasedImageSet = JSON.parse(
+      JSON.stringify(imageSet).replaceAll(JSON.stringify(assetIds[0]), JSON.stringify(aliasId)),
+    ) as StoredDailyImageSet;
+
+    aliasedImageSet.assets.push(sourceAsset.asset);
+    // Different IDs of the same file must serialize before a selected-row lock.
+    const familyOwner = await pool.connect();
+    const familyWaiter = await pool.connect();
+    const waiterName = opaque("alias-family-waiter");
+    let waiting: Promise<string[]> | null = null;
+    try {
+      await familyOwner.query("BEGIN");
+      await familyWaiter.query("BEGIN");
+      await familyWaiter.query("SELECT set_config('application_name',$1,true)", [waiterName]);
+      expect(await lockImageFileAliases(familyOwner, [aliasId], "update")).toEqual(
+        expect.arrayContaining([assetIds[0], aliasId]),
+      );
+      waiting = lockImageFileAliases(familyWaiter, [assetIds[0]!], "share");
+      await waitForLock(pool, waiterName);
+      await familyOwner.query(
+        "SELECT asset_id FROM daily_image_assets WHERE asset_id=$1 FOR UPDATE",
+        [assetIds[0]],
+      );
+      await familyOwner.query("COMMIT");
+      expect(await waiting).toEqual(expect.arrayContaining([assetIds[0], aliasId]));
+      await familyWaiter.query("COMMIT");
+    } finally {
+      await familyOwner.query("ROLLBACK").catch(() => undefined);
+      await waiting?.catch(() => undefined);
+      await familyWaiter.query("ROLLBACK").catch(() => undefined);
+      familyOwner.release();
+      familyWaiter.release();
+    }
+
     const globalProjectionVersion = await lifecycle.submitDraft({
       actorId: "operator-integration",
       draftId: globalProjectionDraft.draft.draftId,
@@ -376,7 +443,7 @@ describeDatabase("Postgres daily image assets", () => {
     if (globalProjectionVersion.kind !== "submitted") return;
     await store.transaction((transaction) =>
       transaction.insertDailyImageSet({
-        ...imageSet,
+        ...aliasedImageSet,
         contentVersion: globalProjectionVersion.result.contentVersion,
         fortuneDate: "2026-10-03",
         lifecycleRevision: 1,
@@ -392,8 +459,25 @@ describeDatabase("Postgres daily image assets", () => {
           servedCoverAssetId: assetIds[2],
         }),
       ]),
-      withdrawalEvents: [expect.objectContaining({ assetId: assetIds[0] })],
+      withdrawalEvents: [expect.objectContaining({ assetId: aliasId })],
     });
+
+    await pool.query("UPDATE content_versions SET state='published' WHERE content_version=$1", [
+      globalProjectionVersion.result.contentVersion,
+    ]);
+    await pool.query(
+      "UPDATE content_lifecycle_days SET active_content_version=$1 WHERE fortune_date='2026-10-03'",
+      [globalProjectionVersion.result.contentVersion],
+    );
+    // Imported aliases cannot revive bytes denied before they were created.
+    expect(await images.readPublicAssetBinary(aliasId)).toBeNull();
+    expect(await images.readPublicAssetBinary(assetIds[2]!)).not.toBeNull();
+    await pool.query(
+      "UPDATE content_lifecycle_days SET active_content_version=NULL WHERE fortune_date='2026-10-03'",
+    );
+    await pool.query("UPDATE content_versions SET state='in_review' WHERE content_version=$1", [
+      globalProjectionVersion.result.contentVersion,
+    ]);
 
     const firstCopy = await lifecycle.createDraft({
       actorId: "operator-integration",
@@ -649,7 +733,7 @@ describeDatabase("Postgres daily image assets", () => {
          (SELECT count(*)::text FROM image_cache_purge_intents WHERE asset_id = $1) AS purges`,
       [assetIds[1]],
     );
-    expect(globalRows.rows[0]).toEqual({ purges: "1", withdrawals: "1" });
+    expect(globalRows.rows[0]).toEqual({ purges: "2", withdrawals: "1" });
   });
 
   it("clones explicit production and immutable-version selections with truthful provenance", async () => {

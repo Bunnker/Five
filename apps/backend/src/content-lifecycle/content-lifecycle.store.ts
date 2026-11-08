@@ -4,6 +4,7 @@ import type {
   StoredCachePurgeIntent,
   StoredDailyImageSet,
   StoredDraftImageAsset,
+  StoredImageAsset,
   StoredDraftImageSlotSelection,
   StoredImageAssetWithdrawalEvent,
 } from "../daily-images/daily-image-asset.store";
@@ -112,6 +113,19 @@ export interface AuditCursor {
 }
 
 export interface ContentLifecycleTransaction {
+  hasRecordedColorBasisDecision(
+    fortuneDate: string,
+    decision: components["schemas"]["DayColorBasisDecision"],
+  ): Promise<boolean>;
+  cloneOutfitReservations(input: {
+    sourceDraftId: string;
+    targetDraftId: string;
+    actorId: string;
+    requestId: string;
+    reason: string;
+    occurredAt: string;
+  }): Promise<void>;
+  hasUnreadyOutfitSelection(draftId: string): Promise<boolean>;
   findDraftImageAssetForUpdate(
     draftId: string,
     assetId: string,
@@ -128,6 +142,9 @@ export interface ContentLifecycleTransaction {
     assetId: string,
   ): Promise<StoredDailyImageSet[]>;
   listGloballyWithdrawnAssetIds(assetIds: readonly string[]): Promise<string[]>;
+  listImageAssetReferences(
+    assetId: string,
+  ): Promise<Array<Pick<StoredCachePurgeIntent, "assetId" | "contentVersion" | "fortuneDate">>>;
   listDraftImageAssets(draftId: string): Promise<StoredDraftImageAsset[]>;
   getOrCreateProjectionForUpdate(fortuneDate: string): Promise<LifecycleProjection>;
   insertAuditEvent(event: StoredAuditEvent): Promise<void>;
@@ -145,8 +162,13 @@ export interface ContentLifecycleTransaction {
     resourceId: string,
     idempotencyKey: string,
   ): Promise<void>;
-  lockImageAssetWithdrawal(assetId: string): Promise<void>;
-  markDraftSubmitted(draftId: string, contentVersion: string, submittedAt: string): Promise<void>;
+  lockImageAssetWithdrawal(assetId: string): Promise<boolean>;
+  markDraftSubmitted(
+    draftId: string,
+    contentVersion: string,
+    submittedAt: string,
+    operator?: { actorId: string; requestId: string },
+  ): Promise<void>;
   selectDraftImageAssetForSlot(selection: StoredDraftImageSlotSelection): Promise<void>;
   updateDraft(draft: StoredDraft): Promise<void>;
   updateDraftImageAsset(asset: StoredDraftImageAsset): Promise<void>;
@@ -161,7 +183,7 @@ export interface ContentLifecycleStore {
   listDraftImageAssets(draftId: string): Promise<StoredDraftImageAsset[]>;
   readDailyImageSet(contentVersion: string): Promise<StoredDailyImageSet | null>;
   readDailyImageSetView(contentVersion: string): Promise<DailyImageSetReadView | null>;
-  readImageAsset(assetId: string): Promise<StoredDraftImageAsset | null>;
+  readImageAsset(assetId: string): Promise<StoredImageAsset | null>;
   readPublicImageAsset(assetId: string): Promise<StoredDraftImageAsset | null>;
   listAuditEvents(input: {
     readonly contentVersion: string | null;

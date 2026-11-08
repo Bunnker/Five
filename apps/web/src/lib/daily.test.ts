@@ -238,6 +238,22 @@ describe("loadDaily", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe("http://backend.test:3100/api/v1/daily/2026-07-15");
   });
 
+  it("passes the selected outfit audience without changing the date or version contract", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(dailyResponse());
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loadDaily({
+      apiOrigin: "http://backend.test:3100",
+      audience: "men",
+      expectedContentVersion,
+      fortuneDate,
+    });
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "http://backend.test:3100/api/v1/daily/2026-07-15?expectedContentVersion=fd-20260715-r3&audience=men",
+    );
+  });
+
   it.each([
     {
       label: "requested date",

@@ -12,6 +12,7 @@ export interface DayCorrectionWorkingRevision {
 }
 
 export interface StoredDayCorrectionImageJob {
+  readonly audience?: components["schemas"]["Audience"];
   readonly actorId: string;
   readonly attempts: number;
   readonly attemptLimit: number;
@@ -37,6 +38,7 @@ export interface DayCorrectionImageJobView {
 }
 
 export interface ClaimedDayCorrectionImageJob extends StoredDayCorrectionImageJob {
+  readonly outfitUseId?: string;
   readonly draftRevision: number;
   readonly modules: components["schemas"]["DraftModules"];
 }
@@ -79,8 +81,10 @@ export interface DayCorrectionImageJobStore {
   getCurrent(
     correctionId: string,
     imageSlot: DayCorrectionImageSlot,
+    audience?: components["schemas"]["Audience"],
   ): Promise<DayCorrectionImageJobView | null>;
   recordFailure(input: {
+    readonly terminal?: boolean;
     readonly attemptToken: string;
     readonly error: string;
     readonly failedAt: string;

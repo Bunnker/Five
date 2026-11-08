@@ -40,6 +40,10 @@ const publicContentContext = {
   switchBoundary: "18:00" as const,
 };
 
+// Operational boundaries belong to the same server representation as requestContext.
+// Mixing that fixed August response with Date.now() eventually overflows browser timers.
+const nextFixtureOperationalBoundaryAt = "2026-08-06T18:00:00+08:00";
+
 const session: AdminSession = {
   absoluteExpiresAt: new Date(Date.now() + 12 * 60 * 60 * 1_000).toISOString(),
   credentialRevision: 3,
@@ -103,7 +107,7 @@ function apiUnavailable<T>(): AdminApiResult<T> {
 }
 
 function emptyIssues(
-  nextOperationalBoundaryAt = new Date(Date.now() + 60_000).toISOString(),
+  nextOperationalBoundaryAt = nextFixtureOperationalBoundaryAt,
 ): AdminActionableIssueList {
   return {
     items: [],
@@ -133,7 +137,7 @@ function operationsOverview(
     health: "healthy",
     issueCount: 0,
     next,
-    nextOperationalBoundaryAt: new Date(Date.now() + 60_000).toISOString(),
+    nextOperationalBoundaryAt: nextFixtureOperationalBoundaryAt,
     nextPreview: null,
     nextPreviewPublicContentContext: {
       ...publicContentContext,
@@ -180,7 +184,7 @@ function dayDetail(overrides: Partial<AdminDayDetail> = {}): AdminDayDetail {
       scheduleSlotRevision: 1,
     },
     editableSelectionKeys: [],
-    nextOperationalBoundaryAt: new Date(Date.now() + 60_000).toISOString(),
+    nextOperationalBoundaryAt: nextFixtureOperationalBoundaryAt,
     preview: null,
     previewPublicContentContext: publicContentContext,
     previewRequestContext: requestContext,
@@ -231,7 +235,7 @@ describe("admin operations presentations", () => {
 
     expect(screen.getByRole("heading", { name: "今日使用情况" })).toBeInTheDocument();
     expect(screen.getByText(/统计暂时没有读取成功/u)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /今日内容正常/u })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /今日内容可查看/u })).toBeInTheDocument();
   });
 
   it("does not present incomplete zeroes as real usage when collection configuration is unavailable", () => {
@@ -245,7 +249,7 @@ describe("admin operations presentations", () => {
 
     expect(screen.getByText(/匿名统计采集当前不可用/u)).toBeInTheDocument();
     expect(screen.queryByText("19 次浏览")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /今日内容正常/u })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /今日内容可查看/u })).toBeInTheDocument();
   });
 
   it("uses the server public date to separate the content users see from the next release", () => {
@@ -313,7 +317,7 @@ describe("admin operations presentations", () => {
       screen.getByRole("heading", { name: "用户正在看到 · 8月7日（明日建议）" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "下一期 · 8月8日" })).toBeInTheDocument();
-    expect(screen.getAllByText("必备模特图 2/2")).toHaveLength(2);
+    expect(screen.getAllByText("已配穿搭 2/3")).toHaveLength(2);
     expect(screen.getByText("2026-08-07")).toBeInTheDocument();
     expect(screen.getByText("2026-08-08")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "当前需要处理" })).toBeInTheDocument();
@@ -365,7 +369,7 @@ describe("admin operations presentations", () => {
     render(<AdminTodayView issues={null} overview={overview} />);
 
     expect(
-      screen.getByRole("heading", { name: "今日内容正常，下一份内容已准备完成" }),
+      screen.getByRole("heading", { name: "今日内容可查看，下一份还缺1套穿搭" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "当前和下一期" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "用户端预览与待处理问题" })).toBeInTheDocument();
@@ -404,7 +408,7 @@ describe("admin operations presentations", () => {
     expect(screen.queryByText("主模特图待补充")).not.toBeInTheDocument();
   });
 
-  it("renders a calm 42-cell month without treating the optional image as a requirement", () => {
+  it("renders a 42-cell month with the three-outfit planning target", () => {
     const month: AdminCalendarMonth = {
       items: Array.from({ length: 42 }, (_, index) =>
         summary(`2026-08-${String((index % 28) + 1).padStart(2, "0")}`, "future"),
@@ -420,12 +424,82 @@ describe("admin operations presentations", () => {
 
     expect(screen.getAllByTestId("admin-calendar-day")).toHaveLength(42);
     expect(screen.getAllByText("未来")).toHaveLength(42);
-    expect(screen.getAllByText("2/2")).toHaveLength(42);
-    expect(screen.queryByText(/可选图|\/3/u)).not.toBeInTheDocument();
+    expect(screen.getAllByText("已配穿搭 2/3")).toHaveLength(42);
+    expect(screen.getAllByText("还缺1套")).toHaveLength(42);
     expect(screen.getAllByTestId("admin-calendar-day")[0]).toHaveClass("admin-ops-calendar-day");
 
     fireEvent.click(screen.getByRole("button", { name: "回到当前月份" }));
     expect(onMonthChange).toHaveBeenCalledWith("2026-08");
+  });
+
+  it("separates the displayed manual basis from an automatic edit that is not effective yet", () => {
+    const day: AdminCalendarMonth["items"][number] = {
+      ...summary("2026-08-06", "current"),
+      colorBasis: { mode: "manual", element: "wood", elementLabel: "木" },
+      primaryColors: [
+        { colorCode: "red", name: "红色" },
+        { colorCode: "orange", name: "橙色" },
+        { colorCode: "purple", name: "紫色" },
+      ],
+      pendingCorrection: {
+        correctionId: "pending-edit",
+        draftId: "pending-draft",
+        correctionRevision: 2,
+        draftRevision: 3,
+        status: "open",
+        canContinueEditing: true,
+        updatedAt: "2026-08-06T17:00:00+08:00",
+        colorBasis: { mode: "automatic", element: "metal", elementLabel: "金" },
+      },
+    };
+    const open = vi.spyOn(adminApi, "openDayCorrection");
+    render(
+      <AdminCalendarView
+        month={{
+          month: "2026-08",
+          items: [day],
+          requestContext,
+          publicContentContext,
+          nextOperationalBoundaryAt: nextFixtureOperationalBoundaryAt,
+        }}
+        onMonthChange={vi.fn()}
+      />,
+    );
+    const cell = screen.getByTestId("admin-calendar-day");
+    expect(cell).toHaveTextContent("木 · 人工");
+    expect(cell).toHaveTextContent("红色、橙色等");
+    expect(cell).toHaveTextContent("有未生效编辑 · 金 · 系统配色");
+    expect(screen.getByText("编辑中")).toBeInTheDocument();
+    expect(cell).toHaveAttribute("href", "/admin/calendar/2026-08-06");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("shows three saved editing outfits even when the public required-image count is zero", () => {
+    const day: AdminCalendarMonth["items"][number] = summary("2026-09-17", "future");
+    day.requiredImages = { requiredCount: 2, modelReadyCount: 0, deliverySafeCount: 0 };
+    day.outfitProgress = {
+      source: "editing",
+      targetCount: 3,
+      selectedCount: 3,
+      pendingReviewCount: 3,
+      missingSlots: [],
+    };
+    render(
+      <AdminCalendarView
+        month={{
+          month: "2026-09",
+          items: [day],
+          requestContext,
+          publicContentContext,
+          nextOperationalBoundaryAt: nextFixtureOperationalBoundaryAt,
+        }}
+        onMonthChange={vi.fn()}
+      />,
+    );
+    const cell = screen.getByTestId("admin-calendar-day");
+    expect(cell).toHaveTextContent("草稿已配 3/3");
+    expect(cell).toHaveTextContent("3套待检查");
+    expect(cell).not.toHaveTextContent("0/2");
   });
 
   it("explains an empty month in plain language without inventing dates", () => {
@@ -613,7 +687,7 @@ describe("admin operations presentations", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "今日内容正常，下一份内容已准备完成" }),
+      await screen.findByRole("heading", { name: "今日内容可查看，下一份还缺1套穿搭" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/统计暂时没有读取成功/u)).toBeInTheDocument();
   });
@@ -647,7 +721,7 @@ describe("admin operations presentations", () => {
 
     await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(2));
     expect(
-      screen.getByRole("heading", { name: "今日内容正常，下一份内容已准备完成" }),
+      screen.getByRole("heading", { name: "今日内容可查看，下一份还缺1套穿搭" }),
     ).toBeInTheDocument();
   });
 
@@ -797,6 +871,7 @@ describe("admin operations presentations", () => {
         <AdminOperationsDay fortuneDate="2026-08-06" />
       </AdminSessionProvider>,
     );
+    fireEvent.click(await screen.findByRole("tab", { name: "文案编辑" }));
     const dirtyEditor = await screen.findByRole("textbox", { name: "大吉颜色说明" });
     fireEvent.change(dirtyEditor, { target: { value: "维护者尚未保存的大吉说明" } });
 
@@ -854,6 +929,7 @@ describe("admin operations presentations", () => {
         <AdminOperationsDay fortuneDate="2026-08-06" />
       </AdminSessionProvider>,
     );
+    fireEvent.click(await screen.findByRole("tab", { name: "文案编辑" }));
     const dirtyEditor = await screen.findByRole("textbox", { name: "大吉颜色说明" });
     fireEvent.change(dirtyEditor, { target: { value: "刷新失败也必须保留的输入" } });
 
@@ -923,6 +999,7 @@ describe("admin operations presentations", () => {
         <AdminOperationsDay fortuneDate="2026-08-06" />
       </AdminSessionProvider>,
     );
+    fireEvent.click(await screen.findByRole("tab", { name: "文案编辑" }));
     const firstEditor = await screen.findByRole("textbox", { name: "大吉颜色说明" });
     fireEvent.change(firstEditor, { target: { value: "只属于前一天的未保存内容" } });
 
@@ -933,6 +1010,7 @@ describe("admin operations presentations", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "2026-08-07" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "文案编辑" }));
     expect(screen.getByRole("textbox", { name: "大吉颜色说明" })).toHaveValue("今日优先参考红色。");
     expect(screen.queryByDisplayValue("只属于前一天的未保存内容")).not.toBeInTheDocument();
     expect(getDay).toHaveBeenLastCalledWith("2026-08-07");

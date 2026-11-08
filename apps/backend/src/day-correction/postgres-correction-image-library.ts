@@ -1,3 +1,7 @@
+import {
+  lockImageFileAliases,
+  withdrawnImageAssetIds,
+} from "../daily-images/postgres-image-withdrawals";
 import { createHash } from "node:crypto";
 
 import type { components } from "@five/api-contract";
@@ -219,6 +223,9 @@ export class PostgresCorrectionImageLibrary implements CorrectionImageLibrary {
         return { kind: "invalid_state" };
       }
 
+      // Acquire the whole family before locking an individual selected alias;
+      // otherwise two copies can each hold one alias and wait on the other.
+      await lockImageFileAliases(client, [input.assetId], "update");
       const source = await client.query<SourceRow>(
         `SELECT
            version.content_version,
@@ -232,8 +239,9 @@ export class PostgresCorrectionImageLibrary implements CorrectionImageLibrary {
            CROSS JOIN LATERAL jsonb_array_elements(image_set.slots_json) AS slot
            JOIN daily_image_assets AS asset
              ON asset.asset_id = slot ->> 'servedCoverAssetId'
-           LEFT JOIN image_asset_withdrawal_events AS withdrawal
-             ON withdrawal.asset_id = asset.asset_id
+           LEFT JOIN LATERAL (SELECT event.asset_id FROM image_asset_withdrawal_events event
+           JOIN daily_image_assets blocked ON blocked.asset_id=event.asset_id
+           WHERE blocked.sha256=asset.sha256 LIMIT 1) withdrawal ON true
           WHERE version.content_version = $1
             AND asset.asset_id = $2
             AND version.state IN ('published', 'superseded')
@@ -270,7 +278,8 @@ export class PostgresCorrectionImageLibrary implements CorrectionImageLibrary {
         sourceRow === undefined ||
         asset === null ||
         sourceColors === null ||
-        !sameColors(targetColors, sourceColors)
+        !sameColors(targetColors, sourceColors) ||
+        (await withdrawnImageAssetIds(client, [input.assetId])).length > 0
       ) {
         await client.query("COMMIT");
         return { kind: "ineligible" };
@@ -491,8 +500,9 @@ export class PostgresCorrectionImageLibrary implements CorrectionImageLibrary {
          CROSS JOIN LATERAL jsonb_array_elements(image_set.slots_json) AS slot
          JOIN daily_image_assets AS asset
            ON asset.asset_id = slot ->> 'servedCoverAssetId'
-         LEFT JOIN image_asset_withdrawal_events AS withdrawal
-           ON withdrawal.asset_id = asset.asset_id
+         LEFT JOIN LATERAL (SELECT event.asset_id FROM image_asset_withdrawal_events event
+           JOIN daily_image_assets blocked ON blocked.asset_id=event.asset_id
+           WHERE blocked.sha256=asset.sha256 LIMIT 1) withdrawal ON true
         WHERE version.state IN ('published', 'superseded')
           AND slot ->> 'imageSlot' = $1
           AND slot ->> 'deliveryStatus' = 'active'

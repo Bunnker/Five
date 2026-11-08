@@ -1,5 +1,11 @@
 import { CALENDAR_RULE_VERSION, CalendarRuleEngine } from "../calendar/calendar-rule-engine";
-import { isDeliverableAdminImageAsset } from "@five/api-contract/runtime";
+import { resolveDayColorBasis } from "../calendar/day-color-basis";
+import { isOutfitSchema } from "@five/api-contract/outfit-library";
+import {
+  isDeliverableAdminImageAsset,
+  hasDailyImageCoverage,
+  minimumDailyImageSlots,
+} from "@five/api-contract/runtime";
 import type { FiveElement } from "../calendar/calendar-rule-engine";
 import {
   CURRENT_CALENDAR_ALGORITHM_VERSION,
@@ -89,6 +95,7 @@ function latestEvidence(
 
 function hasRequiredFormulaKinds(
   formulas: NonNullable<DraftModules["copy_and_formula"]>["outfitFormulas"],
+  looks?: NonNullable<DraftModules["visual_and_rights"]>["looks"],
 ): boolean {
   const kinds = new Set(formulas.map((formula) => formula.kind));
   const expectedSlotCount = { dual: 2, mono: 1, triple: 3 } as const;
@@ -119,10 +126,24 @@ function hasRequiredFormulaKinds(
         ratios.reduce((total, ratio) => total + ratio, 0) === 100)
     );
   };
+  // A real three-look catalogue projection may contain three formulas of the
+  // same kind. Its complete, bidirectional references replace only the generic
+  // skeleton's kind diversity requirement; slot/color rules remain mandatory.
+  const exactProjectedLooks =
+    looks !== undefined &&
+    looks.length === 3 &&
+    formulas.length === 3 &&
+    new Set(looks.map((look) => look.imageSlot)).size === 3 &&
+    new Set(looks.map((look) => look.formulaId)).size === 3 &&
+    formulas.every(
+      (formula) =>
+        formula.lookIds.length === 1 &&
+        looks.some(
+          (look) => look.formulaId === formula.formulaId && formula.lookIds[0] === look.lookId,
+        ),
+    );
   return (
-    kinds.has("mono") &&
-    kinds.has("dual") &&
-    kinds.has("triple") &&
+    ((kinds.has("mono") && kinds.has("dual") && kinds.has("triple")) || exactProjectedLooks) &&
     formulas.every(
       (formula) =>
         formula.slots.length === expectedSlotCount[formula.kind] &&
@@ -145,9 +166,81 @@ function lookMatchesFormulaRole(
     return hasGreatFortunePrimary;
   }
   if (look.imageSlot === "required_alternative") {
-    return formula.kind === "dual" && hasGreatFortunePrimary && tiers.has("ci_ji");
+    return (
+      hasGreatFortunePrimary &&
+      ((formula.kind === "mono" && tiers.size === 1 && tiers.has("da_ji")) ||
+        (formula.kind === "dual" && tiers.has("ci_ji") && !tiers.has("ping")))
+    );
   }
   return hasGreatFortunePrimary;
+}
+
+function channelProjectionReady(
+  snapshot: DraftModules,
+  currentImageSet: StoredDailyImageSet | null | undefined,
+): boolean {
+  const channels = snapshot.audience_channels;
+  if (channels === undefined) return true;
+  const exact = new Map(channels.map((channel) => [channel.audience.code, channel]));
+  if (channels.length === 0 || channels.length > 4 || exact.size !== channels.length) return false;
+  const lookIds = new Set<string>();
+  const formulaIds = new Set<string>();
+  const coverAssetIds = new Set<string>();
+  for (const channel of channels) {
+    if (!isOutfitSchema("Audience", channel.audience)) return false;
+    const copy = channel.copy_and_formula;
+    const visual = channel.visual_and_rights;
+    if (
+      copy === null ||
+      visual === null ||
+      copy.outfitFormulas.length < 3 ||
+      !hasRequiredFormulaKinds(copy.outfitFormulas, visual.looks) ||
+      visual.looks.length < 2 ||
+      visual.looks.length > 3 ||
+      !hasDailyImageCoverage(visual.looks.map((look) => look.imageSlot))
+    )
+      return false;
+    for (const formula of copy.outfitFormulas) {
+      if (formula.audience.code !== channel.audience.code || formulaIds.has(formula.formulaId))
+        return false;
+      formulaIds.add(formula.formulaId);
+    }
+    for (const look of visual.looks) {
+      if (
+        look.audience.code !== channel.audience.code ||
+        lookIds.has(look.lookId) ||
+        coverAssetIds.has(look.coverAssetId)
+      )
+        return false;
+      lookIds.add(look.lookId);
+      coverAssetIds.add(look.coverAssetId);
+    }
+    if (currentImageSet !== undefined && currentImageSet !== null) {
+      const slots = currentImageSet.slots.filter(
+        (slot) => slot.audience?.code === channel.audience.code,
+      );
+      if (
+        slots.length !== visual.looks.length ||
+        new Set(slots.map((slot) => slot.imageSlot)).size !== slots.length ||
+        !visual.looks.every((look) =>
+          slots.some(
+            (slot) =>
+              slot.lookId === look.lookId &&
+              slot.imageSlot === look.imageSlot &&
+              slot.coverAssetId === look.coverAssetId &&
+              slot.fallbackAssetId === look.fallbackAssetId,
+          ),
+        )
+      )
+        return false;
+    }
+  }
+  if (currentImageSet === undefined) return true;
+  if (currentImageSet === null) return false;
+  const channelSlots = currentImageSet.slots.filter((slot) =>
+    Object.prototype.hasOwnProperty.call(slot, "audience"),
+  );
+  return channelSlots.length === lookIds.size;
 }
 
 export function evaluateContentPreflight(
@@ -187,8 +280,10 @@ export function evaluateContentPreflight(
         hasExpectedTierMetadata(tier, index) && hasFixedElementPalette(tier.element, tier.colors),
     );
   const expectedCalendar = CALENDAR_ENGINE.evaluate(fortuneDate);
+  const colorBasis = resolveDayColorBasis(fortuneDate, calendar?.colorBasis);
   const goldenDataReady =
     calendar !== null &&
+    colorBasis !== null &&
     fortuneDate >= "2026-01-01" &&
     fortuneDate <= "2027-01-01" &&
     calendar.calendarDataVersion === CURRENT_CALENDAR_DATA_VERSION &&
@@ -199,9 +294,9 @@ export function evaluateContentPreflight(
     calendar.calendar.dayElement === expectedCalendar.dayElement &&
     calendar.calendar.dayElementLabel ===
       FIVE_ELEMENT_PRESENTATION[expectedCalendar.dayElement].label &&
-    calendar.tiers.length === expectedCalendar.tiers.length &&
+    calendar.tiers.length === colorBasis.tiers.length &&
     calendar.tiers.every((tier, index) => {
-      const expectedTier = expectedCalendar.tiers[index];
+      const expectedTier = colorBasis.tiers[index];
       return (
         expectedTier !== undefined &&
         tier.rank === expectedTier.rank &&
@@ -221,7 +316,7 @@ export function evaluateContentPreflight(
   const copyReady =
     copy !== null &&
     copy.outfitFormulas.length >= 3 &&
-    hasRequiredFormulaKinds(copy.outfitFormulas);
+    hasRequiredFormulaKinds(copy.outfitFormulas, visual?.looks);
   const usableAsset = (assetId: string): boolean => {
     const asset = assets.get(assetId);
     return (
@@ -231,16 +326,13 @@ export function evaluateContentPreflight(
       asset.rightsRecordIds.every((rightsRecordId) => rights.has(rightsRecordId))
     );
   };
-  const requiredLooks =
-    visual?.looks.filter(
-      (look) => look.imageSlot === "required_primary" || look.imageSlot === "required_alternative",
-    ) ?? [];
   const slotCodes = visual?.looks.map((look) => look.imageSlot) ?? [];
+  const requiredLooks =
+    visual?.looks.filter((look) => minimumDailyImageSlots(slotCodes).includes(look.imageSlot)) ??
+    [];
   const coverAssetIds = visual?.looks.map((look) => look.coverAssetId) ?? [];
   const slotShapeReady =
-    slotCodes.filter((slot) => slot === "required_primary").length === 1 &&
-    slotCodes.filter((slot) => slot === "required_alternative").length === 1 &&
-    slotCodes.filter((slot) => slot === "optional").length <= 1 &&
+    hasDailyImageCoverage(slotCodes) &&
     new Set(coverAssetIds).size === coverAssetIds.length &&
     visual?.looks.every(
       (look) =>
@@ -305,7 +397,8 @@ export function evaluateContentPreflight(
         (look.fallbackAssetId === null || assets.has(look.fallbackAssetId))
       );
     }) &&
-    assets.has(poster.sampleAssetId);
+    assets.has(poster.sampleAssetId) &&
+    channelProjectionReady(snapshot, currentImageSet);
 
   const checks: Record<CheckCode, PreflightCheck> = {
     ai_label: check(
@@ -363,5 +456,44 @@ export function evaluateContentPreflight(
       "图片人工检查或权利材料不完整。",
     ),
   };
+  for (const channel of snapshot.audience_channels ?? []) {
+    const independent: DraftModules = {
+      ...snapshot,
+      copy_and_formula: channel.copy_and_formula,
+      visual_and_rights: channel.visual_and_rights,
+      // The actual shared poster sample is checked above. A channel's image
+      // readiness must not be inferred from the compatibility channel's sample.
+      poster_consistency:
+        poster === null
+          ? null
+          : {
+              ...poster,
+              sampleAssetId:
+                channel.visual_and_rights.looks[0]?.coverAssetId ?? "missing-poster-sample",
+            },
+    };
+    delete independent.audience_channels;
+    const imageSet =
+      currentImageSet === undefined || currentImageSet === null
+        ? currentImageSet
+        : {
+            ...currentImageSet,
+            slots: currentImageSet.slots.filter(
+              (slot) => slot.audience?.code === channel.audience.code,
+            ),
+          };
+    // Keep failures on their original check codes: first publication records
+    // pending checks, while restore can require every channel to pass them.
+    for (const entry of evaluateContentPreflight(
+      independent,
+      evidence,
+      fortuneDate,
+      imageSet,
+      globallyWithdrawnAssetIds,
+    )) {
+      if (entry.status !== "passed" && checks[entry.code].status === "passed")
+        checks[entry.code] = { ...entry, message: `${channel.audience.label}：${entry.message}` };
+    }
+  }
   return CHECK_ORDER.map((code) => checks[code]);
 }

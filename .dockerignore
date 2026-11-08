@@ -26,3 +26,9 @@ data
 compose*.yaml
 output
 assets/production-batches
+.tmp
+tmp
+**/.five-assets
+**/project.private.config.json
+.playwright-cli
+.playwright-mcp

@@ -1,0 +1,13 @@
+{
+  "appid": "wxbe3b2754cac74125",
+  "projectname": "five-miniprogram",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "dist/",
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "minified": true,
+    "postcss": true,
+    "enhance": false
+  }
+}

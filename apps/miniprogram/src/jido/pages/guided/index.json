@@ -1,0 +1,12 @@
+{
+  "component": true,
+  "usingComponents": {
+    "jido-nav": "../../components/nav/index",
+    "jido-scene": "../../components/scene/index"
+  },
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "#142235",
+  "enablePullDownRefresh": false,
+  "disableScroll": true
+}

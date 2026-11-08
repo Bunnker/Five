@@ -19,6 +19,34 @@ function serviceAt(instant: string, resolve: DailyContentResolutionReader["resol
 }
 
 describe("DailyContentService", () => {
+  it.each([
+    ["2026-09-23T11:59:59.999+08:00", "2026-09-23", "ready"],
+    ["2026-09-23T11:59:59.999+08:00", "2026-09-24", "ready"],
+    ["2026-09-23T23:59:59+08:00", "2026-09-25", "ready"],
+    ["2026-09-23T23:59:59+08:00", "2026-10-23", "ready"],
+    ["2026-09-23T23:59:59+08:00", "2026-10-24", "not_open"],
+    ["2026-09-23T23:59:59+08:00", "2026-10-24", "not_open"],
+  ] as const)(
+    "opens published outfit dates inside the 30-day future window at %s",
+    async (at, date, kind) => {
+      const resolve = vi.fn<DailyContentResolutionReader["resolve"]>().mockResolvedValue({
+        content: {
+          effectiveTo: "2026-09-26T18:00:00+08:00",
+          fortuneDate: date,
+          versions: { contentVersion: `content-${date}` },
+        } as DailyContent,
+        kind: "ready",
+        reason: "current",
+      });
+      const result = await serviceAt(at, resolve).read({
+        expectedContentVersion: null,
+        fortuneDate: date,
+      });
+      expect(result.kind).toBe(kind);
+      expect(resolve).toHaveBeenCalledTimes(kind === "ready" ? 1 : 0);
+    },
+  );
+
   it("anchors the 90-day public retention window to the date served at 18:00", async () => {
     const requestedFortuneDate = "2026-05-08";
     const content = {
