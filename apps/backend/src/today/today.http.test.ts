@@ -190,6 +190,13 @@ describe("GET /api/v1/today", () => {
     expect(todayResponse.statusCode).toBe(200);
     const today = todayResponse.json();
     expect(today.content.fortuneDate).toBe(today.publicContentContext.servedFortuneDate);
+    expect(today.content.publicDaily).toMatchObject({
+      fortune: { algorithmVersion: "public-daily-fortune-v1" },
+      numbers: { count: 3, pool: 49, values: expect.arrayContaining([expect.any(Number)]) },
+      zodiacs: { algorithmVersion: "daily-zodiac-relations-v1", items: expect.any(Array) },
+    });
+    expect(today.content.publicDaily.numbers.values).toHaveLength(3);
+    expect(today.content.publicDaily.zodiacs.items).toHaveLength(3);
     expect(today.content.tiers).toHaveLength(5);
     expect(today.content.outfitFormulas).toHaveLength(3);
     expect(today.content.looks.length).toBeGreaterThanOrEqual(2);

@@ -1443,6 +1443,19 @@
   font-family: var(--font-display);
   font-size: 27rpx;
 }
+.fh-zodiac-glyph {
+  display: block;
+  font-size: 30rpx;
+  line-height: 1;
+}
+.fh-zodiac-fallback {
+  display: block;
+  margin-top: 2rpx;
+  color: #7d6b50;
+  font-family: var(--font-display);
+  font-size: 16rpx;
+  line-height: 1;
+}
 .fh-zodiac-name {
   display: block;
   margin-top: 5rpx;

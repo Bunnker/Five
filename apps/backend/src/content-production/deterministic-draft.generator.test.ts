@@ -77,6 +77,7 @@ describe("deterministic daily draft generation", () => {
     const channels = generator.generate("2026-08-03", decision, [women, men]);
     expect(channels.calendar_algorithm).toEqual(legacy.calendar_algorithm);
     expect(channels.calendar_algorithm!.colorBasis).toEqual(decision);
+    expect(legacy.calendar_algorithm?.publicDaily?.fortune.title).toBe("明朗推进");
     expect(
       channels.audience_channels!.every((channel) =>
         channel.copy_and_formula.basis.steps.some((step) => step.includes("配色依据设为")),

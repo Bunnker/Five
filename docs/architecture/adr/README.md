@@ -99,4 +99,4 @@
 - [ADR-0061：按人群频道投影每日穿搭并兼容旧三套内容（Proposed）](0061-audience-channel-content.md)
 - [ADR-0062：按频道保存每日图片集合（Proposed）](0062-channel-image-set-storage.md)
 - [ADR-0063：男女频道的生产任务与图片选择使用同一频道键](./0063-audience-aware-production-persistence.md)
-- [ADR-0064：公共日运与个人八字日运分层（Proposed）](0064-public-daily-fortune-and-personal-mode-boundary.md)
+- [ADR-0064：公共日运与个人八字日运分层（Accepted）](0064-public-daily-fortune-and-personal-mode-boundary.md)

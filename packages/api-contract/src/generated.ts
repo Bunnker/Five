@@ -2853,7 +2853,8 @@ export interface components {
             posterTemplateVersion: string;
         };
         DailyContent: {
-            publicDaily?: components["schemas"]["PublicDailySummary"];
+            /** @description 公共日运模块；旧快照或数据不完整时显式为 null，客户端不得用原型值补齐。 */
+            publicDaily?: components["schemas"]["PublicDailySummary"] | null;
             colorBasis?: components["schemas"]["PublicColorBasis"];
             fortuneDate: components["schemas"]["FortuneDate"];
             audience?: components["schemas"]["UserAudience"];

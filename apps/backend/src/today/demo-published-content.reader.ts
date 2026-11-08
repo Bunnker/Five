@@ -244,7 +244,7 @@ export function createDemoDailyContent(fortuneDate: string): DailyContent {
   return {
     balanceSuggestion: copy.balanceSuggestion,
     basis: copy.basis,
-    ...(calendar.publicDaily === undefined ? {} : { publicDaily: calendar.publicDaily }),
+    publicDaily: calendar.publicDaily ?? null,
     calendar: calendar.calendar,
     effectiveFrom: publicWindow.effectiveFrom,
     effectiveTo: publicWindow.effectiveTo,

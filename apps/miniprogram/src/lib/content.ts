@@ -2,6 +2,7 @@ import { representationTtl } from "../../../web/src/lib/public-representation";
 export { representationTtl } from "../../../web/src/lib/public-representation";
 import type { components } from "@five/api-contract";
 import { isPublicColorBasis } from "@five/api-contract/color-basis";
+import { isOutfitSchema } from "@five/api-contract/outfit-library";
 import { reviewedColorPalette, isReviewedColorCode } from "../../../web/src/lib/color-palette";
 
 export type DailyContent = components["schemas"]["DailyContent"];
@@ -34,6 +35,27 @@ export type LookView = DailyContent["looks"][number] & {
   imageUrl: string;
   thumbnailUrl?: string;
 };
+type PublicDaily = NonNullable<DailyContent["publicDaily"]>;
+type PublicDailyView = Omit<PublicDaily, "zodiacs"> & {
+  zodiacs: Omit<PublicDaily["zodiacs"], "items"> & {
+    items: Array<PublicDaily["zodiacs"]["items"][number] & { glyph: string }>;
+  };
+};
+
+const ZODIAC_GLYPHS: Readonly<Record<string, string>> = {
+  "zodiac-鼠": "🐭",
+  "zodiac-牛": "🐮",
+  "zodiac-虎": "🐯",
+  "zodiac-兔": "🐰",
+  "zodiac-龙": "🐲",
+  "zodiac-蛇": "🐍",
+  "zodiac-马": "🐴",
+  "zodiac-羊": "🐑",
+  "zodiac-猴": "🐵",
+  "zodiac-鸡": "🐔",
+  "zodiac-狗": "🐶",
+  "zodiac-猪": "🐷",
+};
 export type ContentView = {
   date: string;
   civilDate?: string;
@@ -41,7 +63,7 @@ export type ContentView = {
   version: string;
   calendar: DailyContent["calendar"];
   colorBasis?: DailyContent["colorBasis"];
-  publicDaily?: DailyContent["publicDaily"];
+  publicDaily?: PublicDailyView | null;
   contextLabel: string;
   notice: string;
   tiers: TierView[];
@@ -181,13 +203,14 @@ function projectContent(content: DailyContent, origin: string, entry: Entry): Co
         return color;
       }),
     }));
+  const publicDaily = projectPublicDaily(content.publicDaily);
   return {
     date: content.fortuneDate,
     dateLabel: `${content.fortuneDate.slice(0, 4)}年${Number(content.fortuneDate.slice(5, 7))}月${Number(content.fortuneDate.slice(8, 10))}日`,
     version: content.versions.contentVersion,
     calendar: content.calendar,
     ...(content.colorBasis === undefined ? {} : { colorBasis: { ...content.colorBasis } }),
-    ...(content.publicDaily === undefined ? {} : { publicDaily: content.publicDaily }),
+    publicDaily,
     contextLabel: "",
     notice: "",
     tiers,
@@ -213,6 +236,19 @@ function projectContent(content: DailyContent, origin: string, entry: Entry): Co
     ...(content.audience === undefined && entry.audience === undefined
       ? {}
       : { audience: content.audience ?? entry.audience }),
+  };
+}
+
+function projectPublicDaily(value: DailyContent["publicDaily"]): PublicDailyView | null {
+  if (!isOutfitSchema("PublicDailySummary", value)) return null;
+  const items = value.zodiacs.items.map((item) => ({
+    ...item,
+    glyph: ZODIAC_GLYPHS[item.iconKey] ?? "印",
+  }));
+  if (value.numbers.values.length !== 3 || items.length !== 3) return null;
+  return {
+    ...value,
+    zodiacs: { ...value.zodiacs, items },
   };
 }
 
