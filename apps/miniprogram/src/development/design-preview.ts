@@ -22,9 +22,9 @@ const PREVIEW_PUBLIC_DAILY: NonNullable<ContentView["publicDaily"]> = {
   zodiacs: {
     algorithmVersion: "daily-zodiac-relations-v1",
     items: [
-      { name: "兔", iconKey: "zodiac-兔", glyph: "🐰" },
-      { name: "虎", iconKey: "zodiac-虎", glyph: "🐯" },
-      { name: "马", iconKey: "zodiac-马", glyph: "🐴" },
+      { name: "兔", iconKey: "zodiac-兔", iconPath: "/assets/zodiac/rabbit.svg" },
+      { name: "虎", iconKey: "zodiac-虎", iconPath: "/assets/zodiac/tiger.svg" },
+      { name: "马", iconKey: "zodiac-马", iconPath: "/assets/zodiac/horse.svg" },
     ],
   },
 };

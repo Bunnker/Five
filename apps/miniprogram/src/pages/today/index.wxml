@@ -207,22 +207,18 @@
           </view>
           <view class="fh-daily-picks">
             <view class="fh-daily-pick fh-number-pick" aria-label="三个公共吉祥数字">
-              <view class="fh-pick-heading"><text class="fh-pick-seal">数</text><text>吉祥数字</text></view>
+              <view class="fh-pick-heading"><text>吉祥数字</text></view>
               <view class="fh-number-row">
                 <view wx:for="{{view.publicDaily.numbers.values}}" wx:key="*this" class="fh-number-tablet">
                   <text class="fh-number-value">{{item}}</text>
-                  <text class="fh-number-caption">第{{index === 0 ? '一' : index === 1 ? '二' : '三'}}数</text>
                 </view>
               </view>
             </view>
             <view class="fh-daily-pick fh-zodiac-pick" aria-label="三个公共生肖">
-              <view class="fh-pick-heading"><text class="fh-pick-seal">肖</text><text>公共生肖</text></view>
+              <view class="fh-pick-heading"><text>今日生肖</text></view>
               <view class="fh-zodiac-row">
                 <view wx:for="{{view.publicDaily.zodiacs.items}}" wx:key="name" class="fh-zodiac-item" aria-label="{{item.name}}">
-                  <view class="fh-zodiac-emblem" aria-label="{{item.name}}图标 {{item.iconKey}}">
-                    <text class="fh-zodiac-glyph" aria-hidden="true">{{item.glyph}}</text>
-                    <text class="fh-zodiac-fallback">{{item.name}}</text>
-                  </view>
+                  <image class="fh-zodiac-icon" src="{{item.iconPath}}" mode="aspectFit" aria-label="{{item.name}}图标" />
                   <text class="fh-zodiac-name">{{item.name}}</text>
                 </view>
               </view>

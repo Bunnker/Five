@@ -37,23 +37,14 @@ export type LookView = DailyContent["looks"][number] & {
 type PublicDaily = NonNullable<DailyContent["publicDaily"]>;
 type PublicDailyView = Omit<PublicDaily, "zodiacs"> & {
   zodiacs: Omit<PublicDaily["zodiacs"], "items"> & {
-    items: Array<PublicDaily["zodiacs"]["items"][number] & { glyph: string }>;
+    items: Array<PublicDaily["zodiacs"]["items"][number] & { iconPath: string }>;
   };
 };
 
-const ZODIAC_GLYPHS: Readonly<Record<string, string>> = {
-  "zodiac-鼠": "🐭",
-  "zodiac-牛": "🐮",
-  "zodiac-虎": "🐯",
-  "zodiac-兔": "🐰",
-  "zodiac-龙": "🐲",
-  "zodiac-蛇": "🐍",
-  "zodiac-马": "🐴",
-  "zodiac-羊": "🐑",
-  "zodiac-猴": "🐵",
-  "zodiac-鸡": "🐔",
-  "zodiac-狗": "🐶",
-  "zodiac-猪": "🐷",
+const ZODIAC_ICON_PATHS: Readonly<Record<string, string>> = {
+  "zodiac-兔": "/assets/zodiac/rabbit.svg",
+  "zodiac-虎": "/assets/zodiac/tiger.svg",
+  "zodiac-马": "/assets/zodiac/horse.svg",
 };
 export type ContentView = {
   date: string;
@@ -242,7 +233,7 @@ function projectPublicDaily(value: DailyContent["publicDaily"]): PublicDailyView
   if (!isPublicDailySummary(value)) return null;
   const items = value.zodiacs.items.map((item) => ({
     ...item,
-    glyph: ZODIAC_GLYPHS[item.iconKey] ?? "印",
+    iconPath: ZODIAC_ICON_PATHS[item.iconKey] ?? "/assets/zodiac/seal.svg",
   }));
   if (value.numbers.values.length !== 3 || items.length !== 3) return null;
   return {

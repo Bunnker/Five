@@ -28,7 +28,13 @@ describe("设计预览夹具边界", () => {
     expect(anchor?.looks).toHaveLength(3);
     expect(anchor?.publicDaily).toMatchObject({
       numbers: { values: [5, 36, 46] },
-      zodiacs: { items: [{ name: "兔" }, { name: "虎" }, { name: "马" }] },
+      zodiacs: {
+        items: [
+          { name: "兔", iconPath: "/assets/zodiac/rabbit.svg" },
+          { name: "虎", iconPath: "/assets/zodiac/tiger.svg" },
+          { name: "马", iconPath: "/assets/zodiac/horse.svg" },
+        ],
+      },
     });
     expect(anchor?.looks.every((look) => look.imageUrl.startsWith("/assets/design-preview/"))).toBe(
       true,

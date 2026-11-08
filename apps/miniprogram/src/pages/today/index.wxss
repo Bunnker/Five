@@ -1469,6 +1469,100 @@
   color: #9c8b72;
   font-size: 20rpx;
 }
+
+/* Public fortune redesign: quiet editorial paper rhythm, fewer nested controls. */
+.fh-daily-summary {
+  margin: 24rpx 20rpx 10rpx;
+}
+.fh-fortune-frame {
+  min-height: 94rpx;
+  padding: 16rpx 18rpx;
+  gap: 14rpx;
+  border-color: #b9aa8a;
+  background: rgba(250, 247, 237, 0.78);
+  box-shadow: none;
+}
+.fh-fortune-seal {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 6rpx;
+  font-size: 22rpx;
+}
+.fh-fortune-kicker {
+  color: #796742;
+  font-size: 21rpx;
+  letter-spacing: 2rpx;
+  line-height: 1.35;
+}
+.fh-fortune-summary {
+  margin-top: 6rpx;
+  font-size: 27rpx;
+  line-height: 1.42;
+}
+.fh-fortune-chevron {
+  font-size: 30rpx;
+}
+.fh-daily-picks {
+  gap: 14rpx;
+  margin-top: 14rpx;
+}
+.fh-daily-pick {
+  min-height: 190rpx;
+  padding: 20rpx 18rpx 22rpx;
+  border-color: #c9bda3;
+  background: rgba(253, 250, 241, 0.48);
+}
+.fh-pick-heading {
+  display: block;
+  padding-bottom: 12rpx;
+  border-bottom: 2rpx solid #a9a98a;
+  color: #514635;
+  font-size: 28rpx;
+  letter-spacing: 1rpx;
+}
+.fh-number-row,
+.fh-zodiac-row {
+  margin-top: 28rpx;
+  gap: 6rpx;
+}
+.fh-number-tablet {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: none;
+}
+.fh-number-value {
+  transform: none;
+  color: #3c3023;
+  font-size: 52rpx;
+  line-height: 1;
+}
+.fh-number-caption {
+  display: none;
+}
+.fh-zodiac-emblem,
+.fh-zodiac-glyph,
+.fh-zodiac-fallback {
+  display: none;
+}
+.fh-zodiac-icon {
+  display: block;
+  width: 72rpx;
+  height: 72rpx;
+  margin: 0 auto;
+}
+.fh-zodiac-name {
+  margin-top: 10rpx;
+  color: #4d4636;
+  font-family: var(--font-display);
+  font-size: 25rpx;
+}
+.fh-daily-note {
+  margin-top: 16rpx;
+  color: #8e7d62;
+  font-size: 19rpx;
+  letter-spacing: 1rpx;
+}
 .fh-daily-unavailable {
   display: flex;
   align-items: center;

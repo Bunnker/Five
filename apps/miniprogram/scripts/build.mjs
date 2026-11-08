@@ -68,7 +68,7 @@ async function collect(directory, relative = "") {
     if (!designPreview && (name === "development" || name === "assets/design-preview")) continue;
     if (entry.isDirectory()) await collect(source, name);
     else if (
-      /\.(json|wxml|wxss|png|jpg|woff2|txt|m4a)$/.test(entry.name) ||
+      /\.(json|wxml|wxss|png|jpg|svg|woff2|txt|m4a)$/.test(entry.name) ||
       // 几渡的 runtime/conversation 由多个页面共享，逐文件保留 CommonJS 单例。
       (name.startsWith("jido/") && entry.name.endsWith(".js") && !entry.name.endsWith(".test.js"))
     ) {
