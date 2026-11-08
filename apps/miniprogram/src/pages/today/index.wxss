@@ -1291,6 +1291,208 @@
   margin-top: 10rpx;
 }
 
+.fh-daily-summary {
+  margin: 18rpx 20rpx 8rpx;
+}
+.fh-fortune-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  min-height: 112rpx;
+  padding: 20rpx 22rpx;
+  border: 1rpx solid #cbbd9f;
+  background: #faf6e9;
+  box-shadow: inset 0 0 0 2rpx rgba(255, 252, 239, 0.7);
+}
+.fh-fortune-frame::before,
+.fh-fortune-frame::after {
+  content: "";
+  position: absolute;
+  width: 16rpx;
+  height: 16rpx;
+  border-color: #b79a67;
+}
+.fh-fortune-frame::before {
+  top: 8rpx;
+  left: 8rpx;
+  border-top: 2rpx solid;
+  border-left: 2rpx solid;
+}
+.fh-fortune-frame::after {
+  right: 8rpx;
+  bottom: 8rpx;
+  border-right: 2rpx solid;
+  border-bottom: 2rpx solid;
+}
+.fh-fortune-seal,
+.fh-pick-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: #fff5df;
+  background: #a83a2a;
+  font-family: var(--font-display);
+  border-radius: 4rpx;
+  box-shadow: inset 0 0 0 2rpx #d69d79;
+}
+.fh-fortune-seal {
+  width: 62rpx;
+  height: 62rpx;
+  font-size: 24rpx;
+  letter-spacing: 2rpx;
+  writing-mode: vertical-rl;
+}
+.fh-fortune-copy {
+  flex: 1;
+  min-width: 0;
+}
+.fh-fortune-kicker {
+  color: #8d6d3d;
+  font-size: 23rpx;
+  line-height: 1.5;
+  letter-spacing: 1rpx;
+}
+.fh-fortune-summary {
+  display: block;
+  margin-top: 4rpx;
+  color: #3e3428;
+  font-family: var(--font-display);
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+.fh-fortune-chevron {
+  flex: 0 0 auto;
+  color: #9b835d;
+  font-size: 36rpx;
+}
+.fh-daily-picks {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 12rpx;
+}
+.fh-daily-pick {
+  flex: 1;
+  min-width: 0;
+  padding: 16rpx 14rpx 14rpx;
+  border: 1rpx solid #d2c5aa;
+  background: rgba(253, 250, 240, 0.82);
+}
+.fh-pick-heading {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  color: #675842;
+  font-family: var(--font-display);
+  font-size: 25rpx;
+}
+.fh-pick-seal {
+  width: 34rpx;
+  height: 34rpx;
+  font-size: 21rpx;
+}
+.fh-number-row,
+.fh-zodiac-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8rpx;
+  margin-top: 14rpx;
+}
+.fh-number-tablet {
+  flex: 1;
+  min-width: 0;
+  padding: 10rpx 4rpx 8rpx;
+  text-align: center;
+  border: 1rpx solid #c5b692;
+  background: #f8f2e2;
+  transform: skew(-4deg);
+}
+.fh-number-value,
+.fh-number-caption {
+  display: block;
+  transform: skew(4deg);
+}
+.fh-number-value {
+  color: #3e3528;
+  font-family: var(--font-display);
+  font-size: 38rpx;
+  line-height: 1.1;
+}
+.fh-number-caption {
+  margin-top: 3rpx;
+  color: #9b896d;
+  font-size: 18rpx;
+}
+.fh-zodiac-item {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.fh-zodiac-emblem {
+  width: 54rpx;
+  height: 54rpx;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx solid #af9870;
+  border-radius: 50%;
+  color: #5d4d38;
+  background: #f9f1dc;
+  font-family: var(--font-display);
+  font-size: 27rpx;
+}
+.fh-zodiac-name {
+  display: block;
+  margin-top: 5rpx;
+  color: #716047;
+  font-size: 20rpx;
+}
+.fh-daily-note {
+  display: block;
+  margin-top: 10rpx;
+  text-align: center;
+  color: #9c8b72;
+  font-size: 20rpx;
+}
+.fh-daily-unavailable {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin: 18rpx 20rpx 8rpx;
+  padding: 18rpx 20rpx;
+  color: #8e7e67;
+  border: 1rpx dashed #cbbda4;
+  background: #f7f1e4;
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+.fh-fortune-sheet-mask {
+  z-index: 65;
+}
+.fh-fortune-sheet-title {
+  margin: 8rpx 0 12rpx;
+  color: #41372a;
+  font-family: var(--font-display);
+  font-size: 42rpx;
+}
+.fh-fortune-action {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  padding: 18rpx 20rpx;
+  border-left: 4rpx solid #a83a2a;
+  background: #f3ecdb;
+  color: #63533d;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+.fh-fortune-action-label {
+  color: #9a7045;
+  font-size: 22rpx;
+}
+
 .fh-basis-card {
   margin: 28rpx 0 12rpx;
   padding: 24rpx;

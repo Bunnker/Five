@@ -191,6 +191,45 @@
             ><view class="fh-lock-foot">{{lockFoot}}</view></view
           >
         </view>
+        <view wx:if="{{readable && view && view.publicDaily}}" class="fh-daily-summary">
+          <view
+            class="fh-fortune-frame"
+            bindtap="openFortuneSheet"
+            role="button"
+            aria-label="打开{{view.publicDaily.fortune.title}}今日运势"
+          >
+            <view class="fh-fortune-seal" aria-hidden="true">日运</view>
+            <view class="fh-fortune-copy">
+              <view class="fh-fortune-kicker">今日运势 · {{view.publicDaily.fortune.title}}</view>
+              <text class="fh-fortune-summary">{{view.publicDaily.fortune.summary}}</text>
+            </view>
+            <text class="fh-fortune-chevron" aria-hidden="true">⌄</text>
+          </view>
+          <view class="fh-daily-picks">
+            <view class="fh-daily-pick fh-number-pick" aria-label="三个公共吉祥数字">
+              <view class="fh-pick-heading"><text class="fh-pick-seal">数</text><text>吉祥数字</text></view>
+              <view class="fh-number-row">
+                <view wx:for="{{view.publicDaily.numbers.values}}" wx:key="*this" class="fh-number-tablet">
+                  <text class="fh-number-value">{{item}}</text>
+                  <text class="fh-number-caption">第{{index === 0 ? '一' : index === 1 ? '二' : '三'}}数</text>
+                </view>
+              </view>
+            </view>
+            <view class="fh-daily-pick fh-zodiac-pick" aria-label="三个公共今日生肖">
+              <view class="fh-pick-heading"><text class="fh-pick-seal">肖</text><text>今日生肖</text></view>
+              <view class="fh-zodiac-row">
+                <view wx:for="{{view.publicDaily.zodiacs.items}}" wx:key="name" class="fh-zodiac-item" aria-label="{{item.name}}">
+                  <view class="fh-zodiac-emblem" aria-hidden="true">{{item.name}}</view>
+                  <text class="fh-zodiac-name">{{item.name}}</text>
+                </view>
+              </view>
+            </view>
+          </view>
+          <text class="fh-daily-note">随所选日期更新 · 公共日内容</text>
+        </view>
+        <view wx:elif="{{readable && view}}" class="fh-daily-unavailable">
+          <text class="fh-pick-seal">日</text><text>今日运势、数字与生肖正在准备，请稍后刷新。</text>
+        </view>
         <view wx:if="{{readable}}" class="fh-page-motto"
           ><text></text><view>顺应五行 · 日有所宜</view><text></text
         ></view>
@@ -405,6 +444,22 @@
       ><view class="fh-sheet-foot">价格和会员周期待确认。体验状态仅保留在本次页面内。</view></view
     ></view
   >
+  <view
+    wx:if="{{fortuneSheetOpen && view && view.publicDaily}}"
+    class="fh-sheet-mask fh-fortune-sheet-mask"
+    bindtap="closeFortuneSheet"
+    catchtouchstart="fortuneSheetTouchStart"
+    catchtouchend="fortuneSheetTouchEnd"
+  >
+    <view class="fh-sheet fh-fortune-sheet" catchtap="swallowFortuneSheet">
+      <view class="fh-sheet-head"><text>今日运势</text><button bindtap="closeFortuneSheet" aria-label="关闭今日运势">×</button></view>
+      <view class="fh-sheet-note">{{view.dateLabel}} · 公共日内容</view>
+      <view class="fh-fortune-sheet-title">{{view.publicDaily.fortune.title}}</view>
+      <view class="fh-sheet-desc">{{view.publicDaily.fortune.summary}}</view>
+      <view class="fh-fortune-action"><text class="fh-fortune-action-label">今日行动</text><text>{{view.publicDaily.fortune.action}}</text></view>
+      <view class="fh-sheet-foot">{{view.publicDaily.fortune.disclaimer}}</view>
+    </view>
+  </view>
 </view>
 
 <first-use id="first-use-guide" wx:if="{{introOpen && readable && !singlePage && !designPreview}}" step="{{introStep}}" target="{{introTarget}}" viewport-height="{{introViewportHeight}}" viewport-width="{{introViewportWidth}}" android="{{introAndroid}}" capsule-step="{{introCapsuleStep}}" bindnext="nextIntro" bindprevious="previousIntro" bindfinish="finishIntro" />

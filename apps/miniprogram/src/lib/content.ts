@@ -41,6 +41,7 @@ export type ContentView = {
   version: string;
   calendar: DailyContent["calendar"];
   colorBasis?: DailyContent["colorBasis"];
+  publicDaily?: DailyContent["publicDaily"];
   contextLabel: string;
   notice: string;
   tiers: TierView[];
@@ -186,6 +187,7 @@ function projectContent(content: DailyContent, origin: string, entry: Entry): Co
     version: content.versions.contentVersion,
     calendar: content.calendar,
     ...(content.colorBasis === undefined ? {} : { colorBasis: { ...content.colorBasis } }),
+    ...(content.publicDaily === undefined ? {} : { publicDaily: content.publicDaily }),
     contextLabel: "",
     notice: "",
     tiers,

@@ -29,6 +29,7 @@ type Harness = {
       screenName: string;
       paletteTitle: string;
       sheetOpen: boolean;
+      fortuneSheetOpen: boolean;
       previewMember: boolean;
       authPhase: string;
       authLabel: string;
@@ -56,6 +57,10 @@ type Harness = {
   toggleMember: () => void;
   openSheet: () => void;
   closeSheet: () => void;
+  openFortuneSheet: () => void;
+  closeFortuneSheet: () => void;
+  fortuneSheetTouchStart: (event: { touches: { clientX: number; clientY: number }[] }) => void;
+  fortuneSheetTouchEnd: (event: { changedTouches: { clientX: number; clientY: number }[] }) => void;
   unlockDay: () => void;
   swipeStart: (event: { touches: { clientX: number; clientY: number }[] }) => void;
   swipeEnd: (event: { changedTouches: { clientX: number; clientY: number }[] }) => void;
@@ -162,6 +167,34 @@ function channelContent(date: string, channel: "women" | "men"): DailyContent {
         ? [...formula.lookIds, "look-third"]
         : formula.lookIds,
   }));
+  return content;
+}
+
+function publicDailyContent(date = "2026-08-07"): DailyContent {
+  const content = dailyContentFixture(date);
+  content.publicDaily = {
+    fortune: {
+      title: "稳中有进",
+      summary: "先稳住节奏，再把一件重要的事推进到底。",
+      action: "减少分心，给手头事项留出完整时间。",
+      disclaimer: "公共日期内容，仅供传统文化参考。",
+      algorithmVersion: "public-daily-fortune-v1",
+    },
+    numbers: {
+      algorithmVersion: "date-seed-sha256-v1-compatible",
+      count: 3,
+      pool: 49,
+      values: [5, 36, 46],
+    },
+    zodiacs: {
+      algorithmVersion: "daily-zodiac-relations-v1",
+      items: [
+        { name: "兔", iconKey: "zodiac-兔" },
+        { name: "虎", iconKey: "zodiac-虎" },
+        { name: "马", iconKey: "zodiac-马" },
+      ],
+    },
+  };
   return content;
 }
 
@@ -300,6 +333,25 @@ describe("首页原生日期与设计预览", () => {
     expect(modal).not.toHaveBeenCalled();
     expect(authLogin).not.toHaveBeenCalled();
     expect(authRequest).not.toHaveBeenCalled();
+  });
+
+  it("首页常驻公共运势、三个数字和三个生肖，只有运势横框打开抽屉", async () => {
+    open({ fortuneDate: "2026-08-07" });
+    await deliver(publicDailyContent());
+    expect(page.data.view?.publicDaily).toMatchObject({
+      fortune: { title: "稳中有进" },
+      numbers: { values: [5, 36, 46] },
+      zodiacs: { items: [{ name: "兔" }, { name: "虎" }, { name: "马" }] },
+    });
+    expect(page.data.fortuneSheetOpen).toBe(false);
+    page.openFortuneSheet();
+    expect(page.data.fortuneSheetOpen).toBe(true);
+    page.closeFortuneSheet();
+    expect(page.data.fortuneSheetOpen).toBe(false);
+    page.openFortuneSheet();
+    page.fortuneSheetTouchStart({ touches: [{ clientX: 100, clientY: 600 }] });
+    page.fortuneSheetTouchEnd({ changedTouches: [{ clientX: 100, clientY: 680 }] });
+    expect(page.data.fortuneSheetOpen).toBe(false);
   });
 
   it("匿名用户可进入日历、选择公开日期和打开穿搭详情", async () => {

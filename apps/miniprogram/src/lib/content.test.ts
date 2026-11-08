@@ -133,6 +133,55 @@ describe("小程序公开内容读取", () => {
     expect(result.view.looks).toHaveLength(2);
   });
 
+  it("把公共日运、三个数字和三个生肖随同选定日期投影到首页视图", async () => {
+    const content = dailyContentFixture("2026-08-07");
+    content.publicDaily = {
+      fortune: {
+        title: "稳中有进",
+        summary: "先稳住节奏，再把一件重要的事推进到底。",
+        action: "减少分心，给手头事项留出完整时间。",
+        disclaimer: "公共日期内容，仅供传统文化参考。",
+        algorithmVersion: "public-daily-fortune-v1",
+      },
+      numbers: {
+        algorithmVersion: "date-seed-sha256-v1-compatible",
+        count: 3,
+        pool: 49,
+        values: [5, 36, 46],
+      },
+      zodiacs: {
+        algorithmVersion: "daily-zodiac-relations-v1",
+        items: [
+          { name: "兔", iconKey: "zodiac-兔" },
+          { name: "虎", iconKey: "zodiac-虎" },
+          { name: "马", iconKey: "zodiac-马" },
+        ],
+      },
+    };
+    const result = await loadContent(
+      { fortuneDate: content.fortuneDate },
+      async () =>
+        response({
+          data: {
+            requestedFortuneDate: content.fortuneDate,
+            content,
+            resolution: { servedContentVersion: content.versions.contentVersion },
+          },
+        }),
+      origin,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      view: {
+        date: "2026-08-07",
+        publicDaily: {
+          numbers: { values: [5, 36, 46] },
+          zodiacs: { items: [{ name: "兔" }, { name: "虎" }, { name: "马" }] },
+        },
+      },
+    });
+  });
+
   it("直接消费服务端在 18:00 提前交付的日期，不再次推进", async () => {
     const r = response();
     const content = dailyContentFixture("2026-08-08");

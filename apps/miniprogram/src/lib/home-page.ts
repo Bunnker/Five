@@ -111,6 +111,7 @@ function initialData() {
     afternoon: false,
     previewMember: false,
     sheetOpen: false,
+    fortuneSheetOpen: false,
     datePolicy: "",
     accessLabel: "",
     lockTitle: "",
@@ -197,6 +198,12 @@ type Methods = {
   resetPreview: () => void;
   openSheet: () => void;
   closeSheet: () => void;
+  openFortuneSheet: () => void;
+  closeFortuneSheet: () => void;
+  swallowFortuneSheet: () => void;
+  fortuneSheetTouchStart: (event: Touch) => void;
+  fortuneSheetTouchEnd: (event: Touch) => void;
+  fortuneSheetTouchStartY?: number;
   unlockDay: () => void;
   previewMembership: () => void;
   swallow: () => void;
@@ -575,6 +582,7 @@ export function registerHomePage(): void {
         paletteTitle: preview?.paletteTitle() ?? "当日宜穿",
         afternoon: preview?.afternoon ?? false,
         previewMember: preview?.member ?? false,
+        fortuneSheetOpen: false,
         accessLabel,
         lockTitle:
           access === "soon"
@@ -702,7 +710,13 @@ export function registerHomePage(): void {
       const next: unknown = event.currentTarget.dataset.screen;
       if (next !== "home" && next !== "calendar" && next !== "healing") return;
       this.touchStart = undefined;
-      this.setData({ screenName: next, sheetOpen: false, swipeDirection: "", introOpen: false });
+      this.setData({
+        screenName: next,
+        sheetOpen: false,
+        fortuneSheetOpen: false,
+        swipeDirection: "",
+        introOpen: false,
+      });
       this.renderHome();
       void wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     },
@@ -772,6 +786,26 @@ export function registerHomePage(): void {
     },
     closeSheet() {
       this.setData({ sheetOpen: false });
+    },
+    openFortuneSheet() {
+      if (this.data.readable && this.data.view?.publicDaily !== undefined)
+        this.setData({ fortuneSheetOpen: true });
+    },
+    closeFortuneSheet() {
+      this.setData({ fortuneSheetOpen: false });
+    },
+    swallowFortuneSheet() {
+      /* Keep taps inside the fortune sheet from closing the scrim. */
+    },
+    fortuneSheetTouchStart(event) {
+      const touch = event.touches[0];
+      if (touch) this.fortuneSheetTouchStartY = touch.clientY;
+    },
+    fortuneSheetTouchEnd(event) {
+      const touch = event.changedTouches[0];
+      const startY = this.fortuneSheetTouchStartY;
+      this.fortuneSheetTouchStartY = undefined;
+      if (touch && startY !== undefined && touch.clientY - startY > 56) this.closeFortuneSheet();
     },
     unlockDay() {
       if (this.preview) {
