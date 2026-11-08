@@ -155,9 +155,7 @@ function projectDailyContentSnapshotWithUrls(
     ...(calendar.colorBasis === undefined
       ? {}
       : { colorBasis: publicColorBasis(calendar.colorBasis) }),
-    ...(calendar.publicDaily === undefined
-      ? {}
-      : { publicDaily: structuredClone(calendar.publicDaily) }),
+    publicDaily: calendar.publicDaily === undefined ? null : structuredClone(calendar.publicDaily),
     balanceSuggestion: structuredClone(copy.balanceSuggestion),
     basis: structuredClone(copy.basis),
     calendar: {

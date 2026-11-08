@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { CalendarRuleEngine } from "./calendar-rule-engine";
+import { CalendarRuleEngine, type FiveElement } from "./calendar-rule-engine";
 
 export const PUBLIC_DAILY_ALGORITHM_VERSION = "public-daily-fortune-v1" as const;
 export const PUBLIC_LUCKY_NUMBERS_ALGORITHM_VERSION = "date-seed-sha256-v1-compatible" as const;
@@ -111,16 +111,6 @@ export interface PublicDailyResult {
   zodiacs: LuckyZodiac;
 }
 
-function validateDate(date: string): void {
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(date)) {
-    throw new Error("date must use YYYY-MM-DD");
-  }
-  const parsed = new Date(`${date}T00:00:00.000Z`);
-  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
-    throw new Error("date must be a valid Gregorian date");
-  }
-}
-
 function zodiac(branch: Branch): Zodiac {
   return ZODIACS[BRANCHES.indexOf(branch)]!;
 }
@@ -186,10 +176,12 @@ function publicZodiacs(dayBranch: Branch): LuckyZodiac {
   return { algorithmVersion: PUBLIC_LUCKY_ZODIAC_ALGORITHM_VERSION, items };
 }
 
-export function calculatePublicDailyResult(date: string): PublicDailyResult {
-  validateDate(date);
+export function calculatePublicDailyResult(
+  date: string,
+  publicElement?: FiveElement,
+): PublicDailyResult {
   const calendar = new CalendarRuleEngine().evaluate(date);
-  const element = calendar.dayElement as Element;
+  const element = (publicElement ?? calendar.dayElement) as Element;
   const fortune = {
     ...FORTUNE_BY_ELEMENT[element],
     algorithmVersion: PUBLIC_DAILY_ALGORITHM_VERSION,

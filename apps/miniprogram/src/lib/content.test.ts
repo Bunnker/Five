@@ -180,6 +180,51 @@ describe("小程序公开内容读取", () => {
         },
       },
     });
+    if (!result.ok) return;
+    expect(result.view.publicDaily?.zodiacs.items[0]?.glyph).toBe("🐰");
+  });
+
+  it("把缺失或不足三项的公共日运标记为不可用，不渲染样例", async () => {
+    const content = dailyContentFixture("2026-08-07");
+    content.publicDaily = {
+      fortune: {
+        title: "稳中有进",
+        summary: "公共日运",
+        action: "按节奏推进",
+        disclaimer: "公共日期内容，仅供传统文化参考。",
+        algorithmVersion: "public-daily-fortune-v1",
+      },
+      numbers: {
+        algorithmVersion: "date-seed-sha256-v1-compatible",
+        count: 3,
+        pool: 49,
+        values: [5, 36] as unknown as [number, number, number],
+      },
+      zodiacs: {
+        algorithmVersion: "daily-zodiac-relations-v1",
+        items: [
+          { name: "兔", iconKey: "zodiac-兔" },
+          { name: "虎", iconKey: "zodiac-虎" },
+        ] as unknown as [
+          { name: "兔"; iconKey: "zodiac-兔" },
+          { name: "虎"; iconKey: "zodiac-虎" },
+          { name: "马"; iconKey: "zodiac-马" },
+        ],
+      },
+    };
+    const result = await loadContent(
+      { fortuneDate: content.fortuneDate },
+      async () =>
+        response({
+          data: {
+            requestedFortuneDate: content.fortuneDate,
+            content,
+            resolution: { servedContentVersion: content.versions.contentVersion },
+          },
+        }),
+      origin,
+    );
+    expect(result).toMatchObject({ ok: true, view: { publicDaily: null } });
   });
 
   it("直接消费服务端在 18:00 提前交付的日期，不再次推进", async () => {

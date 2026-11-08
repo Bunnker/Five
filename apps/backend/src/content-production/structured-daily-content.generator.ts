@@ -231,7 +231,7 @@ export class StructuredDailyContentGenerator {
         ...(colorBasis === undefined ? {} : { colorBasis: structuredClone(colorBasis) }),
         algorithmVersion: CURRENT_CALENDAR_ALGORITHM_VERSION,
         publicDaily: (() => {
-          const result = calculatePublicDailyResult(fortuneDate);
+          const result = calculatePublicDailyResult(fortuneDate, basis.element);
           return {
             fortune: result.fortune,
             numbers: { ...result.numbers, values: [...result.numbers.values] },
