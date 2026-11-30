@@ -41,7 +41,6 @@ import {
   type HomeDateCell,
 } from "./home-model";
 import type { WechatAuthSession } from "./wechat-auth";
-import type { components } from "@five/api-contract";
 import { getWechatAuthSession } from "./wechat-auth-wx";
 import {
   DEFAULT_OUTFIT_AUDIENCE,
@@ -59,8 +58,6 @@ import {
   isCalendarDate,
   PUBLIC_FUTURE_OUTFIT_DAYS,
 } from "../../../web/src/lib/public-calendar";
-
-type UserAudience = components["schemas"]["UserAudience"];
 
 function initialData() {
   return {
@@ -116,8 +113,8 @@ type CachedDate = {
   expiresAt: number;
   result: Extract<LoadResult, { ok: true }>;
 };
-function dateCacheKey(date: string, audience: UserAudience | undefined): string {
-  return `${date}::${audience ?? DEFAULT_OUTFIT_AUDIENCE}`;
+function dateCacheKey(date: string, audience: OutfitAudience): string {
+  return `${date}::${audience}`;
 }
 type Methods = {
   introEligible?: boolean;
@@ -153,11 +150,12 @@ type Methods = {
   cacheDate: (result: LoadResult) => void;
   cachedDate: (
     date: string,
-    audience?: UserAudience,
+    audience?: OutfitAudience,
   ) => Extract<LoadResult, { ok: true }> | undefined;
   prefetchAdjacent: (selected: string, civilDate: string) => void;
   reloadCalendar: (force?: boolean) => void;
   prepareSession: (entry: Entry) => void;
+  loadAccountOutfitsFromFortune: (view: ContentView | null | undefined) => void;
   loadDate: (date: string, fromSwipe?: boolean) => void;
   stepDate: (delta: number) => void;
   showFutureLimitToast: () => void;
@@ -247,7 +245,7 @@ export function registerHomePage(): void {
       this.prefetchingDates?.clear();
     },
     cacheDate(result) {
-      if (!result.ok || result.ttlMs <= 0) return;
+      if (!result.ok || result.ttlMs <= 0 || !isOutfitAudience(result.view.audience)) return;
       const civilDate = result.view.civilDate ?? this.data.civilDate;
       if (!civilDate) return;
       this.dateCache ??= new Map();
@@ -311,8 +309,16 @@ export function registerHomePage(): void {
             apiOrigin,
             previewNetworkDiagnostics(),
           );
-          if (this.pageVisible && this.session === session && revision === this.dateCacheRevision)
-            this.cacheDate(result);
+          if (
+            result.ok &&
+            this.pageVisible &&
+            this.session === session &&
+            revision === this.dateCacheRevision
+          ) {
+            // A public fortune share never consulted the account's outfit preference.
+            if (entry.kind === "fortune") this.loadAccountOutfitsFromFortune(result.view);
+            else this.cacheDate(result);
+          }
           return result;
         },
         (state) => this.renderHome(state),
@@ -322,6 +328,17 @@ export function registerHomePage(): void {
         },
       );
       this.session = session;
+    },
+    loadAccountOutfitsFromFortune(view) {
+      if (
+        !view ||
+        this.entry?.kind !== "fortune" ||
+        this.data.homeSection !== "elements" ||
+        this.data.singlePage
+      )
+        return;
+      this.prepareSession({ fortuneDate: view.date, expectedContentVersion: view.version });
+      void this.session?.show();
     },
     loadDate(date, fromSwipe = false) {
       if (!isCalendarDate(date)) return;
@@ -724,16 +741,7 @@ export function registerHomePage(): void {
         introOpen: false,
         swipeDirection: "",
       });
-      if (
-        section === "elements" &&
-        this.entry?.kind === "fortune" &&
-        this.session?.view &&
-        !this.data.singlePage
-      ) {
-        const { date, version } = this.session.view;
-        this.prepareSession({ fortuneDate: date, expectedContentVersion: version });
-        void this.session?.show();
-      }
+      this.loadAccountOutfitsFromFortune(this.session?.view);
       this.offerOutfitSetup();
       this.updateShare();
       void wx.pageScrollTo({ scrollTop: 0, duration: 0 });

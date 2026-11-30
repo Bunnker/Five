@@ -95,9 +95,19 @@ export async function loadPersonalizedContent(
   const preferenceStarted = Date.now();
   const remaining = () =>
     base.ok ? Math.max(0, base.ttlMs - Math.abs(Date.now() - preferenceStarted)) : 0;
+  const preferenceUnavailable = (): LoadResult =>
+    base.ok
+      ? {
+          ...base,
+          ttlMs: remaining(),
+          view: withoutLooks(base.view, "穿搭偏好暂时无法加载，请稍后刷新。"),
+        }
+      : base;
   const auth = getWechatAuthSession();
   await auth.restore();
-  if (auth.state.phase !== "authenticated") return base.ok ? { ...base, ttlMs: remaining() } : base;
+  if (auth.state.phase === "anonymous" || auth.state.phase === "unavailable")
+    return base.ok ? { ...base, ttlMs: remaining() } : base;
+  if (auth.state.phase !== "authenticated") return preferenceUnavailable();
   const api = new UserAccountApi(auth);
   try {
     // A date can have a readable men's channel before its women's channel is ready.
@@ -157,13 +167,7 @@ export async function loadPersonalizedContent(
       },
     };
   } catch {
-    return base.ok
-      ? {
-          ...base,
-          ttlMs: remaining(),
-          view: withoutLooks(base.view, "穿搭偏好暂时无法加载，请稍后刷新。"),
-        }
-      : base;
+    return preferenceUnavailable();
   }
 }
 

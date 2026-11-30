@@ -1,4 +1,4 @@
-import { personalEntry, personalBack } from "../../lib/personal-navigation";
+import { personalEntry, personalBack, personalPageUrl } from "../../lib/personal-navigation";
 import type { Entry } from "../../lib/content";
 import type { components } from "@five/api-contract";
 import { OUTFIT_PREFERENCE_CONFIRMATION_VERSION } from "@five/api-contract/user-account";
@@ -19,6 +19,7 @@ type Data = {
   options: Array<{ audience: OutfitAudience; label: string }>;
   nickname: string;
   audience: OutfitAudience | null;
+  sharedAudience: S["UserAudience"] | null;
   commute: boolean;
   casual: boolean;
   avatarSrc: string;
@@ -41,6 +42,7 @@ type Methods = {
   pendingBody?: string;
   load: () => Promise<void>;
   displayProfile: (profile: S["UserProfile"]) => void;
+  openAccountOutfits: () => void;
   retry: () => void;
   save: (e?: WechatMiniprogram.CustomEvent<{ value: { nickname?: string } }>) => Promise<void>;
   login: () => Promise<void>;
@@ -61,6 +63,7 @@ Page<Data, Methods>({
     ],
     nickname: "",
     audience: null,
+    sharedAudience: null,
     commute: false,
     casual: false,
     avatarSrc: "",
@@ -81,7 +84,10 @@ Page<Data, Methods>({
       options.section === "outfit" || options.section === "outfit-setup"
         ? options.section
         : "profile";
-    this.setData({ mode });
+    this.setData({
+      mode,
+      sharedAudience: this.entry.followAccountAudience ? null : (this.entry.audience ?? null),
+    });
     if (mode !== "profile") wx.setNavigationBarTitle({ title: "穿搭偏好" });
   },
   onShow() {
@@ -230,6 +236,14 @@ Page<Data, Methods>({
     this.setData({ avatarSrc: "", dirty: true });
     wx.enableAlertBeforeUnload?.({ message: "头像还未保存，返回会放弃修改。" });
   },
+  openAccountOutfits() {
+    void wx.reLaunch({
+      url: personalPageUrl("today", { ...this.entry, followAccountAudience: true }),
+      fail: () => {
+        if (this.active) this.setData({ message: "偏好已保存，点击保存偏好可重新打开当天穿搭。" });
+      },
+    });
+  },
   async save(e) {
     if (typeof e?.detail?.value?.nickname === "string")
       this.setData({ nickname: e.detail.value.nickname });
@@ -243,16 +257,16 @@ Page<Data, Methods>({
       dirty,
       saving,
       needsOutfitConfirmation,
+      sharedAudience,
     } = this.data;
     const confirming = mode !== "profile" && needsOutfitConfirmation;
-    if (
-      !profile ||
-      !this.api ||
-      saving ||
-      (!dirty && !confirming && mode !== "outfit-setup") ||
-      (mode !== "profile" && !audience)
-    )
+    const switchFromShare =
+      mode !== "profile" && sharedAudience !== null && sharedAudience !== audience;
+    if (!profile || !this.api || saving || (mode !== "profile" && !audience)) return;
+    if (!dirty && !confirming && mode !== "outfit-setup") {
+      if (switchFromShare) this.openAccountOutfits();
       return;
+    }
     const body: S["UserProfileUpdate"] = {
       revision: profile.revision,
       nickname: mode === "profile" ? nickname.trim() : profile.nickname,
@@ -284,10 +298,14 @@ Page<Data, Methods>({
     try {
       const result = await this.api.save(body, this.pendingKey!);
       if (this.active && epoch === this.epoch) {
+        if (mode !== "profile" && result.profile.preferences.audience !== audience)
+          throw new Error("穿搭偏好未切换，请重新读取后再试。");
         if (confirming && !hasConfirmedOutfitPreference(result.profile.preferences))
           throw new Error("穿搭偏好还未确认，请重试。");
         this.displayProfile(result.profile);
-        if (mode === "outfit-setup") {
+        if (switchFromShare) {
+          this.openAccountOutfits();
+        } else if (mode === "outfit-setup") {
           personalBack(this.entry);
         } else {
           this.setData({ message: mode === "profile" ? "个人资料已保存。" : "穿搭偏好已保存。" });

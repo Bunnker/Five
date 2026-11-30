@@ -351,6 +351,64 @@ describe("首页原生日期与设计预览", () => {
     expect(page.data.selectedDate).toBe("2026-08-07");
     expect(requests[0]?.url).toContain("mini-program-poster-entries");
   });
+
+  it.each(["点回分享日期", "运势加载中切换专区"])(
+    "%s时，公共运势的女装图不会进入男装账号的穿搭列表",
+    async (action) => {
+      const date = "2026-11-30";
+      const men = channelContent(date, "men");
+      await getWechatAuthSession().login();
+      authRequest.mockResolvedValue({
+        status: 200,
+        data: {
+          fortuneDate: date,
+          contentVersion: men.versions.contentVersion,
+          preferences: { audience: "men", scenes: [] },
+          looks: men.looks,
+          availableCount: 3,
+          targetCount: 3,
+          status: "ready",
+          message: "",
+          excluded: [],
+        },
+      });
+      open({ fortuneDate: date, kind: "fortune" });
+      if (action === "运势加载中切换专区")
+        page.switchHomeSection({ currentTarget: { dataset: { section: "elements" } } });
+      await deliver(channelContent(date, "women"));
+      if (action === "点回分享日期") {
+        const calendar = calendarRequests.shift()!;
+        const range = new URL(calendar.url).searchParams;
+        const summary = publicCalendarFixture(range.get("startDate")!, range.get("endDate")!);
+        summary.requestContext.civilDate = date;
+        calendar.success({
+          statusCode: 200,
+          data: summary,
+          header: { "Cache-Control": "public, s-maxage=60" },
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        // Refresh the public fortune with the calendar's civil date available for caching.
+        await vi.advanceTimersByTimeAsync(60_000);
+        const refresh = requests.find((r) => new URL(r.url).pathname.endsWith(date));
+        expect(refresh).toBeDefined();
+        requests = requests.filter((r) => r !== refresh);
+        await deliver(channelContent(date, "women"), 200, refresh);
+        clickDate(date);
+        page.switchHomeSection({ currentTarget: { dataset: { section: "elements" } } });
+      }
+      for (const audience of ["women", "men"] as const) {
+        const pending = requests.find(
+          (r) => new URL(r.url).pathname.endsWith(date) && r.url.includes("audience=" + audience),
+        );
+        expect(pending, "应重新按账号读取当天穿搭").toBeDefined();
+        requests = requests.filter((r) => r !== pending);
+        await deliver(channelContent(date, audience), 200, pending);
+      }
+      expect(page.data.view?.looks.map((look) => look.audience.code)).toEqual(
+        Array(3).fill("adult_men"),
+      );
+    },
+  );
   it("顶部专区切换共用所选日期和内容，切日及日历往返保持运势专区", async () => {
     open({ fortuneDate: "2026-08-07" });
     await deliver(publicDailyContent());
@@ -1230,6 +1288,48 @@ describe("频道导航与偏好保存", () => {
     expect(page.data).toMatchObject({ status: "ready", view: { audience: "women" } });
     expect(authLogin).not.toHaveBeenCalled();
     expect(authRequest.mock.calls.some(([request]) => request.method === "PUT")).toBe(false);
+  });
+
+  it("男装账号恢复登录暂时失败时保留配色，恢复后相邻日期都按男装展示", async () => {
+    restoreAccountWithPreference("men", true);
+    const profileRequest = authRequest.getMockImplementation()!;
+    let online = false;
+    authRequest.mockImplementation(async (request) => {
+      if (request.path === "/api/v1/auth/session" && !online) return { status: 503 };
+      if (!request.path.startsWith("/api/v1/me/recommendations/")) return profileRequest(request);
+      const content = channelContent(request.path.slice(-10), "men");
+      return {
+        status: 200,
+        data: {
+          fortuneDate: content.fortuneDate,
+          contentVersion: content.versions.contentVersion,
+          preferences: { audience: "men", scenes: [] },
+          looks: content.looks,
+          availableCount: 3,
+          targetCount: 3,
+          status: "ready",
+          message: "",
+          excluded: [],
+        },
+      };
+    });
+
+    open({ fortuneDate: "2026-11-30" });
+    await deliver(channelContent("2026-11-30", "women"));
+    expect(page.data.view?.looks).toEqual([]);
+    expect(page.data.homeTiers).toHaveLength(5);
+    expect(page.data.outfitAudienceLabel).toBe("");
+
+    online = true;
+    for (const date of ["2026-12-01", "2026-11-30"]) {
+      clickDate(date);
+      await deliver(channelContent(date, "women"));
+      await deliver(channelContent(date, "men"));
+      expect(page.data.view?.date).toBe(date);
+      expect(page.data.view?.looks.map((look) => look.audience.code)).toEqual(
+        Array(3).fill("adult_men"),
+      );
+    }
   });
 
   it("普通首页从我的回流时重新读取账号频道", async () => {

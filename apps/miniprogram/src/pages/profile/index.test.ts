@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import type { components } from "@five/api-contract";
 import { OUTFIT_PREFERENCE_CONFIRMATION_VERSION } from "@five/api-contract/user-account";
 import type { WechatAuthRequest } from "../../lib/wechat-auth";
@@ -81,7 +82,7 @@ async function harness(
     }),
   }));
   const navigateBack = vi.fn();
-  vi.stubGlobal("wx", { navigateBack, setNavigationBarTitle: vi.fn() });
+  vi.stubGlobal("wx", { navigateBack, reLaunch: vi.fn(), setNavigationBarTitle: vi.fn() });
   vi.stubGlobal("Page", (screen: Screen) => {
     page = screen;
     page.setData = (data) => Object.assign(page.data, data);
@@ -95,6 +96,14 @@ async function harness(
 }
 
 describe("个人资料与穿搭偏好", () => {
+  it("偏好按钮直接处理点击，昵称表单仍能提交输入框的最终值", () => {
+    const template = readFileSync(new URL("./index.wxml", import.meta.url), "utf8");
+    const buttons = template.match(/<button\b[^>]*\bid="profile-save"[^>]*>/gu) ?? [];
+    expect(buttons.filter((button) => button.includes('bindtap="save"'))).toHaveLength(1);
+    expect(buttons.filter((button) => button.includes('form-type="submit"'))).toHaveLength(1);
+    expect(buttons).toHaveLength(2);
+  });
+
   it("保存确认后的昵称时不写入频道偏好", async () => {
     const { page, request } = await harness();
     page.changeNickname({ detail: { value: "输入中的昵称" } });
@@ -179,5 +188,42 @@ describe("个人资料与穿搭偏好", () => {
     expect(page.data.needsOutfitConfirmation).toBe(true);
     expect(page.data.message).toContain("还未确认");
     expect(navigateBack).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["women", "men"],
+    ["men", "women"],
+  ] as const)("从 %s 分享进入设置并保存 %s 后，当天和后续日期跟随账号", async (before, after) => {
+    const { page } = await harness(
+      {
+        section: "outfit",
+        fortuneDate: "2026-11-30",
+        expectedContentVersion: "v1",
+        audience: before,
+      },
+      { audience: before, scenes: [], audienceConfirmationVersion: 1 },
+    );
+    page.changeAudience({ currentTarget: { dataset: { audience: after } } });
+    await page.save();
+    expect(page.data.audience).toBe(after);
+    expect(wx.reLaunch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: "/pages/today/index?fortuneDate=2026-11-30&expectedContentVersion=v1",
+      }),
+    );
+  });
+
+  it("从男装链接可以直接应用账号已经保存的女装", async () => {
+    const { page } = await harness(
+      { section: "outfit", fortuneDate: "2026-11-30", audience: "men" },
+      { audience: "women", scenes: [], audienceConfirmationVersion: 1 },
+    );
+    expect(page.data.dirty).toBe(false);
+    await page.save();
+    expect(wx.reLaunch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: "/pages/today/index?fortuneDate=2026-11-30",
+      }),
+    );
   });
 });

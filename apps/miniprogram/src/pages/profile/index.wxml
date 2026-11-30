@@ -77,12 +77,22 @@
         ></view
       >
       <button
+        wx:if="{{mode === 'profile'}}"
         class="account-primary"
         id="profile-save"
         form-type="submit"
-        disabled="{{saving || (mode === 'profile' ? !dirty : !audience || (!dirty && !needsOutfitConfirmation && mode !== 'outfit-setup'))}}"
+        disabled="{{saving || !dirty}}"
       >
-        {{saving ? '正在保存…' : mode === 'profile' ? '保存资料' : (needsOutfitConfirmation || mode === 'outfit-setup') ? '确认穿搭偏好' : '保存偏好'}}
+        {{saving ? '正在保存…' : '保存资料'}}
+      </button>
+      <button
+        wx:else
+        class="account-primary"
+        id="profile-save"
+        bindtap="save"
+        disabled="{{saving || !audience || (!dirty && !needsOutfitConfirmation && mode !== 'outfit-setup' && (!sharedAudience || sharedAudience === audience))}}"
+      >
+        {{saving ? '正在保存…' : (needsOutfitConfirmation || mode === 'outfit-setup') ? '确认穿搭偏好' : '保存偏好'}}
       </button>
     </block>
   </form></view
