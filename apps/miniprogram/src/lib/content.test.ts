@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { isPublicDailySummary } from "@five/api-contract/public-daily";
 import { dailyContentFixture } from "../../../web/src/test-fixtures/daily-content";
+import { libraryDualContentFixture } from "../../../web/src/test-fixtures/library-dual-content";
 import { homeContent } from "./home-model";
+import { designPreviewPublicDaily } from "../development/design-preview-public-daily";
 import {
   ContentSession,
   contentPath,
@@ -33,7 +37,104 @@ function response(overrides: Partial<HttpResponse> = {}): HttpResponse {
 }
 const origin = "https://api.five.test";
 
+function publicDailyV2() {
+  const value: unknown = JSON.parse(
+    readFileSync(
+      new URL("../../../../docs/api/examples/public-daily-v2.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  if (!isPublicDailySummary(value)) throw new Error("Invalid V2 fixture");
+  return value;
+}
+
 describe("小程序公开内容读取", () => {
+  it("consumes V2 fortune, all twelve readings and almanac from the selected stored version", async () => {
+    const content = dailyContentFixture("2026-11-11");
+    content.publicDaily = publicDailyV2();
+    const result = await loadContent(
+      { fortuneDate: content.fortuneDate },
+      async () =>
+        response({
+          data: {
+            content,
+            requestedFortuneDate: content.fortuneDate,
+            resolution: { servedContentVersion: content.versions.contentVersion },
+          },
+        }),
+      origin,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.view.date).toBe(content.fortuneDate);
+    expect(result.view.publicDaily?.fortune).toEqual(content.publicDaily.fortune);
+    expect(result.view.publicDaily?.zodiacReadings?.algorithmVersion).toBe(
+      "daily-zodiac-reading-v2",
+    );
+    expect(result.view.publicDaily?.zodiacReadings?.items.map(({ name }) => name)).toEqual([
+      ..."鼠牛虎兔龙蛇马羊猴鸡狗猪",
+    ]);
+    expect(result.view.publicDaily?.zodiacReadings?.items[0]).toMatchObject({
+      ...content.publicDaily.zodiacReadings!.items[0],
+      iconPath: "/assets/zodiac/rat.png",
+    });
+    expect(result.view.publicDaily?.almanac?.yi).toEqual(content.publicDaily.almanac!.yi);
+    expect(result.view.publicDaily?.numbers).toEqual(content.publicDaily.numbers);
+  });
+
+  it.each([
+    "missing_readings",
+    "missing_almanac",
+    "v2_with_v1_readings",
+    "v1_with_v2_readings",
+    "invalid_reading",
+    "invalid_almanac",
+  ] as const)("does not display a partial or mixed V2 fortune: %s", async (change) => {
+    const content = dailyContentFixture("2026-11-11");
+    content.publicDaily = publicDailyV2();
+    if (change === "missing_readings") delete content.publicDaily.zodiacReadings;
+    if (change === "missing_almanac") delete content.publicDaily.almanac;
+    if (change === "v2_with_v1_readings")
+      content.publicDaily.zodiacReadings!.algorithmVersion = "daily-zodiac-reading-v1";
+    if (change === "v1_with_v2_readings")
+      content.publicDaily.fortune.algorithmVersion = "public-daily-fortune-v1";
+    if (change === "invalid_reading") content.publicDaily.zodiacReadings!.items.pop();
+    if (change === "invalid_almanac") content.publicDaily.almanac!.yi = [];
+    const result = await loadContent(
+      { fortuneDate: content.fortuneDate },
+      async () =>
+        response({
+          data: {
+            content,
+            requestedFortuneDate: content.fortuneDate,
+            resolution: { servedContentVersion: content.versions.contentVersion },
+          },
+        }),
+      origin,
+    );
+    expect(result).toMatchObject({ ok: true, view: { publicDaily: null } });
+    if (result.ok) expect(result.view.looks).toHaveLength(content.looks.length);
+  });
+
+  it.each(["women", "men"] as const)(
+    "保留%s频道三套真实双色方案，不要求虚构单色或三色",
+    async (audience) => {
+      const content = libraryDualContentFixture(audience);
+      const result = await loadContent(
+        { audience },
+        async () => response({ data: { ...(response().data as object), content } }),
+        origin,
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.view.looks).toHaveLength(3);
+      expect(result.view.formulas.map((formula) => formula.kind)).toEqual(["dual", "dual", "dual"]);
+      expect(result.view.looks.every((look) => look.audience.code === `adult_${audience}`)).toBe(
+        true,
+      );
+      expect(sharePath(result.view)).toContain(`audience=${audience}`);
+    },
+  );
   it("首页缩略图与详情使用不同轻量规格，不改第三方图片地址", async () => {
     const content = dailyContentFixture();
     const first = content.looks[0]!;
@@ -182,6 +283,227 @@ describe("小程序公开内容读取", () => {
     });
     if (!result.ok) return;
     expect(result.view.publicDaily?.zodiacs.items[0]?.iconPath).toBe("/assets/zodiac/rabbit.png");
+    expect(result.view.publicDaily?.zodiacReadings).toBeNull();
+    expect(result.view.publicDaily?.almanac).toBeNull();
+  });
+
+  it("方位与宜忌直接消费服务端原文，不改词或截断事项", async () => {
+    const content = dailyContentFixture("2026-08-09");
+    content.publicDaily = structuredClone(designPreviewPublicDaily[content.fortuneDate]);
+    const almanac = content.publicDaily.almanac!;
+    const result = await loadContent(
+      { fortuneDate: content.fortuneDate },
+      async () =>
+        response({
+          data: {
+            requestedFortuneDate: content.fortuneDate,
+            content,
+            resolution: { servedContentVersion: content.versions.contentVersion },
+          },
+        }),
+      origin,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      view: {
+        date: content.fortuneDate,
+        publicDaily: {
+          almanac: { ...almanac, yiText: almanac.yi.join("、"), jiText: almanac.ji.join("、") },
+        },
+      },
+    });
+  });
+
+  it("宜忌的无事项标记原样展示，不转换为空列表或补造建议", async () => {
+    const content = dailyContentFixture("2026-08-09");
+    content.publicDaily = structuredClone(designPreviewPublicDaily[content.fortuneDate]);
+    content.publicDaily.almanac!.yi = ["无"];
+    content.publicDaily.almanac!.ji = ["无"];
+    const result = await loadContent(
+      { fortuneDate: content.fortuneDate },
+      async () =>
+        response({
+          data: {
+            requestedFortuneDate: content.fortuneDate,
+            content,
+            resolution: { servedContentVersion: content.versions.contentVersion },
+          },
+        }),
+      origin,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      view: { publicDaily: { almanac: { yi: ["无"], ji: ["无"], yiText: "无", jiText: "无" } } },
+    });
+  });
+
+  it.each([
+    "缺失",
+    "空对象",
+    "非法喜神方位",
+    "非法财神方位",
+    "宜为空",
+    "忌为空",
+    "重复事项",
+    "事项纯空白",
+    "事项过长",
+    "事项过多",
+    "无标记混用",
+    "未知版本",
+  ])("黄历%s时只隐藏黄历，保留总览与十二生肖解读", async (problem) => {
+    const content = dailyContentFixture("2026-08-09");
+    content.publicDaily = structuredClone(designPreviewPublicDaily[content.fortuneDate]);
+    const almanac = content.publicDaily.almanac!;
+    switch (problem) {
+      case "缺失":
+        delete content.publicDaily.almanac;
+        break;
+      case "空对象":
+        Object.assign(content.publicDaily, { almanac: {} });
+        break;
+      case "非法喜神方位":
+        Object.assign(almanac, { xiDirection: "旁边" });
+        break;
+      case "非法财神方位":
+        Object.assign(almanac, { caiDirection: "旁边" });
+        break;
+      case "宜为空":
+        almanac.yi = [];
+        break;
+      case "忌为空":
+        almanac.ji = [];
+        break;
+      case "重复事项":
+        almanac.yi = ["嫁娶", "嫁娶"];
+        break;
+      case "事项纯空白":
+        almanac.ji = ["  "];
+        break;
+      case "事项过长":
+        almanac.yi = ["甲".repeat(17)];
+        break;
+      case "事项过多":
+        almanac.yi = Array.from({ length: 41 }, (_, index) => `事项${index}`);
+        break;
+      case "无标记混用":
+        almanac.ji = ["无", "安床"];
+        break;
+      case "未知版本":
+        Object.assign(almanac, { algorithmVersion: "unknown" });
+        break;
+    }
+    const result = await loadContent(
+      { fortuneDate: content.fortuneDate },
+      async () =>
+        response({
+          data: {
+            requestedFortuneDate: content.fortuneDate,
+            content,
+            resolution: { servedContentVersion: content.versions.contentVersion },
+          },
+        }),
+      origin,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.view.publicDaily?.almanac).toBeNull();
+    expect(result.view.publicDaily?.numbers.values).toEqual([26, 40, 43]);
+    expect(result.view.publicDaily?.zodiacReadings?.items).toHaveLength(12);
+  });
+
+  it("读取十二生肖原文并映射本地图案、安全定位点与推荐标识", async () => {
+    const content = dailyContentFixture("2026-08-09");
+    content.publicDaily = structuredClone(designPreviewPublicDaily[content.fortuneDate]);
+    const result = await loadContent(
+      { fortuneDate: content.fortuneDate },
+      async () =>
+        response({
+          data: {
+            requestedFortuneDate: content.fortuneDate,
+            content,
+            resolution: { servedContentVersion: content.versions.contentVersion },
+          },
+        }),
+      origin,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const items = result.view.publicDaily?.zodiacReadings?.items;
+    expect(items).toHaveLength(12);
+    expect(items?.[0]).toMatchObject({
+      name: "鼠",
+      iconPath: "/assets/zodiac/rat.png",
+      anchorId: "zodiac-reading-rat",
+      recommended: false,
+      summary: content.publicDaily.zodiacReadings?.items[0]?.summary,
+    });
+    expect(items?.filter((item) => item.recommended).map((item) => item.name)).toEqual([
+      "羊",
+      "狗",
+      "猪",
+    ]);
+  });
+
+  it.each([
+    "不满十二项",
+    "重复生肖",
+    "图标不匹配",
+    "空文字",
+    "超长标题",
+    "超长解读",
+    "超长行动",
+    "超长提醒",
+    "未知版本",
+  ])("十二生肖%s时只隐藏解读，保留有效公共总览且不补样例", async (problem) => {
+    const content = dailyContentFixture("2026-08-09");
+    content.publicDaily = structuredClone(designPreviewPublicDaily[content.fortuneDate]);
+    const readings = content.publicDaily.zodiacReadings!;
+    const first = readings.items[0]!;
+    switch (problem) {
+      case "不满十二项":
+        readings.items.pop();
+        break;
+      case "重复生肖":
+        readings.items[1] = { ...first };
+        break;
+      case "图标不匹配":
+        first.iconKey = "zodiac-牛";
+        break;
+      case "空文字":
+        first.summary = "  ";
+        break;
+      case "超长标题":
+        first.headline = "甲".repeat(33);
+        break;
+      case "超长解读":
+        first.summary = "甲".repeat(241);
+        break;
+      case "超长行动":
+        first.action = "甲".repeat(121);
+        break;
+      case "超长提醒":
+        first.reminder = "甲".repeat(121);
+        break;
+      case "未知版本":
+        Object.assign(readings, { algorithmVersion: "unknown" });
+        break;
+    }
+    const result = await loadContent(
+      { fortuneDate: content.fortuneDate },
+      async () =>
+        response({
+          data: {
+            requestedFortuneDate: content.fortuneDate,
+            content,
+            resolution: { servedContentVersion: content.versions.contentVersion },
+          },
+        }),
+      origin,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      view: { publicDaily: { numbers: { values: [26, 40, 43] }, zodiacReadings: null } },
+    });
   });
 
   it("把缺失或不足三项的公共日运标记为不可用，不渲染样例", async () => {

@@ -5,6 +5,7 @@ import type { WechatAuthSession } from "../../lib/wechat-auth";
 import { UserAccountApi, userOperationKey } from "../../lib/user-account";
 import { loadContent, type Transport, normalizeEntry, type Entry } from "../../lib/content";
 import { apiOrigin } from "../../config";
+import { openOutfitSetupIfNeeded } from "../../lib/outfit-preference";
 type S = components["schemas"];
 type Row = S["UserFeedback"] & { statusLabel: string };
 const transport: Transport = (path) =>
@@ -129,7 +130,10 @@ Page<Data, Methods>({
     }
   },
   async login() {
-    await this.auth?.login();
+    const auth = this.auth;
+    if (!auth) return;
+    await auth.login();
+    await openOutfitSetupIfNeeded(auth, this.entry, () => this.active);
     await this.load();
   },
   onPullDownRefresh() {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { dailyContentFixture } from "../../../web/src/test-fixtures/daily-content";
 import { loadContent } from "./content";
 vi.mock("../config", () => ({ apiOrigin: "https://api.five.test" }));
-import { ShareCoverSession, friendShare, timelineShare } from "./share-cover";
+import { ShareCoverSession, downloadPosterImage, friendShare, timelineShare } from "./share-cover";
 
 async function view(date = "2026-09-24", version = "version/1") {
   const content = dailyContentFixture();
@@ -30,6 +30,67 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe("native share cover readiness", () => {
+  it("does not leave a stalled poster download running or decode its late response", async () => {
+    vi.useFakeTimers();
+    let success!: (result: { statusCode: number; tempFilePath: string }) => void;
+    const abort = vi.fn();
+    const imageInfo = vi.fn();
+    vi.stubGlobal("wx", {
+      downloadFile: (options: { success: typeof success }) => {
+        success = options.success;
+        return { abort };
+      },
+      getImageInfo: imageInfo,
+    });
+    const pending = downloadPosterImage("https://api.five.test/poster.png");
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(await pending).toBe("");
+    expect(abort).toHaveBeenCalledTimes(1);
+    success({ statusCode: 200, tempFilePath: "late.png" });
+    expect(imageInfo).not.toHaveBeenCalled();
+  });
+
+  it("bounds a missing decoder callback and rejects non-image HTTP responses immediately", async () => {
+    vi.useFakeTimers();
+    const imageInfo = vi.fn();
+    const download = vi.fn((options: { success: (result: unknown) => void }) => {
+      options.success({ statusCode: 200, tempFilePath: "poster.png" });
+    });
+    vi.stubGlobal("wx", { downloadFile: download, getImageInfo: imageInfo });
+    const pending = downloadPosterImage("https://api.five.test/poster.png");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toBe("");
+    imageInfo.mockClear();
+    download.mockImplementationOnce((options) => {
+      options.success({ statusCode: 404, tempFilePath: "error.json" });
+    });
+    expect(await downloadPosterImage("https://api.five.test/missing.png")).toBe("");
+    expect(imageInfo).not.toHaveBeenCalled();
+  });
+
+  it("separates fortune from outfit covers and preserves the fortune landing type", async () => {
+    const pending: Array<(path: string) => void> = [];
+    const load = vi.fn(() => new Promise<string>((resolve) => pending.push(resolve)));
+    const covers = new ShareCoverSession(load);
+    const current = { ...(await view()), audience: "men" as const };
+    covers.prepare(current);
+    covers.prepare(current, "fortune");
+    expect(load.mock.calls[0]![0]).toContain("audience=men");
+    expect(load.mock.calls[2]![0]).toContain("?kind=fortune");
+    expect(load.mock.calls[2]![0]).not.toContain("audience");
+    pending[0]!("old-outfit.png");
+    await Promise.resolve();
+    expect(covers.image(current, "friend", "fortune")).not.toBe("old-outfit.png");
+    pending[2]!("fortune.png");
+    await Promise.resolve();
+    const share = friendShare(current, covers, "look-1", "fortune");
+    expect(share.imageUrl).toBe("fortune.png");
+    expect(share.title).toContain("每日运势");
+    expect(share.path).toContain("/pages/today/index?");
+    expect(share.path).toContain("kind=fortune&homeSection=fortune");
+    expect(share.path).not.toMatch(/lookId|audience/);
+    expect(timelineShare(current, covers, undefined, "fortune").query).toContain("kind=fortune");
+  });
   it("isolates same-day channel downloads and rejects the previous channel's late cover", async () => {
     const pending: Array<(path: string) => void> = [];
     const load = vi.fn(() => new Promise<string>((resolve) => pending.push(resolve)));
@@ -61,11 +122,11 @@ describe("native share cover readiness", () => {
       }),
     });
     const share = friendShare(await view());
-    expect(share.imageUrl).toBe("wxfile://usr/five-share-brand-friend-v2.png");
+    expect(share.imageUrl).toBe("wxfile://usr/five-share-brand-friend-v4.png");
     expect(copyFileSync).toHaveBeenCalledWith("assets/share-brand-friend.png", share.imageUrl);
     friendShare(await view());
     expect(copyFileSync).toHaveBeenCalledTimes(1);
-    expect(timelineShare(null).imageUrl).toBe("wxfile://usr/five-share-brand-timeline-v2.png");
+    expect(timelineShare(null).imageUrl).toBe("wxfile://usr/five-share-brand-timeline-v4.png");
   });
   it("keeps an explicit answer-free fallback when local storage fails", () => {
     vi.stubGlobal("wx", {

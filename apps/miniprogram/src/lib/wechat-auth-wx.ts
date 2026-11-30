@@ -1,11 +1,11 @@
 import { apiOrigin } from "../config";
+import { getAppState } from "./app-state";
 import { WechatAuthSession } from "./wechat-auth";
 
 const STORAGE_KEY = "five.wechat-session.v1";
-let sharedSession: WechatAuthSession | undefined;
-
 export function getWechatAuthSession(): WechatAuthSession {
-  sharedSession ??= new WechatAuthSession({
+  const state = getAppState();
+  state.auth ??= new WechatAuthSession({
     configured: /^https?:\/\/[^/?#]+\/?$/u.test(apiOrigin),
     now: () => Date.now(),
     read: () => wx.getStorageSync(STORAGE_KEY),
@@ -38,5 +38,5 @@ export function getWechatAuthSession(): WechatAuthSession {
         });
       }),
   });
-  return sharedSession;
+  return state.auth;
 }

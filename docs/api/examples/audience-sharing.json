@@ -8,5 +8,17 @@
   "menShareCover": "/api/v1/share-covers/2026-11-07/content-version-example/friend?audience=men",
   "womenMiniPoster": "/api/v1/mini-program-posters/2026-11-07/content-version-example?audience=women",
   "menPosterScene": "20261107.0123456789abcdef0123m",
-  "legacyPosterScene": "20261107.0123456789abcdef0123"
+  "legacyPosterScene": "20261107.0123456789abcdef0123",
+  "menFavorite": {
+    "fortuneDate": "2026-11-07",
+    "lookId": "look-men-primary",
+    "contentVersion": "content-version-example",
+    "savedAt": "2026-11-07T02:00:00.000Z",
+    "audience": "men",
+    "preview": {
+      "title": "男装通勤穿搭",
+      "imageUrl": "/api/v1/image-assets/men-primary",
+      "aiLabel": "AI 生成穿搭示意图"
+    }
+  }
 }

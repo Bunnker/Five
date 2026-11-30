@@ -3,6 +3,10 @@ import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
+import {
+  isUserResponse,
+  OUTFIT_PREFERENCE_CONFIRMATION_VERSION,
+} from "@five/api-contract/user-account";
 import { UserAccountController } from "./user-account.controller";
 import { AdminUsersController } from "./admin-users.controller";
 import { USER_OPERATIONS } from "./user-operations.service";
@@ -80,6 +84,43 @@ describe("User account HTTP ownership and scope", () => {
       expect(result.statusCode).toBe(400);
     }
     expect(users.update).not.toHaveBeenCalled();
+  });
+  it("accepts the explicit preference confirmation and returns it in the profile response", async () => {
+    const preferences = {
+      audience: "women",
+      scenes: [],
+      audienceConfirmationVersion: OUTFIT_PREFERENCE_CONFIRMATION_VERSION,
+    };
+    const body = { revision: 1, nickname: profile.nickname, preferences };
+    const value = {
+      profile: { ...profile, revision: 2, preferences },
+      audienceOptions: [
+        { audience: "all", enabled: false, message: "" },
+        { audience: "women", enabled: true, message: "" },
+        { audience: "men", enabled: true, message: "" },
+      ],
+    };
+    const request = {
+      url: "/api/v1/me/profile",
+      method: "PUT" as const,
+      headers: { ...headers, "idempotency-key": "outfit-confirmation-http-request" },
+    };
+    const invalid = await app.inject({
+      ...request,
+      payload: {
+        ...body,
+        preferences: { ...preferences, audienceConfirmationVersion: "1" },
+      },
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(users.update).not.toHaveBeenCalled();
+
+    users.update.mockResolvedValueOnce({ ok: true, value });
+    const response = await app.inject({ ...request, payload: body });
+    expect(response.statusCode).toBe(200);
+    expect(users.update).toHaveBeenCalledWith(user, body, expect.any(Object));
+    expect(isUserResponse("UserProfileResponse", response.json())).toBe(true);
+    expect(response.json().profile.preferences).toEqual(preferences);
   });
   it("does not grant an ordinary user access to admin lists or account actions", async () => {
     for (const url of ["/admin/api/v1/users", "/admin/api/v1/users/" + user])

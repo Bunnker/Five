@@ -1,0 +1,702 @@
+/* 顶栏双专区切换（375px 严格控宽 + 88rpx 触控高） */
+.fh-brand-nav {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex: 1;
+  min-width: 0;
+}
+.fh-section-tabs {
+  display: flex;
+  align-items: center;
+  background: rgba(235, 228, 209, 0.75);
+  border: 1rpx solid #cabaa0;
+  border-radius: 12rpx;
+  padding: 4rpx;
+}
+.fh-page button.fh-section-tab {
+  min-width: 232rpx;
+  min-height: 88rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 8rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rpx;
+  color: #5a5245;
+  background: transparent;
+}
+.fh-page button.fh-section-tab-active {
+  background: #faf7ee;
+  color: #1f1a15;
+  box-shadow: 0 2rpx 8rpx rgba(35, 31, 26, 0.08);
+  position: relative;
+}
+.fh-page button.fh-section-tab-active::after {
+  content: "";
+  position: absolute;
+  bottom: 6rpx;
+  width: 36rpx;
+  height: 4rpx;
+  border-radius: 2rpx;
+  background: #a92f24;
+}
+.fh-section-tab-title {
+  font-family: var(--font-display);
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 1rpx;
+}
+.fh-section-tab-sub {
+  font-size: 20rpx;
+  color: #756c5b;
+  line-height: 1.1;
+}
+.fh-section-tab-divider {
+  width: 1rpx;
+  height: 44rpx;
+  background: #cfc2ab;
+}
+
+/* 每日运势专区容器与卷首导语 */
+.fh-fortune-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+  padding-top: 4rpx;
+}
+.fh-fortune-prologue {
+  padding: 24rpx 26rpx;
+  background: rgba(250, 247, 238, 0.78);
+  border-top: 2rpx solid #bfb195;
+  border-bottom: 1rpx solid #d8ccb6;
+}
+.fh-fortune-headline-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 14rpx;
+}
+.fh-fortune-seal-badge {
+  flex-shrink: 0;
+  padding: 4rpx 12rpx;
+  background: #a92f24;
+  color: #fff4df;
+  font-family: var(--font-display);
+  font-size: 22rpx;
+  border-radius: 4rpx;
+}
+.fh-fortune-main-title,
+.fh-fortune-lead {
+  font-family: "FiveFortuneCalligraphy", var(--font-calligraphy);
+  font-weight: 400;
+}
+.fh-fortune-main-title {
+  font-size: 38rpx;
+  color: #211c17;
+  line-height: 1.25;
+}
+.fh-fortune-lead {
+  display: block;
+  font-size: 28rpx;
+  color: #2c2620;
+  line-height: 1.68;
+  margin-bottom: 16rpx;
+}
+.fh-fortune-lead-action {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx dashed #d5c8b0;
+}
+.fh-fortune-lead-tag {
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 24rpx;
+  color: #247966;
+  font-weight: 600;
+}
+.fh-fortune-lead-text {
+  font-size: 26rpx;
+  color: #3d362e;
+  line-height: 1.55;
+}
+
+/* 奶油底细朱砂边总览笺 */
+.fh-fortune-overview-card {
+  background: #faf6ec;
+  border: 1rpx solid #c96a56;
+  box-shadow: inset 0 0 0 4rpx #f3ead8;
+  border-radius: 10rpx;
+  padding: 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+.fh-overview-header {
+  display: flex;
+  align-items: baseline;
+  gap: 16rpx;
+  padding-bottom: 14rpx;
+  border-bottom: 1rpx solid #e5d8c3;
+}
+.fh-overview-title {
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #a92f24;
+  letter-spacing: 1rpx;
+}
+.fh-overview-date {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-size: 24rpx;
+  color: #5b5143;
+  line-height: 1.5;
+}
+.fh-overview-date-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4rpx;
+}
+.fh-overview-ganzhi {
+  display: block;
+  color: #6a6050;
+}
+.fh-overview-color-note {
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 24rpx;
+  color: #5b5143;
+}
+/* 两层页边距和总览内边距后，黄历可用宽度为 620rpx。 */
+.fh-almanac-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+  padding: 24rpx 0;
+  border-top: 1rpx solid #e5d8c3;
+  border-bottom: 1rpx solid #e5d8c3;
+}
+.fh-almanac-directions {
+  display: flex;
+  gap: 16rpx;
+  min-width: 0;
+}
+.fh-almanac-dir-card {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+  padding: 12rpx 16rpx;
+  background: #f5eedf;
+  border: 1rpx solid #dccbb2;
+  border-radius: 8rpx;
+}
+.fh-almanac-dir-xi {
+  border-color: #d99b8e;
+}
+.fh-almanac-dir-cai {
+  border-color: #d6bc8b;
+}
+/* 4:3 同图的左右半幅均为 2:3，固定画框避免加载时跳动。 */
+.fh-almanac-portrait {
+  position: relative;
+  flex: 0 0 96rpx;
+  width: 96rpx;
+  height: 144rpx;
+  border-radius: 4rpx;
+  background: #efe5d2;
+  overflow: hidden;
+}
+.fh-almanac-sprite {
+  position: absolute;
+  top: 0;
+  width: 200%;
+  height: 100%;
+}
+.fh-almanac-sprite-xi {
+  left: 0;
+}
+.fh-almanac-sprite-cai {
+  left: -100%;
+}
+.fh-almanac-dir-meta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12rpx;
+  min-width: 0;
+}
+.fh-almanac-dir-pill {
+  display: block;
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+  font-family: var(--font-display);
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 32rpx;
+  white-space: nowrap;
+}
+.fh-almanac-pill-xi {
+  background: #a92f24;
+  color: #fff4df;
+}
+.fh-almanac-pill-cai {
+  background: #97671f;
+  color: #fff9eb;
+}
+.fh-almanac-dir-value {
+  font-family: var(--font-display);
+  font-size: 36rpx;
+  font-weight: 600;
+  color: #1f1a15;
+  line-height: 48rpx;
+  letter-spacing: 2rpx;
+  white-space: nowrap;
+}
+.fh-almanac-clauses {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+.fh-almanac-clause-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  min-width: 0;
+}
+.fh-almanac-badge {
+  flex: 0 0 40rpx;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 4rpx;
+  font-family: var(--font-display);
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 40rpx;
+  text-align: center;
+}
+.fh-almanac-badge-yi {
+  background: #a92f24;
+  color: #fff4df;
+}
+.fh-almanac-badge-ji {
+  background: #247966;
+  color: #f4fbf8;
+}
+.fh-almanac-terms {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8rpx 16rpx;
+  min-width: 0;
+}
+.fh-almanac-term {
+  max-width: 100%;
+  font-family: var(--font-ui);
+  font-size: 28rpx;
+  line-height: 40rpx;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.fh-almanac-terms-yi {
+  color: #7d231b;
+}
+.fh-almanac-terms-ji {
+  color: #1e5e4f;
+}
+.fh-almanac-preparing {
+  padding: 8rpx 0;
+  font-size: 24rpx;
+  color: #756c5b;
+  line-height: 32rpx;
+  text-align: center;
+}
+.fh-overview-zodiacs,
+.fh-overview-numbers {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.fh-overview-label {
+  font-family: var(--font-display);
+  font-size: 26rpx;
+  color: #463e34;
+  flex-shrink: 0;
+}
+.fh-overview-zodiac-list,
+.fh-overview-number-list {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  flex: 1;
+  justify-content: flex-end;
+}
+.fh-overview-zodiac-pill {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 8rpx 16rpx;
+  background: #f3ecdc;
+  border: 1rpx solid #d7c7ad;
+  border-radius: 8rpx;
+}
+.fh-overview-zodiac-img {
+  width: 44rpx;
+  height: 44rpx;
+}
+.fh-overview-zodiac-name {
+  font-family: var(--font-display);
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #231f1a;
+}
+.fh-overview-number-chip {
+  min-width: 76rpx;
+  height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f3ecdc;
+  border: 1rpx solid #d7c7ad;
+  border-radius: 8rpx;
+  font-family: var(--font-display);
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #a92f24;
+}
+
+/* 十二生肖 6×2 锚点索引盘（单格热区 >= 88rpx × 104rpx） */
+.fh-zodiac-nav-card {
+  padding: 20rpx 16rpx;
+  background: rgba(250, 247, 238, 0.65);
+  border: 1rpx solid #d2c5ae;
+  border-radius: 10rpx;
+}
+.fh-zodiac-nav-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 6rpx 14rpx;
+}
+.fh-zodiac-nav-title {
+  font-family: var(--font-display);
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #231f1a;
+}
+.fh-zodiac-nav-hint {
+  font-size: 22rpx;
+  color: #756c5b;
+}
+.fh-zodiac-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10rpx;
+}
+.fh-page button.fh-zodiac-anchor-btn {
+  position: relative;
+  min-height: 104rpx;
+  padding: 8rpx 4rpx;
+  border: 1rpx solid #d8ccb8;
+  border-radius: 8rpx;
+  background: #faf7f0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+}
+.fh-page button.fh-zodiac-anchor-recommended {
+  border-color: #c96a56;
+  background: #fdf6f2;
+}
+.fh-zodiac-grid-icon {
+  width: 48rpx;
+  height: 48rpx;
+}
+.fh-zodiac-grid-name {
+  font-family: var(--font-display);
+  font-size: 24rpx;
+  color: #29241f;
+  line-height: 1.1;
+}
+.fh-zodiac-grid-dot {
+  position: absolute;
+  top: 4rpx;
+  right: 4rpx;
+  width: 26rpx;
+  height: 26rpx;
+  border-radius: 4rpx;
+  background: #a92f24;
+  color: #fff4df;
+  font-size: 18rpx;
+  line-height: 26rpx;
+  text-align: center;
+}
+
+/* 十二生肖纵向展开详批（书卷通栏分隔，无套娃边框） */
+.fh-zodiac-reading-list {
+  display: flex;
+  flex-direction: column;
+}
+.fh-zodiac-reading-item {
+  padding: 28rpx 8rpx;
+  border-bottom: 1rpx solid #dfd5c0;
+}
+.fh-zodiac-reading-highlight {
+  background: rgba(234, 225, 201, 0.55);
+  border-radius: 8rpx;
+  padding-left: 16rpx;
+  padding-right: 16rpx;
+}
+.fh-zodiac-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 14rpx;
+}
+.fh-zodiac-item-identity {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.fh-zodiac-item-icon {
+  width: 56rpx;
+  height: 56rpx;
+}
+.fh-zodiac-item-name {
+  font-family: var(--font-display);
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #1f1a15;
+}
+.fh-zodiac-item-badge {
+  padding: 2rpx 10rpx;
+  border: 1rpx solid #c96a56;
+  color: #a92f24;
+  background: #fdf4f0;
+  font-size: 20rpx;
+  border-radius: 4rpx;
+}
+.fh-zodiac-item-headline {
+  font-family: var(--font-display);
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #a92f24;
+}
+.fh-zodiac-item-summary {
+  display: block;
+  font-size: 28rpx;
+  color: #2b251f;
+  line-height: 1.68;
+  margin-bottom: 14rpx;
+}
+.fh-zodiac-item-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  padding: 14rpx 18rpx;
+  background: rgba(242, 236, 221, 0.65);
+  border-radius: 8rpx;
+}
+.fh-zodiac-meta-line {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  font-size: 25rpx;
+  line-height: 1.55;
+}
+.fh-zodiac-meta-label {
+  flex-shrink: 0;
+  color: #247966;
+  font-weight: 600;
+}
+.fh-zodiac-meta-remind {
+  color: #7a5818;
+}
+.fh-zodiac-meta-copy {
+  color: #3d3833;
+}
+.fh-fortune-empty,
+.fh-fortune-legacy-note {
+  padding: 32rpx 24rpx;
+  background: rgba(250, 247, 238, 0.75);
+  border: 1rpx solid #d4c7b0;
+  border-radius: 10rpx;
+}
+.fh-fortune-empty-title {
+  font-family: var(--font-display);
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #29241f;
+  margin-bottom: 8rpx;
+}
+.fh-fortune-empty-desc,
+.fh-fortune-disclaimer {
+  font-size: 24rpx;
+  color: #756c5b;
+  line-height: 1.6;
+}
+/* Native sizing and anchor clearance for the shared home header. */
+.fh-header-home {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  background: #f5f0e2;
+  box-shadow: 0 1rpx 0 #d9ceb7;
+}
+.fh-header-home .fh-seal {
+  flex: 0 0 48rpx;
+  width: 48rpx;
+  height: 52rpx;
+  font-size: 38rpx;
+}
+.fh-section-tabs {
+  flex: 1;
+  min-width: 0;
+}
+.fh-page button.fh-section-tab {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8rpx 4rpx 12rpx;
+  line-height: 1.3;
+}
+.fh-section-tab-title {
+  font-size: 36rpx;
+  white-space: nowrap;
+}
+.fh-section-tab-sub {
+  font-size: 20rpx;
+  line-height: 1.4;
+}
+.fh-page .fh-header-home button.fh-share {
+  min-width: 88rpx;
+  padding: 0;
+  gap: 6rpx;
+  font-size: 25rpx;
+}
+.fh-fortune-zone {
+  margin: 20rpx;
+}
+.fh-fortune-prologue {
+  padding: 20rpx 8rpx 28rpx;
+  background: transparent;
+  border: 0;
+}
+.fh-fortune-main-title {
+  font-size: 44rpx;
+}
+.fh-fortune-headline-row {
+  margin: 16rpx 0;
+}
+.fh-fortune-lead {
+  font-size: 30rpx;
+  line-height: 1.8;
+}
+.fh-fortune-lead-text {
+  flex: 1;
+  min-width: 0;
+}
+.fh-overview-zodiac-pill {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.fh-overview-zodiac-list {
+  gap: 20rpx;
+}
+.fh-overview-zodiac-img {
+  width: 56rpx;
+  height: 56rpx;
+}
+.fh-overview-number-chip {
+  border: 0;
+  background: transparent;
+  font-size: 40rpx;
+  font-weight: 500;
+}
+.fh-zodiac-nav-card {
+  padding: 24rpx 0;
+  background: transparent;
+  border: 0;
+}
+.fh-zodiac-nav-head {
+  align-items: center;
+  gap: 12rpx;
+}
+.fh-zodiac-nav-hint {
+  font-size: 20rpx;
+}
+.fh-zodiac-grid {
+  gap: 10rpx;
+}
+.fh-page button.fh-zodiac-anchor-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 112rpx;
+  margin: 0;
+  line-height: 1.3;
+}
+.fh-zodiac-grid-icon {
+  width: 56rpx;
+  height: 56rpx;
+}
+.fh-zodiac-item-headline {
+  display: block;
+  margin: 10rpx 0 16rpx;
+  font-size: 32rpx;
+}
+.fh-zodiac-item-summary {
+  font-size: 30rpx;
+  line-height: 1.85;
+}
+.fh-zodiac-item-meta {
+  padding: 16rpx 0;
+  background: transparent;
+}
+.fh-zodiac-meta-line {
+  font-size: 26rpx;
+  line-height: 1.7;
+}
+.fh-zodiac-meta-copy {
+  flex: 1;
+  min-width: 0;
+}
+.fh-page button.fh-zodiac-back-index,
+.fh-page button.fh-fortune-retry {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 88rpx;
+  margin: 0;
+  padding: 0 8rpx;
+  color: #246b58;
+  background: transparent;
+  font-size: 24rpx;
+}
+.fh-fortune-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+}
+.fh-fortune-empty-body {
+  flex: 1;
+  min-width: 0;
+}
+.fh-fortune-disclaimer {
+  padding: 8rpx 8rpx 32rpx;
+  font-size: 22rpx;
+}

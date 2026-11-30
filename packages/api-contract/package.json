@@ -34,6 +34,14 @@
     "./color-palette": {
       "types": "./src/color-palette.ts",
       "default": "./src/color-palette.ts"
+    },
+    "./public-daily-editorial": {
+      "types": "./src/public-daily-editorial.ts",
+      "default": "./src/public-daily-editorial.ts"
+    },
+    "./public-daily": {
+      "types": "./src/public-daily.ts",
+      "default": "./src/public-daily.ts"
     }
   },
   "scripts": {

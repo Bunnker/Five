@@ -14,7 +14,6 @@ const identity = { expiresAt, user: { id: "wx-user" } };
 beforeEach(() => {
   vi.resetModules();
   vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-09-11T04:00:00Z"));
-  vi.doMock("../config", () => ({ apiOrigin: "https://api.five.test" }));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -24,6 +23,7 @@ afterEach(() => {
 
 describe("微信登录原生适配器", () => {
   it("只在登录动作调用wx.login，code只进POST正文、token只进受控存储与Bearer头", async () => {
+    vi.doMock("../config", () => ({ apiOrigin: "https://api.five.test" }));
     const request = vi.fn((input: Request) => {
       input.success(
         input.method === "POST"
@@ -86,5 +86,15 @@ describe("微信登录原生适配器", () => {
     expect(session.state.phase).toBe("unavailable");
     expect(login).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
+  });
+  it("独立打包的页面从同一个 App 取得会话对象", async () => {
+    vi.doMock("../config", () => ({ apiOrigin: "https://api.five.test" }));
+    const app = { globalData: {} };
+    vi.stubGlobal("getApp", () => app);
+    const first = await import("./wechat-auth-wx");
+    const session = first.getWechatAuthSession();
+    vi.resetModules();
+    const otherPage = await import("./wechat-auth-wx");
+    expect(otherPage.getWechatAuthSession()).toBe(session);
   });
 });

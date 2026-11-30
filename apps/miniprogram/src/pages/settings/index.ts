@@ -4,6 +4,11 @@ import type { WechatAuthSession, WechatAuthState } from "../../lib/wechat-auth";
 import { UserAccountApi, userOperationKey } from "../../lib/user-account";
 import { personalEntry, personalPageUrl, personalBack } from "../../lib/personal-navigation";
 import type { Entry } from "../../lib/content";
+import {
+  isOutfitAudience,
+  openOutfitSetupIfNeeded,
+  OUTFIT_AUDIENCE_LABELS,
+} from "../../lib/outfit-preference";
 type S = components["schemas"];
 type Data = {
   phase: WechatAuthState["phase"];
@@ -13,6 +18,7 @@ type Data = {
   message: string;
   deletionRequested: boolean;
   reason: string;
+  outfitPreferenceLabel: string;
 };
 type Methods = {
   auth?: WechatAuthSession;
@@ -30,6 +36,7 @@ type Methods = {
   deletion: () => void;
   reasonInput: (e: WechatMiniprogram.CustomEvent<{ value: string }>) => void;
   profile: () => void;
+  outfitPreference: () => void;
   privacy: () => void;
   back: () => void;
 };
@@ -42,6 +49,7 @@ Page<Data, Methods>({
     message: "",
     deletionRequested: false,
     reason: "",
+    outfitPreferenceLabel: "",
   },
   active: false,
   epoch: 0,
@@ -61,7 +69,13 @@ Page<Data, Methods>({
         this.revision = undefined;
         this.pendingBody = undefined;
         this.pendingKey = undefined;
-        this.setData({ reason: "", deletionRequested: false, ready: false, loading: false });
+        this.setData({
+          reason: "",
+          deletionRequested: false,
+          ready: false,
+          loading: false,
+          outfitPreferenceLabel: "",
+        });
       }
     });
     void this.auth?.restore().then(() => this.load());
@@ -71,7 +85,7 @@ Page<Data, Methods>({
     this.epoch++;
     this.unsubscribe?.();
     this.revision = undefined;
-    this.setData({ reason: "", deletionRequested: false, ready: false });
+    this.setData({ reason: "", deletionRequested: false, ready: false, outfitPreferenceLabel: "" });
   },
   onUnload() {
     this.active = false;
@@ -86,7 +100,14 @@ Page<Data, Methods>({
       const r = await this.api.profile();
       if (!this.active || epoch !== this.epoch) return;
       this.revision = r.profile.revision;
-      this.setData({ ready: true, deletionRequested: r.profile.deletionRequestedAt !== null });
+      const audience = r.profile.preferences.audience;
+      this.setData({
+        ready: true,
+        deletionRequested: r.profile.deletionRequestedAt !== null,
+        outfitPreferenceLabel: isOutfitAudience(audience)
+          ? OUTFIT_AUDIENCE_LABELS[audience]
+          : "未选择",
+      });
     } catch (e) {
       if (this.active && epoch === this.epoch)
         this.setData({ message: e instanceof Error ? e.message : "账号状态读取失败，请重试。" });
@@ -96,9 +117,12 @@ Page<Data, Methods>({
   },
   async login() {
     if (this.data.working) return;
+    const auth = this.auth;
+    if (!auth) return;
     this.setData({ working: true });
     try {
-      await this.auth?.login();
+      await auth.login();
+      await openOutfitSetupIfNeeded(auth, this.entry, () => this.active);
       await this.load();
     } finally {
       if (this.active) this.setData({ working: false });
@@ -159,6 +183,9 @@ Page<Data, Methods>({
   },
   profile() {
     void wx.navigateTo({ url: personalPageUrl("profile", this.entry) });
+  },
+  outfitPreference() {
+    void wx.navigateTo({ url: personalPageUrl("profile", this.entry, "outfit") });
   },
   privacy() {
     void wx.navigateTo({ url: personalPageUrl("support", this.entry, "privacy") });

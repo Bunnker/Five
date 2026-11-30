@@ -10,7 +10,7 @@ const messages: Record<UserFailure, string> = {
   USER_ACCOUNT_RESTRICTED: "账号当前不可用，请联系管理员。",
   USER_REVISION_CONFLICT: "信息已被更新，请刷新后重试。",
   USER_OPERATION_CONFLICT: "操作条件已变化或请求已使用，请刷新后重试。",
-  USER_PREFERENCE_UNAVAILABLE: "所选人群暂未备齐三套穿搭，请选择其他偏好。",
+  USER_PREFERENCE_UNAVAILABLE: "请选择男装或女装。",
   INVALID_ARGUMENT: "填写信息或头像格式不正确。",
   RATE_LIMITED: "反馈提交过于频繁，请稍后再试。",
 };

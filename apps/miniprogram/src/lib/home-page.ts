@@ -18,13 +18,14 @@ import {
 } from "../../../web/src/lib/public-calendar-summary";
 import { loadPersonalizedContent } from "./personalized-content";
 import { previewNetworkDiagnostics } from "./preview-network-diagnostics";
-import { apiOrigin, development } from "../config";
+import { apiOrigin, development, healingTabVisible } from "../config";
 import { DesignPreview } from "../development/design-preview";
 import {
   ContentSession,
   normalizeEntry,
   sharePath,
   type Entry,
+  type ContentView,
   type LoadResult,
   type ViewState,
 } from "./content";
@@ -39,10 +40,16 @@ import {
   type HomeDate,
   type HomeDateCell,
 } from "./home-model";
-import type { WechatAuthSession, WechatAuthState } from "./wechat-auth";
+import type { WechatAuthSession } from "./wechat-auth";
 import type { components } from "@five/api-contract";
 import { getWechatAuthSession } from "./wechat-auth-wx";
-import { UserAccountApi, userOperationKey } from "./user-account";
+import {
+  DEFAULT_OUTFIT_AUDIENCE,
+  isOutfitAudience,
+  openOutfitSetupIfNeeded,
+  OUTFIT_AUDIENCE_LABELS,
+  type OutfitAudience,
+} from "./outfit-preference";
 import { UserPointsApi } from "./user-points";
 import {
   adjacentDate,
@@ -54,30 +61,6 @@ import {
 } from "../../../web/src/lib/public-calendar";
 
 type UserAudience = components["schemas"]["UserAudience"];
-const audienceOptions: Array<{ code: UserAudience; label: string }> = [
-  { code: "all", label: "都看" },
-  { code: "women", label: "女装" },
-  { code: "men", label: "男装" },
-];
-
-function authPageData(state: WechatAuthState) {
-  const labels: Record<WechatAuthState["phase"], string> = {
-    anonymous: "微信登录",
-    restoring: "验证中",
-    authenticating: "登录中",
-    authenticated: "已登录",
-    "signing-out": "退出中",
-    unverified: "验证登录",
-    "logout-failed": "重试退出",
-    unavailable: "登录不可用",
-  };
-  return {
-    authPhase: state.phase,
-    authLabel: labels[state.phase],
-    authBusy: ["restoring", "authenticating", "signing-out"].includes(state.phase),
-    authMessage: state.message,
-  };
-}
 
 function initialData() {
   return {
@@ -85,6 +68,7 @@ function initialData() {
     view: null as ViewState["view"],
     message: "",
     development,
+    healingTabVisible,
     designPreview: false,
     singlePage: false,
     introOpen: false,
@@ -96,6 +80,8 @@ function initialData() {
     introAndroid: false,
     addBannerVisible: true,
     screenName: "home",
+    homeSection: "elements" as "elements" | "fortune",
+    activeZodiacAnchor: "",
     selectedDate: "",
     swipeDirection: "" as "" | "next" | "previous",
     civilDate: "",
@@ -108,24 +94,17 @@ function initialData() {
     readable: false,
     expandedTier: "",
     paletteTitle: "当日宜穿",
-    afternoon: false,
-    previewMember: false,
-    sheetOpen: false,
-    fortuneSheetOpen: false,
     datePolicy: "",
     accessLabel: "",
     lockTitle: "",
     lockDescription: "",
     lockFoot: "",
     portraitFailed: false,
-    silkFailed: false,
     dateScrollInto: "",
-    audience: "all" as UserAudience,
-    audienceOptions,
-    audienceExplicit: false,
-    audienceSaving: false,
-    audienceMessage: "",
-    ...authPageData({ phase: "anonymous", message: "" }),
+    audience: DEFAULT_OUTFIT_AUDIENCE,
+    outfitAudienceLabel: "",
+    showTodayOutfits: false,
+    authMessage: "",
     ...gallerySelection(null),
     ...homeContent(null),
   };
@@ -138,14 +117,18 @@ type CachedDate = {
   result: Extract<LoadResult, { ok: true }>;
 };
 function dateCacheKey(date: string, audience: UserAudience | undefined): string {
-  return `${date}::${audience ?? "all"}`;
+  return `${date}::${audience ?? DEFAULT_OUTFIT_AUDIENCE}`;
 }
 type Methods = {
   introEligible?: boolean;
   introInProgress?: boolean;
+  outfitSetupEligible?: boolean;
+  offerOutfitSetup: () => void;
   forcedIntroStep?: number;
   guideRevision?: number;
   openShare: () => void;
+  shareView: () => ContentView | null;
+  updateShare: () => void;
   openAddGuide: () => void;
   dismissAddBanner: () => void;
   nextIntro: () => void;
@@ -179,6 +162,7 @@ type Methods = {
   stepDate: (delta: number) => void;
   showFutureLimitToast: () => void;
   entry?: Entry;
+  linkedAudience?: OutfitAudience;
   preview?: DesignPreview;
   preferredLookId?: string;
   touchStart?: { x: number; y: number };
@@ -188,34 +172,21 @@ type Methods = {
   goToday: () => void;
   selectDate: (event: Touch) => void;
   switchScreen: (event: Touch) => void;
+  switchHomeSection: (event: Touch) => void;
+  jumpToZodiac: (event: Touch) => void;
+  backToZodiacIndex: () => void;
   openHealing: (event: Touch) => void;
   shiftMonth: (event: Touch) => void;
   swipeStart: (event: Touch) => void;
   swipeEnd: (event: Touch) => void;
   swipeCancel: () => void;
-  toggleTime: () => void;
-  toggleMember: () => void;
   resetPreview: () => void;
-  openSheet: () => void;
-  closeSheet: () => void;
-  openFortuneSheet: () => void;
-  closeFortuneSheet: () => void;
-  swallowFortuneSheet: () => void;
-  fortuneSheetTouchStart: (event: Touch) => void;
-  fortuneSheetTouchEnd: (event: Touch) => void;
-  fortuneSheetTouchStartY?: number;
-  unlockDay: () => void;
-  previewMembership: () => void;
-  swallow: () => void;
   toggleTier: (event: WechatMiniprogram.CustomEvent<{ tierCode: string }>) => void;
-  switchAudience: (event: Touch) => void;
-  saveAudience: () => void;
   showOutfits: (event?: WechatMiniprogram.CustomEvent<{ tierCode?: string }>) => void;
   selectLook: (event: Touch) => void;
   openLook: (event: WechatMiniprogram.CustomEvent<{ lookId: string }>) => void;
   previewShare: () => void;
   portraitError: () => void;
-  silkError: () => void;
 };
 
 export function registerHomePage(): void {
@@ -228,6 +199,7 @@ export function registerHomePage(): void {
         this.forcedIntroStep = options.guide === "add" ? 3 : 0;
       }
       this.setData({ singlePage: isTimelineSinglePage() });
+      if (options.homeSection === "fortune") this.setData({ homeSection: "fortune" });
       if (options.section === "calendar" || options.section === "healing")
         this.setData({ screenName: options.section });
       this.auth = this.data.singlePage ? undefined : getWechatAuthSession();
@@ -235,12 +207,18 @@ export function registerHomePage(): void {
       if (FIVE_MINIPROGRAM_DESIGN_PREVIEW && options.designPreview === "1") {
         this.preview = new DesignPreview();
         if (options.fortuneDate) this.preview.select(options.fortuneDate);
-        this.preview.afternoon = options.time === "pm";
-        this.preview.member = options.member === "1";
         this.setData({ designPreview: true });
         return;
       }
       const entry = normalizeEntry(options);
+      this.outfitSetupEligible = Boolean(
+        entry &&
+        !options.guide &&
+        !options.section &&
+        !entry.audience &&
+        !entry.kind &&
+        shouldIntroduce(entry, this.data.singlePage, false),
+      );
       this.introEligible = Boolean(
         entry &&
         options.section !== "calendar" &&
@@ -251,8 +229,14 @@ export function registerHomePage(): void {
         this.setData({ status: "error", message: "分享地址不完整，请返回查看当前内容。" });
         return;
       }
-      if (entry.audience !== undefined)
-        this.setData({ audience: entry.audience, audienceExplicit: true });
+      if (entry.kind !== undefined || entry.posterScene)
+        this.setData({ homeSection: entry.kind === "fortune" ? "fortune" : "elements" });
+      if (entry.audience !== undefined && entry.kind !== "fortune") {
+        this.linkedAudience = isOutfitAudience(entry.audience)
+          ? entry.audience
+          : DEFAULT_OUTFIT_AUDIENCE;
+        this.setData({ audience: this.linkedAudience });
+      }
       if (options.section === "calendar" && entry.fortuneDate)
         this.setData({ month: entry.fortuneDate.slice(0, 7) });
       this.prepareSession(entry);
@@ -296,7 +280,7 @@ export function registerHomePage(): void {
         {
           fortuneDate: target,
           channelId: "organic",
-          ...(this.data.audienceExplicit ? { audience: this.data.audience } : {}),
+          audience: this.linkedAudience,
         },
         publicTransport,
         apiOrigin,
@@ -320,13 +304,15 @@ export function registerHomePage(): void {
       this.setData({ selectedDate: entry.fortuneDate ?? this.data.selectedDate });
       const session = new ContentSession(
         async () => {
+          const revision = this.dateCacheRevision;
           const result = await loadPersonalizedContent(
             entry,
             publicTransport,
             apiOrigin,
             previewNetworkDiagnostics(),
           );
-          if (this.pageVisible && this.session === session) this.cacheDate(result);
+          if (this.pageVisible && this.session === session && revision === this.dateCacheRevision)
+            this.cacheDate(result);
           return result;
         },
         (state) => this.renderHome(state),
@@ -346,13 +332,12 @@ export function registerHomePage(): void {
         screenName: "home",
         swipeDirection,
         expandedTier: "",
-        sheetOpen: false,
         month: date.slice(0, 7),
       });
       this.prepareSession({
         fortuneDate: date,
         channelId: "organic",
-        ...(this.data.audienceExplicit ? { audience: this.data.audience } : {}),
+        audience: this.linkedAudience,
       });
       void this.session?.show(cached);
       if (!fromSwipe) void wx.pageScrollTo({ scrollTop: 0, duration: 0 });
@@ -393,7 +378,7 @@ export function registerHomePage(): void {
       wx.disableAlertBeforeUnload?.();
       this.unsubscribeAuth?.();
       this.unsubscribeAuth = this.auth?.subscribe((state) => {
-        this.setData(authPageData(state));
+        this.setData({ authMessage: state.message });
         if (state.phase === "authenticated" && introductionPointsPending()) {
           void this.pointsApi
             ?.award("add_to_mini_program", "onboarding-add-to-mini-program-v3")
@@ -402,7 +387,7 @@ export function registerHomePage(): void {
             });
         }
       });
-      void this.auth?.restore();
+      void this.auth?.restore().then(() => this.offerOutfitSetup());
       if (FIVE_MINIPROGRAM_DESIGN_PREVIEW && this.preview) this.renderHome();
       else void this.session?.show();
     },
@@ -421,7 +406,6 @@ export function registerHomePage(): void {
         this.setData({
           view: null,
           readable: false,
-          sheetOpen: false,
           dateChips: [],
           calendarCells: [],
           ...homeContent(null),
@@ -439,13 +423,30 @@ export function registerHomePage(): void {
       this.unsubscribeAuth = undefined;
       this.session?.hide();
     },
+    offerOutfitSetup() {
+      if (!this.auth || !this.outfitSetupEligible) return;
+      const revision = this.dateCacheRevision;
+      void openOutfitSetupIfNeeded(this.auth, this.entry, () =>
+        Boolean(
+          this.pageVisible &&
+          revision === this.dateCacheRevision &&
+          this.data.screenName === "home" &&
+          this.data.status !== "loading" &&
+          !this.data.introOpen &&
+          !(this.introInProgress && this.data.readable),
+        ),
+      );
+    },
     openMine() {
       const view = this.session?.view ?? this.data.view;
-      const entry = this.preview
+      const entry: Entry = this.preview
         ? {}
-        : view
-          ? { fortuneDate: view.date, expectedContentVersion: view.version }
-          : { fortuneDate: this.data.selectedDate };
+        : {
+            ...(view
+              ? { fortuneDate: view.date, expectedContentVersion: view.version }
+              : { fortuneDate: this.data.selectedDate }),
+            audience: this.linkedAudience,
+          };
       void wx.navigateTo({ url: personalPageUrl("mine", entry) });
     },
     openAddGuide() {
@@ -508,8 +509,15 @@ export function registerHomePage(): void {
           this.calendarSummary?.requestContext.civilDate ??
           this.data.civilDate);
       const access: HomeAccess = preview?.access() ?? (view && ready ? "free" : "unavailable");
-      const readable = (access === "free" || access === "unlocked") && Boolean(view);
-      const visibleAudience = view?.audience ?? this.data.audience;
+      const readable = access === "free" && Boolean(view);
+      const visibleAudience = isOutfitAudience(view?.audience) ? view.audience : this.data.audience;
+      const currentOutfitDate = this.calendarSummary?.publicContentContext.servedFortuneDate;
+      if (
+        this.entry?.posterScene &&
+        this.entry.kind !== "fortune" &&
+        isOutfitAudience(view?.audience)
+      )
+        this.linkedAudience = view.audience;
       const dates: HomeDate[] =
         preview?.dates() ??
         calendarForwardWeek(civilDate).map((date): HomeDate => ({
@@ -536,19 +544,14 @@ export function registerHomePage(): void {
       const isToday = preview
         ? selectedIndex === 0
         : Boolean(view && !this.entry?.fortuneDate && !view.notice);
-      const accessLabel =
-        access === "free"
-          ? "免费查看"
-          : access === "unlocked"
-            ? preview?.member
-              ? "会员提前看"
-              : "这一天已解锁"
-            : "";
+      const accessLabel = readable ? "可查看" : "";
       this.setData({
         status: preview ? "ready" : (response?.status ?? this.data.status),
         view: readable ? view : null,
         message: response?.message ?? this.data.message,
         selectedDate: selected,
+        activeZodiacAnchor:
+          readable && selected === this.data.selectedDate ? this.data.activeZodiacAnchor : "",
         civilDate,
         access,
         readable,
@@ -573,37 +576,34 @@ export function registerHomePage(): void {
         month,
         monthLabel: month ? `${Number(month.slice(0, 4))}年${Number(month.slice(5))}月` : "",
         datePolicy: preview
-          ? preview.afternoon
-            ? "未来30日已免费开放"
-            : "未来30日内可查看已发布穿搭"
+          ? "静态样例 · 可直接查看已准备内容"
           : this.entry?.fortuneDate
             ? "所选日期 · 已公开内容"
             : "未来30日内 · 以已发布内容为准",
         paletteTitle: preview?.paletteTitle() ?? "当日宜穿",
-        afternoon: preview?.afternoon ?? false,
-        previewMember: preview?.member ?? false,
-        fortuneSheetOpen: false,
         accessLabel,
-        lockTitle:
-          access === "soon"
-            ? "未来30日内可查看"
-            : access === "preparing"
-              ? "这一天，正在准备"
-              : "提前安排这一天",
+        lockTitle: access === "preparing" ? "这一天，正在准备" : "所选日期尚未提供",
         lockDescription:
-          access === "soon"
-            ? "未来30日内的已发布日期，可直接查看穿衣参考。"
-            : access === "preparing"
-              ? "穿搭内容还未准备好，就绪后再来看。"
-              : "提前看配色与穿搭，为接下来的安排留一点从容。",
-        lockFoot:
-          access === "soon"
-            ? "以服务端已发布内容为准"
-            : access === "preparing"
-              ? "无需解锁准备中的内容"
-              : "可查看未来30日内已发布的穿搭",
+          access === "preparing"
+            ? "内容还未准备好，就绪后再来看。"
+            : preview
+              ? "该日期没有设计预览样例，可返回已有样例查看。"
+              : "所选日期内容暂不可用，请稍后刷新或选择其他日期。",
+        lockFoot: preview ? "仅展示已有设计样例" : "未来30日内，以已发布内容为准",
         dateScrollInto: dates.length ? `day-${dates[0].date}` : "",
         audience: visibleAudience,
+        outfitAudienceLabel: isOutfitAudience(view?.audience)
+          ? OUTFIT_AUDIENCE_LABELS[view.audience]
+          : "",
+        showTodayOutfits: Boolean(
+          readable &&
+          view?.looks.length === 0 &&
+          !preview &&
+          !this.data.singlePage &&
+          this.entry?.fortuneDate &&
+          currentOutfitDate &&
+          view.date !== currentOutfitDate,
+        ),
         ...selection,
         ...homeContent(readable ? view : null, this.data.expandedTier, isToday),
       });
@@ -612,6 +612,7 @@ export function registerHomePage(): void {
         !preview &&
         !this.data.singlePage &&
         this.data.screenName !== "healing" &&
+        this.data.homeSection === "elements" &&
         (this.introEligible ||
           this.forcedIntroStep !== undefined ||
           (this.introInProgress && !this.data.introOpen)) &&
@@ -631,12 +632,8 @@ export function registerHomePage(): void {
         wx.nextTick?.(() => this.measureIntro());
       }
       if (!readable) this.setData({ introOpen: false });
-      this.shareCovers?.prepare(readable && !preview ? view : null);
-      if (!this.data.singlePage) {
-        if (readable && !preview && this.data.screenName !== "healing")
-          wx.showShareMenu({ menus: ["shareAppMessage", "shareTimeline"] });
-        else wx.hideShareMenu({ menus: ["shareAppMessage", "shareTimeline"] });
-      }
+      if (response?.status === "ready" || response?.status === "error") this.offerOutfitSetup();
+      this.updateShare();
       if (!preview && response?.status !== "loading")
         this.reloadCalendar(response?.status === "ready");
       if (!preview && response?.status === "ready") this.prefetchAdjacent(selected, civilDate);
@@ -649,10 +646,9 @@ export function registerHomePage(): void {
       }
     },
     renderDateSelection() {
-      this.setData({ expandedTier: "", sheetOpen: false });
-      // 日五行是公开日期提示；先清空不可读正文，再承接完整穿搭的解锁说明。
+      this.setData({ expandedTier: "" });
+      // 切日重新投影可用内容，准备中或缺失样例不能保留上一日正文。
       this.renderHome();
-      if (this.preview && this.data.access === "locked") this.openSheet();
     },
     goToday() {
       if (FIVE_MINIPROGRAM_DESIGN_PREVIEW && this.preview) {
@@ -663,12 +659,11 @@ export function registerHomePage(): void {
           swipeDirection: "",
           expandedTier: "",
           month: today?.slice(0, 7) ?? "",
-          sheetOpen: false,
         });
         this.renderHome();
         void wx.pageScrollTo({ scrollTop: 0, duration: 0 });
       } else {
-        this.prepareSession(this.data.audienceExplicit ? { audience: this.data.audience } : {});
+        this.prepareSession({ audience: this.linkedAudience });
         this.preferredLookId = undefined;
         this.setData({
           selectedDate: "",
@@ -676,7 +671,6 @@ export function registerHomePage(): void {
           month: "",
           screenName: "home",
           expandedTier: "",
-          sheetOpen: false,
         });
         void this.session?.show();
         void wx.pageScrollTo({ scrollTop: 0, duration: 0 });
@@ -712,13 +706,60 @@ export function registerHomePage(): void {
       this.touchStart = undefined;
       this.setData({
         screenName: next,
-        sheetOpen: false,
-        fortuneSheetOpen: false,
         swipeDirection: "",
         introOpen: false,
       });
       this.renderHome();
+      if (next === "home") this.offerOutfitSetup();
       void wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+    },
+    switchHomeSection(event) {
+      const section: unknown = event.currentTarget.dataset.section;
+      if (section !== "elements" && section !== "fortune") return;
+      if (section === this.data.homeSection && this.data.screenName === "home") return;
+      this.touchStart = undefined;
+      this.setData({
+        homeSection: section,
+        screenName: "home",
+        introOpen: false,
+        swipeDirection: "",
+      });
+      if (
+        section === "elements" &&
+        this.entry?.kind === "fortune" &&
+        this.session?.view &&
+        !this.data.singlePage
+      ) {
+        const { date, version } = this.session.view;
+        this.prepareSession({ fortuneDate: date, expectedContentVersion: version });
+        void this.session?.show();
+      }
+      this.offerOutfitSetup();
+      this.updateShare();
+      void wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+    },
+    jumpToZodiac(event) {
+      if (
+        this.data.screenName !== "home" ||
+        this.data.homeSection !== "fortune" ||
+        !this.data.readable
+      )
+        return;
+      const anchor: unknown = event.currentTarget.dataset.anchor;
+      const readings = this.data.view?.publicDaily?.zodiacReadings?.items;
+      if (typeof anchor !== "string" || !readings?.some((item) => item.anchorId === anchor)) return;
+      this.setData({ activeZodiacAnchor: anchor });
+      void wx.pageScrollTo({ selector: `#${anchor}`, offsetTop: -72, duration: 300 });
+    },
+    backToZodiacIndex() {
+      if (
+        this.data.screenName !== "home" ||
+        this.data.homeSection !== "fortune" ||
+        !this.data.readable ||
+        !this.data.view?.publicDaily?.zodiacReadings
+      )
+        return;
+      void wx.pageScrollTo({ selector: "#fortune-zodiac-index", offsetTop: -72, duration: 300 });
     },
     openHealing(event) {
       const practice: unknown = event.currentTarget.dataset.practice;
@@ -760,135 +801,18 @@ export function registerHomePage(): void {
     swipeCancel() {
       this.touchStart = undefined;
     },
-    toggleTime() {
-      if (this.preview) {
-        this.preview.afternoon = !this.preview.afternoon;
-        this.setData({ sheetOpen: false });
-        this.renderHome();
-      }
-    },
-    toggleMember() {
-      if (this.preview) {
-        this.preview.member = !this.preview.member;
-        this.setData({ expandedTier: "", sheetOpen: false });
-        this.renderHome();
-      }
-    },
     resetPreview() {
       if (FIVE_MINIPROGRAM_DESIGN_PREVIEW && this.preview) {
         this.preview = new DesignPreview();
-        this.setData({ month: "", expandedTier: "", sheetOpen: false });
+        this.setData({ month: "", expandedTier: "" });
         this.renderHome();
       }
-    },
-    openSheet() {
-      if (this.preview && this.data.access !== "preparing") this.setData({ sheetOpen: true });
-    },
-    closeSheet() {
-      this.setData({ sheetOpen: false });
-    },
-    openFortuneSheet() {
-      if (this.data.readable && this.data.view?.publicDaily)
-        this.setData({ fortuneSheetOpen: true });
-    },
-    closeFortuneSheet() {
-      this.setData({ fortuneSheetOpen: false });
-    },
-    swallowFortuneSheet() {
-      /* Keep taps inside the fortune sheet from closing the scrim. */
-    },
-    fortuneSheetTouchStart(event) {
-      const touch = event.touches[0];
-      if (touch) this.fortuneSheetTouchStartY = touch.clientY;
-    },
-    fortuneSheetTouchEnd(event) {
-      const touch = event.changedTouches[0];
-      const startY = this.fortuneSheetTouchStartY;
-      this.fortuneSheetTouchStartY = undefined;
-      if (touch && startY !== undefined && touch.clientY - startY > 56) this.closeFortuneSheet();
-    },
-    unlockDay() {
-      if (this.preview) {
-        this.preview.unlock();
-        this.setData({ sheetOpen: false });
-        this.renderHome();
-      }
-    },
-    previewMembership() {
-      if (this.preview) {
-        this.preview.member = true;
-        this.setData({ sheetOpen: false });
-        this.renderHome();
-      }
-    },
-    swallow() {
-      /* 阻止权益抽屉内部点击触发遮罩关闭。 */
     },
     toggleTier(event) {
       const code = event.detail.tierCode;
       if (!this.data.view?.tiers.some((tier) => tier.tierCode === code)) return;
       this.setData({ expandedTier: this.data.expandedTier === code ? "" : code });
       this.renderHome();
-    },
-    switchAudience(event) {
-      if (this.data.singlePage || this.data.designPreview) return;
-      const code = event.currentTarget.dataset.audience as UserAudience;
-      if (!audienceOptions.some((item) => item.code === code) || code === this.data.audience)
-        return;
-      this.preferredLookId = undefined;
-      this.setData({
-        audience: code,
-        audienceExplicit: true,
-        audienceMessage: "",
-        expandedTier: "",
-        sheetOpen: false,
-        status: "loading",
-      });
-      const entry: Entry = {
-        ...(this.entry ?? { fortuneDate: this.data.selectedDate, channelId: "organic" }),
-        audience: code,
-      };
-      this.prepareSession(entry);
-      void this.session?.show();
-    },
-    saveAudience() {
-      if (this.data.audienceSaving) return;
-      const audience = this.data.audience;
-      if (audience !== "all" && (this.data.view?.looks.length ?? 0) < 3) {
-        this.setData({ audienceMessage: "该频道凑齐三套真实穿搭后才能保存为偏好。" });
-        return;
-      }
-      if (this.auth?.state.phase !== "authenticated") {
-        this.openMine();
-        return;
-      }
-      const auth = this.auth;
-      const label = audienceOptions.find((item) => item.code === audience)?.label ?? "当前";
-      this.setData({ audienceSaving: true, audienceMessage: "正在保存频道偏好…" });
-      void new UserAccountApi(auth)
-        .profile()
-        .then((result) =>
-          new UserAccountApi(auth).save(
-            {
-              revision: result.profile.revision,
-              nickname: result.profile.nickname,
-              preferences: {
-                audience,
-                scenes: result.profile.preferences.scenes,
-              },
-            },
-            userOperationKey(),
-          ),
-        )
-        .then(() => {
-          this.setData({ audienceMessage: `已保存“${label}”偏好，之后会优先按这个频道排列。` });
-        })
-        .catch((error: unknown) => {
-          this.setData({
-            audienceMessage: error instanceof Error ? error.message : "保存失败，请稍后重试。",
-          });
-        })
-        .finally(() => this.setData({ audienceSaving: false }));
     },
     selectLook(event) {
       const view = this.data.view;
@@ -916,7 +840,7 @@ export function registerHomePage(): void {
       const url =
         FIVE_MINIPROGRAM_DESIGN_PREVIEW && this.preview
           ? `/pages/look/index?designPreview=1&fortuneDate=${encodeURIComponent(view.date)}&lookId=${encodeURIComponent(id)}`
-          : sharePath(view, id);
+          : sharePath(view, id) + (this.linkedAudience ? "" : "&followAccountAudience=1");
       void wx.navigateTo({ url });
     },
     finishIntro(event) {
@@ -933,6 +857,7 @@ export function registerHomePage(): void {
       }
       this.guideRevision = (this.guideRevision ?? 0) + 1;
       this.setData({ introOpen: false, introCapsuleStep: false });
+      this.offerOutfitSetup();
       void wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     },
     nextIntro() {
@@ -1024,10 +949,34 @@ export function registerHomePage(): void {
       };
       measure(true);
     },
+    shareView() {
+      const view = this.data.readable && !this.preview ? (this.session?.view ?? null) : null;
+      return this.data.homeSection === "fortune" || isOutfitAudience(view?.audience) ? view : null;
+    },
+    updateShare() {
+      const view = this.shareView();
+      const kind = this.data.homeSection === "fortune" ? "fortune" : "outfit";
+      this.shareCovers?.prepare(view, kind);
+      if (!this.data.singlePage) {
+        if (view && this.data.screenName !== "healing")
+          wx.showShareMenu({ menus: ["shareAppMessage", "shareTimeline"] });
+        else wx.hideShareMenu({ menus: ["shareAppMessage", "shareTimeline"] });
+      }
+    },
     openShare() {
-      const view = this.data.readable && !this.preview ? this.session?.view : null;
-      if (view && !this.data.singlePage)
-        void wx.navigateTo({ url: sharePath(view).replace("/pages/today/", "/pages/share/") });
+      const view = this.shareView();
+      if (view && !this.data.singlePage && this.data.screenName !== "healing") {
+        const kind = this.data.homeSection === "fortune" ? "fortune" : "outfit";
+        // Keep the local outfit choice when the user switches poster tabs.
+        // Outgoing fortune links and poster requests remain public and omit it.
+        const localAudience =
+          kind === "fortune" && view.audience ? `&audience=${view.audience}` : "";
+        void wx.navigateTo({
+          url:
+            sharePath(view, undefined, kind).replace("/pages/today/", "/pages/share/") +
+            localAudience,
+        });
+      }
     },
     previewShare() {
       if (
@@ -1040,7 +989,7 @@ export function registerHomePage(): void {
       const view = this.data.view;
       void wx.showModal({
         title: "分享卡片预览",
-        content: `${view.dateLabel} · ${this.data.heroWeekday}\n农历${view.calendar.lunarDateText} · ${view.calendar.dayElementLabel}日\n查看当日穿搭\n仅设计预览，不发送给好友。`,
+        content: `${view.dateLabel} · ${this.data.heroWeekday}\n农历${view.calendar.lunarDateText} · ${view.calendar.dayElementLabel}日\n${this.data.homeSection === "fortune" ? "查看当日运势与十二生肖解读" : "查看当日穿搭"}\n仅设计预览，不发送给好友。`,
         showCancel: false,
         confirmText: "知道了",
       });
@@ -1048,16 +997,21 @@ export function registerHomePage(): void {
     portraitError() {
       this.setData({ portraitFailed: true });
     },
-    silkError() {
-      this.setData({ silkFailed: true });
-    },
     onShareAppMessage() {
-      const view = this.data.readable && !this.preview ? (this.session?.view ?? null) : null;
-      return friendShare(view, this.shareCovers);
+      return friendShare(
+        this.shareView(),
+        this.shareCovers,
+        undefined,
+        this.data.homeSection === "fortune" ? "fortune" : "outfit",
+      );
     },
     onShareTimeline() {
-      const view = this.data.readable && !this.preview ? (this.session?.view ?? null) : null;
-      return timelineShare(view, this.shareCovers);
+      return timelineShare(
+        this.shareView(),
+        this.shareCovers,
+        undefined,
+        this.data.homeSection === "fortune" ? "fortune" : "outfit",
+      );
     },
   });
 }

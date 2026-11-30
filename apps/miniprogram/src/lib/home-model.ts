@@ -4,8 +4,7 @@ import { formatGanzhiLine } from "./calendar-display";
 import type { Color, ContentView, TierView } from "./content";
 import { elementStyle, silkSwatch } from "./visual-assets";
 
-export type HomeAccess =
-  "free" | "unlocked" | "soon" | "locked" | "preparing" | "unavailable" | "queryable";
+export type HomeAccess = "free" | "preparing" | "unavailable" | "queryable";
 export type HomeDate = {
   date: string;
   day: number;

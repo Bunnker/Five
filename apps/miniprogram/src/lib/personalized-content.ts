@@ -8,37 +8,42 @@ import {
 } from "./content";
 import { getWechatAuthSession } from "./wechat-auth-wx";
 import { UserAccountApi } from "./user-account";
-import type { components } from "@five/api-contract";
+import {
+  DEFAULT_OUTFIT_AUDIENCE,
+  isOutfitAudience,
+  OUTFIT_AUDIENCE_LABELS,
+  type OutfitAudience,
+} from "./outfit-preference";
 
-type UserAudience = components["schemas"]["UserAudience"];
-
-function matchesAudience(look: ContentView["looks"][number], audience: UserAudience): boolean {
+function matchesAudience(look: ContentView["looks"][number], audience: OutfitAudience): boolean {
   return (
-    audience === "all" ||
     look.audience.code === "adult_unisex" ||
     look.audience.code === "adult_general" ||
     look.audience.code === (audience === "women" ? "adult_women" : "adult_men")
   );
 }
 
-/** Apply a temporary channel choice without changing the public date or color result. */
-export function selectAudience(view: ContentView, audience: UserAudience): ContentView {
+function unavailableMessage(audience: OutfitAudience) {
+  return `当前日期暂无符合${OUTFIT_AUDIENCE_LABELS[audience]}频道的穿搭。`;
+}
+
+/** Keep the outfit list and formulas within the requested channel. */
+export function selectAudience(view: ContentView, audience: OutfitAudience): ContentView {
   const looks = view.looks.filter((look) => matchesAudience(look, audience));
   const ids = new Set(looks.map((look) => look.lookId));
-  const formulas = view.formulas.filter((formula) => formula.lookIds.some((id) => ids.has(id)));
-  const message =
-    audience === "all" || looks.length > 0
-      ? ""
-      : audience === "men"
-        ? "当前日期暂无符合男装频道的穿搭，男装素材补齐后会在这里显示。"
-        : "当前日期暂无符合女装频道的穿搭。";
+  const formulas = view.formulas.flatMap((formula) => {
+    const lookIds = formula.lookIds.filter((id) => ids.has(id));
+    return lookIds.length ? [{ ...formula, lookIds }] : [];
+  });
   return {
     ...view,
     audience,
     looks,
     formulas,
     selectedLook: view.selectedLook && ids.has(view.selectedLook.lookId) ? view.selectedLook : null,
-    notice: [view.notice, message].filter(Boolean).join(" "),
+    notice: [view.notice, looks.length ? "" : unavailableMessage(audience)]
+      .filter(Boolean)
+      .join(" "),
   };
 }
 
@@ -49,34 +54,80 @@ export async function loadPersonalizedContent(
   origin: string,
   diagnostics = false,
 ): Promise<LoadResult> {
-  const base = await loadContent(entry, transport, origin, diagnostics);
-  if (!base.ok || entry.lookId || isTimelineSinglePage()) return base;
-  if (entry.audience !== undefined) {
+  const read = (audience?: OutfitAudience) =>
+    loadContent(
+      audience === undefined ? entry : { ...entry, audience },
+      transport,
+      origin,
+      diagnostics,
+    );
+  if (entry.lookId) return read();
+  if (entry.kind === "fortune" || entry.posterScene) {
+    const resolved = await read();
+    if (!resolved.ok) return resolved;
+    const audience = resolved.view.audience;
     return {
-      ...base,
-      view: selectAudience(base.view, entry.audience),
+      ...resolved,
+      view: selectAudience(
+        resolved.view,
+        isOutfitAudience(audience) ? audience : DEFAULT_OUTFIT_AUDIENCE,
+      ),
     };
   }
+  const defaultAudience = isOutfitAudience(entry.audience)
+    ? entry.audience
+    : DEFAULT_OUTFIT_AUDIENCE;
+  const publicResult = await read(defaultAudience);
+  const base = publicResult.ok
+    ? { ...publicResult, view: selectAudience(publicResult.view, defaultAudience) }
+    : publicResult;
+  if (entry.audience !== undefined || isTimelineSinglePage()) {
+    if (base.ok || defaultAudience === DEFAULT_OUTFIT_AUDIENCE) return base;
+    const colors = await read(DEFAULT_OUTFIT_AUDIENCE);
+    return colors.ok
+      ? {
+          ...colors,
+          view: withoutLooks(colors.view, unavailableMessage(defaultAudience), defaultAudience),
+        }
+      : base;
+  }
+
   const preferenceStarted = Date.now();
-  const remaining = () => Math.max(0, base.ttlMs - Math.abs(Date.now() - preferenceStarted));
+  const remaining = () =>
+    base.ok ? Math.max(0, base.ttlMs - Math.abs(Date.now() - preferenceStarted)) : 0;
   const auth = getWechatAuthSession();
   await auth.restore();
-  if (auth.state.phase !== "authenticated") return { ...base, ttlMs: remaining() };
+  if (auth.state.phase !== "authenticated") return base.ok ? { ...base, ttlMs: remaining() } : base;
+  const api = new UserAccountApi(auth);
   try {
-    const result = await new UserAccountApi(auth).recommendations(base.view.date);
-    if (result.contentVersion !== base.view.version)
+    // A date can have a readable men's channel before its women's channel is ready.
+    const channelSource =
+      base.ok || (await api.profile()).profile.preferences.audience !== "men"
+        ? base
+        : await read("men");
+    if (!channelSource.ok) return channelSource;
+    const result = await api.recommendations(channelSource.view.date);
+    const audience = isOutfitAudience(result.preferences.audience)
+      ? result.preferences.audience
+      : DEFAULT_OUTFIT_AUDIENCE;
+    if (
+      result.fortuneDate !== channelSource.view.date ||
+      (result.contentVersion !== null && result.contentVersion !== channelSource.view.version)
+    )
       return { ok: false, message: "当天穿搭已更新，请重新加载。" };
     const channelBase =
-      result.preferences.audience === "all"
-        ? base
-        : await loadContent(
-            { ...entry, audience: result.preferences.audience },
-            transport,
-            origin,
-            diagnostics,
-          );
-    if (!channelBase.ok) return channelBase;
-    if (channelBase.view.version !== result.contentVersion)
+      audience === channelSource.view.audience ? channelSource : await read(audience);
+    if (!channelBase.ok || result.contentVersion === null) {
+      return {
+        ...channelSource,
+        ttlMs: base.ok ? remaining() : channelSource.ttlMs,
+        view: withoutLooks(channelSource.view, unavailableMessage(audience), audience),
+      };
+    }
+    if (
+      channelBase.view.date !== result.fortuneDate ||
+      channelBase.view.version !== result.contentVersion
+    )
       return { ok: false, message: "当天穿搭已更新，请重新加载。" };
     const selected = result.looks.map((look) =>
       channelBase.view.looks.find(
@@ -90,11 +141,15 @@ export async function loadPersonalizedContent(
     const looks = selected.filter((look): look is NonNullable<typeof look> => look !== undefined);
     return {
       ...channelBase,
-      ttlMs: remaining(),
+      ttlMs: base.ok ? Math.min(channelBase.ttlMs, remaining()) : channelBase.ttlMs,
       view: {
         ...channelBase.view,
-        audience: result.preferences.audience,
+        audience,
         looks,
+        formulas: channelBase.view.formulas.flatMap((formula) => {
+          const lookIds = formula.lookIds.filter((id) => looks.some((look) => look.lookId === id));
+          return lookIds.length ? [{ ...formula, lookIds }] : [];
+        }),
         selectedLook: looks[0] ?? null,
         notice: [channelBase.view.notice, result.status === "ready" ? "" : result.message]
           .filter(Boolean)
@@ -102,15 +157,23 @@ export async function loadPersonalizedContent(
       },
     };
   } catch {
-    return {
-      ...base,
-      ttlMs: remaining(),
-      view: {
-        ...base.view,
-        looks: [],
-        selectedLook: null,
-        notice: "穿搭偏好暂时无法加载，请稍后刷新；上方配色仍可参考。",
-      },
-    };
+    return base.ok
+      ? {
+          ...base,
+          ttlMs: remaining(),
+          view: withoutLooks(base.view, "穿搭偏好暂时无法加载，请稍后刷新。"),
+        }
+      : base;
   }
+}
+
+function withoutLooks(view: ContentView, message: string, audience?: OutfitAudience): ContentView {
+  return {
+    ...view,
+    audience,
+    looks: [],
+    formulas: [],
+    selectedLook: null,
+    notice: [view.notice, message].filter(Boolean).join(" "),
+  };
 }

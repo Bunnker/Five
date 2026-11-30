@@ -6,23 +6,24 @@ import {
   normalizeEntry,
   sharePath,
   type Entry,
+  type ShareContentKind,
   type ViewState,
 } from "../../lib/content";
 import { publicTransport } from "../../lib/public-transport";
 import { getWechatAuthSession } from "../../lib/wechat-auth-wx";
 import { UserPointsApi, type UserPoints } from "../../lib/user-points";
 import {
-  downloadShareImage,
+  downloadPosterImage,
   friendShare,
   timelineShare,
   ShareCoverSession,
   isTimelineSinglePage,
-  SHARE_FALLBACK,
+  miniPosterUrl,
 } from "../../lib/share-cover";
 
 type Data = ViewState & {
+  shareKind: ShareContentKind;
   singlePage: boolean;
-  cover: string;
   poster: string;
   busy: boolean;
   saving: boolean;
@@ -40,10 +41,15 @@ type Methods = {
   epoch: number;
   previewKey: string;
   posterPending: boolean;
+  cancelPosterTransfer?: () => void;
+  posterRequest: number;
   visibility: number;
   retry: () => void;
-  prepareCover: () => void;
+  selectKind: (event: WechatMiniprogram.TouchEvent) => void;
   preparePoster: () => Promise<void>;
+  loadPoster: (revalidate: boolean) => Promise<void>;
+  stopPosterTransfer: () => void;
+  previewPoster: () => void;
   savePoster: () => Promise<void>;
   settings: () => void;
   timeline: () => void;
@@ -62,10 +68,10 @@ function pointEventKey(kind: string): string {
 Page<Data, Methods>({
   data: {
     status: "loading",
+    shareKind: "outfit",
     view: null,
     message: "",
     singlePage: false,
-    cover: SHARE_FALLBACK.friend,
     poster: "",
     busy: false,
     saving: false,
@@ -78,6 +84,7 @@ Page<Data, Methods>({
   epoch: 0,
   previewKey: "",
   posterPending: false,
+  posterRequest: 0,
   visibility: 0,
   onLoad(options) {
     this.nativePoster = new NativePosterShare((busy) => this.setData({ busy }));
@@ -88,6 +95,11 @@ Page<Data, Methods>({
       return;
     }
     this.entry = entry;
+    this.setData({
+      shareKind:
+        entry.kind ??
+        (!entry.posterScene && options.homeSection === "fortune" ? "fortune" : "outfit"),
+    });
     this.auth = getWechatAuthSession();
     this.pointsApi = new UserPointsApi(this.auth);
     this.covers = new ShareCoverSession();
@@ -95,12 +107,18 @@ Page<Data, Methods>({
       () => loadContent(entry, publicTransport, apiOrigin),
       (state) => {
         const view = state.status === "ready" ? state.view : null;
-        const key = view ? JSON.stringify([view.date, view.version]) : "";
-        if (key !== this.previewKey) {
+        const key = view
+          ? JSON.stringify([view.date, view.version, view.audience, this.data.shareKind])
+          : "";
+        const changed = key !== this.previewKey;
+        if (changed) {
           this.previewKey = key;
           this.epoch++;
+          this.posterRequest++;
+          this.posterPending = false;
+          this.stopPosterTransfer();
+          this.nativePoster?.cancel();
           this.setData({
-            cover: SHARE_FALLBACK.friend,
             poster: "",
             busy: false,
             posterMessage: "",
@@ -108,11 +126,11 @@ Page<Data, Methods>({
           });
         }
         this.setData(state);
-        this.covers?.prepare(view);
+        this.covers?.prepare(view, this.data.shareKind);
         if (!this.data.singlePage) {
           if (view) {
             wx.showShareMenu({ menus: ["shareAppMessage", "shareTimeline"] });
-            this.prepareCover();
+            if (changed || !this.data.poster) void this.loadPoster(false);
           } else wx.hideShareMenu({ menus: ["shareAppMessage", "shareTimeline"] });
         }
       },
@@ -129,6 +147,9 @@ Page<Data, Methods>({
   },
   onHide() {
     this.nativePoster?.cancel();
+    this.posterRequest++;
+    this.posterPending = false;
+    this.stopPosterTransfer();
     this.visibility++;
     this.active = false;
     this.epoch++;
@@ -137,6 +158,9 @@ Page<Data, Methods>({
   },
   onUnload() {
     this.nativePoster?.cancel();
+    this.posterRequest++;
+    this.posterPending = false;
+    this.stopPosterTransfer();
     this.visibility++;
     this.active = false;
     this.epoch++;
@@ -173,46 +197,105 @@ Page<Data, Methods>({
         });
     });
   },
-  prepareCover() {
-    const view = this.session?.view;
-    if (!view) return;
-    const epoch = this.epoch;
-    void downloadShareImage(
-      `${apiOrigin}/api/v1/share-covers/${encodeURIComponent(view.date)}/${encodeURIComponent(view.version)}/friend`,
-    ).then((path) => {
-      if (path && this.active && epoch === this.epoch) this.setData({ cover: path });
+  selectKind(event) {
+    const kind: unknown = event.currentTarget.dataset.kind;
+    if (
+      (kind !== "outfit" && kind !== "fortune") ||
+      kind === this.data.shareKind ||
+      this.data.singlePage ||
+      this.data.saving
+    )
+      return;
+    this.nativePoster?.cancel();
+    this.epoch++;
+    this.posterRequest++;
+    this.posterPending = false;
+    this.stopPosterTransfer();
+    this.setData({
+      shareKind: kind,
+      poster: "",
+      busy: false,
+      posterMessage: "",
+      settings: false,
     });
+    const view = this.session?.view ?? null;
+    this.previewKey = view ? JSON.stringify([view.date, view.version, view.audience, kind]) : "";
+    this.covers?.prepare(view, kind);
+    void this.loadPoster(false);
   },
-  async preparePoster() {
+  preparePoster() {
+    return this.loadPoster(true);
+  },
+  stopPosterTransfer() {
+    const cancel = this.cancelPosterTransfer;
+    this.cancelPosterTransfer = undefined;
+    cancel?.();
+  },
+  previewPoster() {
+    if (!this.active || this.data.singlePage || !this.data.poster || !this.session?.view) return;
+    wx.previewImage({ current: this.data.poster, urls: [this.data.poster] });
+  },
+  async loadPoster(revalidate) {
     if (this.data.singlePage || this.posterPending) return;
     this.posterPending = true;
+    const request = ++this.posterRequest;
     const visibility = this.visibility;
+    const kind = this.data.shareKind;
     try {
-      // Refresh before downloading a derivative; neither an old screen nor a local image authorizes reuse.
+      // Preview follows a fresh content read; saving explicitly rechecks its public availability.
       this.setData({ busy: true, posterMessage: "正在读取海报…", settings: false });
-      await this.session?.refresh();
+      if (revalidate) await this.session?.refresh(true);
       const view = this.session?.view;
-      if (!this.active || visibility !== this.visibility) return;
+      if (
+        !this.active ||
+        visibility !== this.visibility ||
+        request !== this.posterRequest ||
+        kind !== this.data.shareKind
+      )
+        return;
       if (!view) {
         this.setData({ busy: false, posterMessage: "内容已更新或暂不可用，请重新加载。" });
         return;
       }
+      if (kind === "fortune" && !view.publicDaily) {
+        this.setData({
+          busy: false,
+          posterMessage: "所选日期运势尚未准备好，可以先分享每日穿搭。",
+        });
+        return;
+      }
       this.setData({ busy: true });
       const epoch = this.epoch;
-      const path = await downloadShareImage(
-        `${apiOrigin}/api/v1/mini-program-posters/${encodeURIComponent(view.date)}/${encodeURIComponent(view.version)}`,
-      );
-      if (!this.active || visibility !== this.visibility || epoch !== this.epoch) return;
+      const path = await downloadPosterImage(miniPosterUrl(view, kind), (cancel) => {
+        if (!this.active || request !== this.posterRequest || visibility !== this.visibility) {
+          cancel();
+          return;
+        }
+        this.cancelPosterTransfer = cancel;
+      });
+      if (
+        !this.active ||
+        visibility !== this.visibility ||
+        epoch !== this.epoch ||
+        request !== this.posterRequest ||
+        kind !== this.data.shareKind
+      )
+        return;
       this.setData({
         busy: false,
         poster: path,
         posterMessage: path
-          ? "海报已准备好，保存后可在朋友圈选择发布。"
+          ? kind === "fortune"
+            ? "完整长图已准备好，包含十二生肖全文，保存后可分享到朋友圈或群聊。"
+            : "海报已准备好，保存后可在朋友圈选择发布。"
           : "海报暂未准备好，请稍后重试。你仍可直接分享给好友。",
       });
     } finally {
-      this.posterPending = false;
-      if (this.active && visibility === this.visibility) this.setData({ busy: false });
+      if (request === this.posterRequest) {
+        this.cancelPosterTransfer = undefined;
+        this.posterPending = false;
+        if (this.active && visibility === this.visibility) this.setData({ busy: false });
+      }
     }
   },
   async savePoster() {
@@ -235,7 +318,10 @@ Page<Data, Methods>({
           success: () => {
             if (this.active && epoch === this.epoch)
               this.setData({
-                posterMessage: "已保存到相册。请到微信朋友圈选择这张海报发布。",
+                posterMessage:
+                  this.data.shareKind === "fortune"
+                    ? "完整长图已保存到相册，可分享到朋友圈或群聊。"
+                    : "已保存到相册。请到微信朋友圈选择这张海报发布。",
                 settings: false,
               });
             resolve();
@@ -265,11 +351,13 @@ Page<Data, Methods>({
   },
   timeline() {
     if (this.data.singlePage || this.data.busy || this.data.saving) return;
+    if (this.data.shareKind === "fortune" && !this.session?.view?.publicDaily) return;
     this.awardSharePoint("share_timeline");
     void this.nativePoster?.open(
       this.session,
       () => this.active,
       this.session?.view?.selectedLook?.lookId,
+      this.data.shareKind,
     );
   },
   showOutfits() {
@@ -278,7 +366,7 @@ Page<Data, Methods>({
   viewContent() {
     const view = this.session?.view;
     if (view && !this.data.singlePage)
-      void wx.navigateTo({ url: sharePath(view, view.selectedLook?.lookId) });
+      void wx.navigateTo({ url: sharePath(view, view.selectedLook?.lookId, this.data.shareKind) });
   },
   onShareAppMessage() {
     this.awardSharePoint("share_friend");
@@ -286,6 +374,7 @@ Page<Data, Methods>({
       this.session?.view ?? null,
       this.covers,
       this.session?.view?.selectedLook?.lookId,
+      this.data.shareKind,
     );
   },
   onShareTimeline() {
@@ -294,6 +383,7 @@ Page<Data, Methods>({
       this.session?.view ?? null,
       this.covers,
       this.session?.view?.selectedLook?.lookId,
+      this.data.shareKind,
     );
   },
 });

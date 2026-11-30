@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { components } from "@five/api-contract";
+import { OUTFIT_PREFERENCE_CONFIRMATION_VERSION } from "@five/api-contract/user-account";
 
 type Schema = components["schemas"];
 export type UserProfile = Schema["UserProfile"];
@@ -50,6 +51,11 @@ const profile = (r: UserRow): UserProfile => ({
   lastLoginAt: r.lastLoginAt.toISOString(),
   deletionRequestedAt: r.deletionRequestedAt?.toISOString() ?? null,
 });
+function adminProfile(p: UserProfile): UserProfile {
+  // Older admin clients validate the exact preference shape.
+  const { audience, scenes } = p.preferences;
+  return { ...p, preferences: { audience, scenes } };
+}
 const feedbackFields = `feedback_id AS id,user_id::text AS "userId",category,message,fortune_date::text AS "fortuneDate",content_version AS "contentVersion",look_id AS "lookId",status,handling_note AS "handlingNote",revision,created_at AS "createdAt",updated_at AS "updatedAt"`;
 type FeedbackRow = Omit<Schema["UserFeedback"], "createdAt" | "updatedAt"> & {
   createdAt: Date;
@@ -95,7 +101,7 @@ export class UserOperationsStore {
       )
     ).rows[0]!;
     const items = result.rows.map((r) => {
-      const { avatarDataUrl: _avatar, ...item } = profile(r);
+      const { avatarDataUrl: _avatar, ...item } = adminProfile(profile(r));
       void _avatar;
       return { ...item, favoriteCount: r.favoriteCount, feedbackCount: r.feedbackCount };
     });
@@ -122,7 +128,7 @@ export class UserOperationsStore {
         [userId],
       )
     ).rows.map((e) => ({ ...e, occurredAt: e.occurredAt.toISOString() }));
-    return { profile: p, ...counts, events };
+    return { profile: adminProfile(p), ...counts, events };
   }
   private async write<T>(
     userId: string,
@@ -213,13 +219,28 @@ export class UserOperationsStore {
       input,
       input.revision,
       c,
-      async (db) => {
+      async (db, current) => {
+        const preferences = input.preferences ?? current.preferences;
+        const submittedVersion = input.preferences?.audienceConfirmationVersion;
+        if (
+          submittedVersion !== undefined &&
+          (submittedVersion !== OUTFIT_PREFERENCE_CONFIRMATION_VERSION ||
+            preferences.audience === "all")
+        )
+          return failure("INVALID_ARGUMENT");
+        if (preferences.audience === "all" && current.preferences.audience !== "all")
+          return failure("USER_PREFERENCE_UNAVAILABLE");
+        const previousVersion = current.preferences.audienceConfirmationVersion;
+        const audienceConfirmationVersion =
+          submittedVersion === undefined
+            ? previousVersion
+            : Math.max(submittedVersion, previousVersion ?? 0);
         await db.query(
           `UPDATE wechat_users SET nickname=$2,preferences=$3::jsonb,avatar_jpeg=CASE WHEN $4 THEN $5 ELSE avatar_jpeg END,account_revision=account_revision+1 WHERE user_id=$1`,
           [
             id,
             input.nickname.trim(),
-            JSON.stringify(input.preferences),
+            JSON.stringify({ ...preferences, audienceConfirmationVersion }),
             avatar !== undefined,
             avatar ?? null,
           ],

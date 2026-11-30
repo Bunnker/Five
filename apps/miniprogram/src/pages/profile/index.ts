@@ -1,15 +1,24 @@
 import { personalEntry, personalBack } from "../../lib/personal-navigation";
 import type { Entry } from "../../lib/content";
 import type { components } from "@five/api-contract";
+import { OUTFIT_PREFERENCE_CONFIRMATION_VERSION } from "@five/api-contract/user-account";
 import { getWechatAuthSession } from "../../lib/wechat-auth-wx";
 import type { WechatAuthSession } from "../../lib/wechat-auth";
 import { UserAccountApi, userOperationKey } from "../../lib/user-account";
+import {
+  hasConfirmedOutfitPreference,
+  isOutfitAudience,
+  openOutfitSetupIfNeeded,
+  OUTFIT_AUDIENCE_LABELS,
+  type OutfitAudience,
+} from "../../lib/outfit-preference";
 type S = components["schemas"];
 type Data = {
+  mode: "profile" | "outfit" | "outfit-setup";
   profile: S["UserProfile"] | null;
-  options: Array<S["UserPreferenceAvailability"] & { label: string }>;
+  options: Array<{ audience: OutfitAudience; label: string }>;
   nickname: string;
-  audience: S["UserAudience"];
+  audience: OutfitAudience | null;
   commute: boolean;
   casual: boolean;
   avatarSrc: string;
@@ -17,6 +26,7 @@ type Data = {
   loading: boolean;
   saving: boolean;
   dirty: boolean;
+  needsOutfitConfirmation: boolean;
   loggedIn: boolean;
 };
 type Methods = {
@@ -30,6 +40,7 @@ type Methods = {
   pendingKey?: string;
   pendingBody?: string;
   load: () => Promise<void>;
+  displayProfile: (profile: S["UserProfile"]) => void;
   retry: () => void;
   save: (e?: WechatMiniprogram.CustomEvent<{ value: { nickname?: string } }>) => Promise<void>;
   login: () => Promise<void>;
@@ -42,10 +53,14 @@ type Methods = {
 };
 Page<Data, Methods>({
   data: {
+    mode: "profile",
     profile: null,
-    options: [],
+    options: [
+      { audience: "women", label: OUTFIT_AUDIENCE_LABELS.women },
+      { audience: "men", label: OUTFIT_AUDIENCE_LABELS.men },
+    ],
     nickname: "",
-    audience: "all",
+    audience: null,
     commute: false,
     casual: false,
     avatarSrc: "",
@@ -53,6 +68,7 @@ Page<Data, Methods>({
     loading: false,
     saving: false,
     dirty: false,
+    needsOutfitConfirmation: false,
     loggedIn: false,
   },
   epoch: 0,
@@ -61,6 +77,12 @@ Page<Data, Methods>({
     this.entry = personalEntry(options);
     this.auth = getWechatAuthSession();
     this.api = new UserAccountApi(this.auth);
+    const mode =
+      options.section === "outfit" || options.section === "outfit-setup"
+        ? options.section
+        : "profile";
+    this.setData({ mode });
+    if (mode !== "profile") wx.setNavigationBarTitle({ title: "穿搭偏好" });
   },
   onShow() {
     this.active = true;
@@ -74,8 +96,11 @@ Page<Data, Methods>({
           profile: null,
           avatarSrc: "",
           nickname: "",
-          options: [],
+          audience: null,
+          commute: false,
+          casual: false,
           dirty: false,
+          needsOutfitConfirmation: false,
           saving: false,
         });
       } else this.setData({ loggedIn: true });
@@ -86,7 +111,16 @@ Page<Data, Methods>({
     this.active = false;
     this.epoch++;
     this.unsubscribe?.();
-    this.setData({ profile: null, avatarSrc: "", nickname: "", options: [] });
+    this.setData({
+      profile: null,
+      avatarSrc: "",
+      nickname: "",
+      audience: null,
+      commute: false,
+      casual: false,
+      saving: false,
+      needsOutfitConfirmation: false,
+    });
   },
   onUnload() {
     this.active = false;
@@ -94,29 +128,13 @@ Page<Data, Methods>({
     this.unsubscribe?.();
   },
   async load() {
-    if (!this.api || this.auth?.state.phase !== "authenticated") return;
+    if (!this.active || !this.api || this.auth?.state.phase !== "authenticated") return;
     const epoch = ++this.epoch;
     this.setData({ loading: true, message: "" });
     try {
       const data = await this.api.profile();
       if (!this.active || epoch !== this.epoch) return;
-      wx.disableAlertBeforeUnload?.();
-      this.avatarBase64 = undefined;
-      this.pendingKey = undefined;
-      this.pendingBody = undefined;
-      this.setData({
-        profile: data.profile,
-        options: data.audienceOptions.map((o) => ({
-          ...o,
-          label: { all: "都看", women: "女装", men: "男装" }[o.audience],
-        })),
-        nickname: data.profile.nickname,
-        audience: data.profile.preferences.audience,
-        commute: data.profile.preferences.scenes.includes("commute"),
-        casual: data.profile.preferences.scenes.includes("casual"),
-        avatarSrc: data.profile.avatarDataUrl ?? "",
-        dirty: false,
-      });
+      this.displayProfile(data.profile);
     } catch (e) {
       if (this.active && epoch === this.epoch)
         this.setData({ message: e instanceof Error ? e.message : "读取失败" });
@@ -124,9 +142,30 @@ Page<Data, Methods>({
       if (this.active && epoch === this.epoch) this.setData({ loading: false });
     }
   },
+  displayProfile(profile) {
+    wx.disableAlertBeforeUnload?.();
+    this.avatarBase64 = undefined;
+    this.pendingKey = undefined;
+    this.pendingBody = undefined;
+    const { audience, scenes } = profile.preferences;
+    this.setData({
+      profile,
+      nickname: profile.nickname,
+      audience: isOutfitAudience(audience) ? audience : null,
+      commute: scenes.includes("commute"),
+      casual: scenes.includes("casual"),
+      avatarSrc: profile.avatarDataUrl ?? "",
+      dirty: false,
+      needsOutfitConfirmation: !hasConfirmedOutfitPreference(profile.preferences),
+    });
+  },
   async login() {
-    await this.auth?.login();
-    await this.load();
+    const auth = this.auth;
+    if (!auth) return;
+    await auth.login();
+    if (this.data.mode === "profile")
+      await openOutfitSetupIfNeeded(auth, this.entry, () => this.active);
+    if (this.active) await this.load();
   },
   retry() {
     if (this.data.saving) return;
@@ -150,11 +189,8 @@ Page<Data, Methods>({
     wx.enableAlertBeforeUnload?.({ message: "资料还未保存，返回会放弃修改。" });
   },
   changeAudience(e) {
-    const audience = e.currentTarget.dataset.audience as S["UserAudience"];
-    if (
-      this.data.options.find((o) => o.audience === audience)?.enabled ||
-      this.data.profile?.preferences.audience === audience
-    ) {
+    const audience: unknown = e.currentTarget.dataset.audience;
+    if (isOutfitAudience(audience) && audience !== this.data.audience) {
       this.setData({ audience, dirty: true });
       wx.enableAlertBeforeUnload?.({ message: "偏好还未保存，返回会放弃修改。" });
     }
@@ -197,18 +233,46 @@ Page<Data, Methods>({
   async save(e) {
     if (typeof e?.detail?.value?.nickname === "string")
       this.setData({ nickname: e.detail.value.nickname });
-    if (!this.data.profile || !this.api || this.data.saving) return;
+    const {
+      profile,
+      audience,
+      mode,
+      nickname,
+      commute,
+      casual,
+      dirty,
+      saving,
+      needsOutfitConfirmation,
+    } = this.data;
+    const confirming = mode !== "profile" && needsOutfitConfirmation;
+    if (
+      !profile ||
+      !this.api ||
+      saving ||
+      (!dirty && !confirming && mode !== "outfit-setup") ||
+      (mode !== "profile" && !audience)
+    )
+      return;
     const body: S["UserProfileUpdate"] = {
-      revision: this.data.profile.revision,
-      nickname: this.data.nickname.trim(),
-      preferences: {
-        audience: this.data.audience,
-        scenes: [
-          ...(this.data.commute ? ["commute" as const] : []),
-          ...(this.data.casual ? ["casual" as const] : []),
-        ],
-      },
-      ...(this.avatarBase64 === undefined ? {} : { avatarBase64: this.avatarBase64 }),
+      revision: profile.revision,
+      nickname: mode === "profile" ? nickname.trim() : profile.nickname,
+      ...(mode !== "profile" && audience
+        ? {
+            preferences: {
+              audience,
+              ...(confirming
+                ? { audienceConfirmationVersion: OUTFIT_PREFERENCE_CONFIRMATION_VERSION }
+                : {}),
+              scenes: [
+                ...(commute ? ["commute" as const] : []),
+                ...(casual ? ["casual" as const] : []),
+              ],
+            },
+          }
+        : {}),
+      ...(mode === "profile" && this.avatarBase64 !== undefined
+        ? { avatarBase64: this.avatarBase64 }
+        : {}),
     };
     const serialized = JSON.stringify(body);
     if (this.pendingBody !== serialized) {
@@ -218,19 +282,26 @@ Page<Data, Methods>({
     const epoch = this.epoch;
     this.setData({ saving: true, message: "" });
     try {
-      await this.api.save(body, this.pendingKey!);
+      const result = await this.api.save(body, this.pendingKey!);
       if (this.active && epoch === this.epoch) {
-        await this.load();
-        if (this.active) this.setData({ message: "已保存，下次打开穿搭会使用新的偏好。" });
+        if (confirming && !hasConfirmedOutfitPreference(result.profile.preferences))
+          throw new Error("穿搭偏好还未确认，请重试。");
+        this.displayProfile(result.profile);
+        if (mode === "outfit-setup") {
+          personalBack(this.entry);
+        } else {
+          this.setData({ message: mode === "profile" ? "个人资料已保存。" : "穿搭偏好已保存。" });
+        }
       }
     } catch (e) {
       if (this.active && epoch === this.epoch)
         this.setData({ message: e instanceof Error ? e.message : "保存失败，修改已保留。" });
     } finally {
-      if (this.active) this.setData({ saving: false });
+      if (this.active && epoch === this.epoch) this.setData({ saving: false });
     }
   },
   back() {
+    if (this.data.saving) return;
     const leave = () => {
       wx.disableAlertBeforeUnload?.();
       personalBack(this.entry);

@@ -4,6 +4,63 @@ import { loadContent, normalizeEntry } from "./content";
 import { shouldIntroduce } from "./onboarding";
 
 describe("海报码公开落地", () => {
+  it("recognizes fortune scenes and rejects a mismatched landing type before reading content", async () => {
+    const scene = "20260807." + "a".repeat(20) + "f";
+    const entry = normalizeEntry({ scene })!;
+    expect(entry.kind).toBe("fortune");
+    expect(normalizeEntry({ scene, kind: "outfit" })).toBeNull();
+    expect(normalizeEntry({ scene: `${scene}m` })).toBeNull();
+    expect(normalizeEntry({ kind: "personal" })).toBeNull();
+    const content = dailyContentFixture();
+    const transport = vi.fn().mockResolvedValue({
+      status: 200,
+      data: {
+        fortuneDate: content.fortuneDate,
+        kind: "outfit",
+        sourceVersionMatches: true,
+        content,
+      },
+      headers: {},
+      elapsedMs: 0,
+    });
+    expect((await loadContent(entry, transport, "https://api.five.test")).ok).toBe(false);
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-reads fortune scene content with normal safety TTL while keeping the selected date", async () => {
+    const content = dailyContentFixture();
+    const transport = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: 200,
+        data: {
+          fortuneDate: content.fortuneDate,
+          kind: "fortune",
+          sourceVersionMatches: true,
+          content,
+        },
+        headers: {},
+        elapsedMs: 0,
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        data: {
+          content,
+          requestedFortuneDate: content.fortuneDate,
+          resolution: { servedContentVersion: content.versions.contentVersion },
+        },
+        headers: { "cache-control": "public, max-age=0, s-maxage=60, must-revalidate" },
+        elapsedMs: 0,
+      });
+    const result = await loadContent(
+      normalizeEntry({ scene: "20260807." + "a".repeat(20) + "f" })!,
+      transport,
+      "https://api.five.test",
+    );
+    expect(result.ok).toBe(true);
+    expect(transport.mock.calls[1]![0]).toContain(`/api/v1/daily/${content.fortuneDate}?`);
+    expect(transport.mock.calls[1]![0]).not.toContain("audience");
+  });
   it("retains the men's scene channel during the second safe daily read", async () => {
     const content = dailyContentFixture();
     content.audience = "men";

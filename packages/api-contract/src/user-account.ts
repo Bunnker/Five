@@ -1,5 +1,6 @@
 import type { components } from "./generated";
 type S = components["schemas"];
+export const OUTFIT_PREFERENCE_CONFIRMATION_VERSION = 1;
 export type UserResponseName =
   "UserProfileResponse" | "UserRecommendation" | "UserFeedback" | "UserFeedbackList";
 const record = (v: unknown): v is Record<string, unknown> =>
@@ -14,6 +15,8 @@ function preferences(v: unknown) {
   return (
     record(v) &&
     audience(v.audience) &&
+    (v.audienceConfirmationVersion === undefined ||
+      (v.audience !== "all" && int(v.audienceConfirmationVersion, 1))) &&
     Array.isArray(v.scenes) &&
     v.scenes.length <= 2 &&
     new Set(v.scenes).size === v.scenes.length &&

@@ -42,6 +42,10 @@ export class FavoritesApi {
         ![item.fortuneDate, item.lookId, item.contentVersion, item.savedAt].every(
           (v) => typeof v === "string",
         ) ||
+        (item.audience !== undefined &&
+          item.audience !== "all" &&
+          item.audience !== "women" &&
+          item.audience !== "men") ||
         !(
           item.preview === null ||
           (record(item.preview) &&

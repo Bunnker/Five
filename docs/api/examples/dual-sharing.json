@@ -1,0 +1,29 @@
+{
+  "outfitPoster": {
+    "method": "GET",
+    "path": "/api/v1/mini-program-posters/2026-11-11/example-version?kind=outfit&audience=women",
+    "expectedMediaType": "image/png",
+    "landingSection": "outfit"
+  },
+  "fortunePoster": {
+    "method": "GET",
+    "path": "/api/v1/mini-program-posters/2026-11-11/example-version?kind=fortune",
+    "expectedMediaType": "image/png",
+    "landingSection": "fortune"
+  },
+  "fortuneFriendCover": {
+    "method": "GET",
+    "path": "/api/v1/share-covers/2026-11-11/example-version/friend?kind=fortune"
+  },
+  "sceneFormats": {
+    "legacyOutfit": "YYYYMMDD.<20 lowercase hex hash>",
+    "womenOutfit": "YYYYMMDD.<20 lowercase hex hash>w",
+    "menOutfit": "YYYYMMDD.<20 lowercase hex hash>m",
+    "publicFortune": "YYYYMMDD.<20 lowercase hex hash>f"
+  },
+  "invalidFortuneAudience": {
+    "method": "GET",
+    "path": "/api/v1/mini-program-posters/2026-11-11/example-version?kind=fortune&audience=men",
+    "expectedStatus": 404
+  }
+}

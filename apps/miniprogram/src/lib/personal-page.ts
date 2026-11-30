@@ -1,13 +1,15 @@
 import { personalEntry, personalPageUrl, personalBack } from "./personal-navigation";
 import type { Entry } from "./content";
-import { apiOrigin } from "../config";
+import { apiOrigin, healingTabVisible } from "../config";
 import { getWechatAuthSession } from "./wechat-auth-wx";
 import type { WechatAuthSession, WechatAuthState } from "./wechat-auth";
 import { FavoritesApi, type Favorite } from "./favorites";
 import { UserAccountApi } from "./user-account";
 import { UserPointsApi } from "./user-points";
+import { openOutfitSetupIfNeeded } from "./outfit-preference";
 type Card = Favorite & { key: string; imageUrl: string };
 type Data = {
+  healingTabVisible: boolean;
   phase: WechatAuthState["phase"];
   message: string;
   loading: boolean;
@@ -52,6 +54,7 @@ type Methods = {
 export function registerPersonalPage(fullList = false): void {
   Page<Data, Methods>({
     data: {
+      healingTabVisible,
       phase: "anonymous",
       message: "",
       loading: false,
@@ -123,21 +126,30 @@ export function registerPersonalPage(fullList = false): void {
     async load(more = false) {
       if (!this.active || this.auth?.state.phase !== "authenticated" || !this.api) return;
       const epoch = ++this.epoch;
-      if (!more && !fullList)
+      const auth = this.auth;
+      if (!more && !fullList && auth) {
         void this.profileApi
           ?.profile()
           .then((result) => {
-            if (this.active && epoch === this.epoch)
+            if (this.active && epoch === this.epoch) {
               this.setData({
                 nickname: result.profile.nickname,
                 avatarSrc: result.profile.avatarDataUrl ?? "",
                 profileMessage: "",
               });
+              void openOutfitSetupIfNeeded(
+                auth,
+                this.entry,
+                () => this.active && epoch === this.epoch,
+                result.profile,
+              );
+            }
           })
           .catch(() => {
             if (this.active && epoch === this.epoch)
               this.setData({ profileMessage: "头像昵称暂时未能读取，可重试。" });
           });
+      }
       if (!more && !fullList)
         void this.pointsApi
           ?.get()
@@ -181,9 +193,12 @@ export function registerPersonalPage(fullList = false): void {
     },
     async login() {
       if (this.data.working) return;
+      const auth = this.auth;
+      if (!auth) return;
       this.setData({ working: true });
       try {
-        await this.auth?.login();
+        await auth.login();
+        await openOutfitSetupIfNeeded(auth, this.entry, () => this.active);
         await this.load();
       } finally {
         if (this.active) this.setData({ working: false });
@@ -252,7 +267,7 @@ export function registerPersonalPage(fullList = false): void {
       );
       if (!item?.preview) return;
       void wx.navigateTo({
-        url: `/pages/look/index?fortuneDate=${encodeURIComponent(item.fortuneDate)}&lookId=${encodeURIComponent(item.lookId)}&expectedContentVersion=${encodeURIComponent(item.contentVersion)}`,
+        url: `/pages/look/index?fortuneDate=${encodeURIComponent(item.fortuneDate)}&lookId=${encodeURIComponent(item.lookId)}&expectedContentVersion=${encodeURIComponent(item.contentVersion)}${item.audience === undefined ? "" : `&audience=${encodeURIComponent(item.audience)}`}`,
       });
     },
     async remove(event) {

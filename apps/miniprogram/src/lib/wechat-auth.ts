@@ -48,7 +48,8 @@ export type WechatAuthPorts = {
   clear: () => void;
   now: () => number;
 };
-type LoginResult = { ok: true; session: StoredWechatSession } | { ok: false; message: string };
+type LoginResult =
+  { ok: true; session: StoredWechatSession; userId: string } | { ok: false; message: string };
 type Operation = {
   kind: "restore" | "login" | "logout";
   revision: number;
@@ -104,6 +105,7 @@ export class WechatAuthSession {
   private stateValue: WechatAuthState = { phase: "anonymous", message: "" };
   private listeners = new Set<(state: WechatAuthState) => void>();
   private session: StoredWechatSession | null = null;
+  private userId?: string;
   private loaded = false;
   private revision = 0;
   private operation?: Operation;
@@ -113,6 +115,10 @@ export class WechatAuthSession {
 
   get state(): WechatAuthState {
     return { ...this.stateValue };
+  }
+
+  get accountId(): string | undefined {
+    return this.stateValue.phase === "authenticated" ? this.userId : undefined;
   }
 
   subscribe(listener: (state: WechatAuthState) => void): () => void {
@@ -159,6 +165,7 @@ export class WechatAuthSession {
 
   private clear(): void {
     this.session = null;
+    this.userId = undefined;
     this.lastVerifiedAt = null;
     try {
       this.ports.clear();
@@ -235,6 +242,7 @@ export class WechatAuthSession {
           accessToken: saved.accessToken,
           expiresAt: response.data.expiresAt,
         });
+        this.userId = response.data.user.id;
         if (persisted) this.lastVerifiedAt = this.ports.now();
         this.update(
           persisted ? "authenticated" : "unverified",
@@ -299,6 +307,7 @@ export class WechatAuthSession {
       return {
         ok: true,
         session: { accessToken: response.data.accessToken, expiresAt: response.data.expiresAt },
+        userId: response.data.user.id,
       };
     } catch {
       return { ok: false, message: NETWORK_MESSAGE };
@@ -328,6 +337,7 @@ export class WechatAuthSession {
           return;
         }
         const persisted = this.save(result.session);
+        this.userId = result.userId;
         if (persisted) this.lastVerifiedAt = this.ports.now();
         this.update(
           persisted ? "authenticated" : "unverified",

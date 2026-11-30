@@ -25,8 +25,9 @@ export async function generateOutfitLibrarySchema(write = false) {
         const prefix = "#/components/schemas/";
         assert.ok(value.$ref.startsWith(prefix));
         const target = value.$ref.slice(prefix.length);
-        value.$ref = `#/$defs/${target}`;
-        include(target);
+        const [name, ...pointer] = target.split("/");
+        value.$ref = `#/$defs/${name}${pointer.length ? `/${pointer.join("/")}` : ""}`;
+        include(name);
       }
       for (const child of Object.values(value)) visit(child);
     }
@@ -39,6 +40,15 @@ export async function generateOutfitLibrarySchema(write = false) {
   // their limits authoritative as well, rather than duplicating DTO validators.
   for (const name of [
     "DailyContentProduction",
+    "DayCorrectionWorkingCopy",
+    "DayCorrectionCommand",
+    "PublicDailyEditCommand",
+    "DayCorrectionApplyResult",
+    "AdminDayDetail",
+    "DailyContentResponse",
+    "AdminContentVersion",
+    "OpenDayCorrectionRequest",
+    "ApplyDayCorrectionRequest",
     "DraftModules",
     "LookDraft",
     "GarmentItem",

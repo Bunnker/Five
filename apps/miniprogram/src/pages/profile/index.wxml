@@ -1,8 +1,10 @@
 <view class="account-page"
   ><form bindsubmit="save">
     <button class="account-back" bindtap="back">← 返回</button
-    ><view class="account-title">资料与穿搭偏好</view
-    ><view class="account-intro">按你的喜好，挑选每天的穿搭</view>
+    ><view class="account-title">{{mode === 'profile' ? '个人资料' : '穿搭偏好'}}</view>
+    <view wx:if="{{mode !== 'profile'}}" class="account-intro"
+      >{{mode === 'outfit-setup' ? '请确认你想看的穿搭，以后可在「我的 → 设置」调整。' : '选择你想看的穿搭。'}}</view
+    >
     <view wx:if="{{message}}" class="account-message"
       >{{message}}<button
         wx:if="{{loggedIn}}"
@@ -10,16 +12,15 @@
         class="account-link"
         disabled="{{saving}}"
       >
-        重新读取资料
+        {{mode === 'profile' ? '重新读取资料' : '重新读取偏好'}}
       </button></view
     ><view wx:if="{{loading}}" class="account-note">正在读取…</view>
     <view wx:if="{{!loggedIn}}" class="account-panel"
-      ><view>登录后保存资料与偏好</view
+      ><view>{{mode === 'profile' ? '登录后可保存个人资料' : '登录后可保存穿搭偏好'}}</view
       ><button bindtap="login" class="account-primary">微信登录</button></view
     >
     <block wx:elif="{{profile}}"
-      ><view class="account-panel"
-        ><view class="account-section-title">个人资料</view
+      ><view wx:if="{{mode === 'profile'}}" class="account-panel"
         ><view class="account-avatar-row"
           ><button open-type="chooseAvatar" bindchooseavatar="chooseAvatar" class="account-avatar">
             <image wx:if="{{avatarSrc}}" src="{{avatarSrc}}" mode="aspectFill" /><text wx:else
@@ -41,23 +42,23 @@
             maxlength="32"
             placeholder="微信用户" /></label
       ></view>
-      <view class="account-panel"
+      <view wx:else class="account-panel"
         ><view class="account-section-title">想看的穿搭</view
         ><view class="account-options"
           ><button
             wx:for="{{options}}"
             wx:key="audience"
             class="account-option {{audience === item.audience ? 'account-option-active' : ''}}"
-            disabled="{{!item.enabled && profile.preferences.audience !== item.audience}}"
+            disabled="{{saving}}"
             data-audience="{{item.audience}}"
             bindtap="changeAudience"
+            aria-label="{{item.label}}{{audience === item.audience ? '，已选中' : ''}}"
           >
             {{item.label}}
           </button></view
-        ><view wx:for="{{options}}" wx:key="audience" wx:if="{{!item.enabled}}" class="account-note"
-          >{{item.label}}：{{item.message}}</view
-        ><view class="account-section-title account-space">优先场景</view
-        ><view class="account-options"
+        ><block wx:if="{{mode === 'outfit'}}"
+          ><view class="account-section-title account-space">优先场景</view
+          ><view class="account-options"
           ><button
             class="account-option {{commute ? 'account-option-active' : ''}}"
             data-scene="commute"
@@ -72,15 +73,16 @@
           >
             休闲 {{casual ? '✓' : ''}}
           </button></view
-        ><view class="account-note">不选表示不限场景。公共五行配色保持一致。</view></view
+          ><view class="account-note">不选表示不限场景。</view></block
+        ></view
       >
       <button
         class="account-primary"
         id="profile-save"
         form-type="submit"
-        disabled="{{saving || !dirty}}"
+        disabled="{{saving || (mode === 'profile' ? !dirty : !audience || (!dirty && !needsOutfitConfirmation && mode !== 'outfit-setup'))}}"
       >
-        {{saving ? '正在保存…' : '保存资料与偏好'}}
+        {{saving ? '正在保存…' : mode === 'profile' ? '保存资料' : (needsOutfitConfirmation || mode === 'outfit-setup') ? '确认穿搭偏好' : '保存偏好'}}
       </button>
     </block>
   </form></view

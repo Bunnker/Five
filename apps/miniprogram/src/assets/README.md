@@ -65,3 +65,7 @@
 - 毛笔题字：Ma Shan Zheng Regular，官方固定提交 `72c50ec001cea63d223d35562eeb2ba42f0fe67a`，31字、15,032字节，SHA-256 `b6d8dae930a45d1e105b5cfb326b5afa102fe589948c92dc886d13659767aac8`。见[官方项目](https://github.com/googlefonts/mashanzheng)、[OFL许可](OFL-FiveBrushCandidate.txt)与[来源清单](../../../../output/playwright/five-gemini-calendar-ui/assets/five-brush-candidate-manifest.json)。
 
 两份子集内部族名均已重命名，许可嵌入元数据且随包分发，字形轮廓与字宽保持源字体。构建内嵌为真实400字重，跳过重复原始WOFF2副本。日期96字覆盖完整十天干、十二地支及8日样例；标题31字覆盖三列与今日／明日／当日宜穿。验收详见[字体修正](../../../../docs/design/mini-program-calendar-readability.md)。
+
+## 每日运势心语楷书（2026-11-30）
+
+`five-fortune-calligraphy.woff2` 是每日运势正文使用的 LXGW ZhenKai GB v0.825 子集，字体族名为 Five Fortune Calligraphy。开发版 `0.1.21.20261116` 使用的文件大小为 166,236 字节，SHA-256 为 `1bc45e0baf733b32fa3e85e69dae463d4cc445d49a667f4313e2144878b315fd`。[字体许可](OFL-FiveCalligraphy.txt)

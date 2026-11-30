@@ -2,7 +2,13 @@
   ><button class="account-back" bindtap="back">← 返回我的</button>
   <view class="account-panel"
     ><button class="account-row" id="settings-profile" bindtap="profile">
-      <view>个人资料与穿搭偏好</view><text class="account-arrow">›</text></button
+      <view>个人资料</view><text class="account-arrow">›</text></button
+    ><button class="account-row" id="settings-outfit-preference" bindtap="outfitPreference">
+      <view>
+        <view>穿搭偏好</view>
+        <view wx:if="{{outfitPreferenceLabel}}" class="account-row-note">{{outfitPreferenceLabel}}</view>
+      </view>
+      <text class="account-arrow">›</text></button
     ><button class="account-row" id="settings-privacy" bindtap="privacy">
       <view>隐私说明</view><text class="account-arrow">›</text>
     </button></view

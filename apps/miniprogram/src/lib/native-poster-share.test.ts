@@ -25,6 +25,24 @@ async function view() {
 }
 afterEach(() => vi.unstubAllGlobals());
 describe("微信原生海报分享", () => {
+  it("requests a public fortune poster and enters the same date's fortune section", async () => {
+    const menu = vi.fn();
+    vi.stubGlobal("wx", { showShareImageMenu: menu, showToast: vi.fn(), canIUse: () => true });
+    const current = { ...(await view()), audience: "men" as const };
+    const download = vi.fn().mockResolvedValue("wxfile://fortune.png");
+    await new NativePosterShare(vi.fn(), download).open(
+      { view: current, refresh: async () => {} },
+      () => true,
+      current.looks[0]?.lookId,
+      "fortune",
+    );
+    expect(download.mock.calls[0]![0]).toContain("?kind=fortune");
+    expect(download.mock.calls[0]![0]).not.toContain("audience");
+    const path = menu.mock.calls[0]![0].entrancePath;
+    expect(path).toContain(`fortuneDate=${current.date}`);
+    expect(path).toContain("homeSection=fortune");
+    expect(path).not.toContain("lookId");
+  });
   it("requests the men's poster and refuses its late result after a same-version channel switch", async () => {
     const menu = vi.fn();
     vi.stubGlobal("wx", { showShareImageMenu: menu, showToast: vi.fn() });
@@ -121,7 +139,7 @@ describe("微信原生海报分享", () => {
     };
     await new NativePosterShare(vi.fn(), async () => "").open(session, () => true);
     expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "日签暂未准备好，请稍后重试" }),
+      expect.objectContaining({ title: "海报暂未准备好，请稍后重试" }),
     );
     session.refresh = async () => {
       session.view = null;

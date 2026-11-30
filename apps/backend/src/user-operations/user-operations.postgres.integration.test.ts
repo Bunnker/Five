@@ -3,6 +3,10 @@ import { Pool } from "pg";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { isContractSchema } from "@five/api-contract/outfit-library";
+import {
+  isUserResponse,
+  OUTFIT_PREFERENCE_CONFIRMATION_VERSION,
+} from "@five/api-contract/user-account";
 import { PostgresWechatAuthStore } from "../wechat-auth/postgres-wechat-auth.store";
 import { hashWechatCredential } from "../wechat-auth/wechat-auth.service";
 import { RequestContextResolver } from "../request-context/request-context-resolver";
@@ -33,8 +37,8 @@ const url = process.env.FIVE_USER_OPERATIONS_TEST_DATABASE_URL;
     sortOrder: (i + 1) as 1 | 2 | 3,
   }));
   const reader: DailyContentReader = {
-    async read() {
-      return available
+    async read({ audience }) {
+      return available && audience !== "men"
         ? {
             kind: "ready",
             body: {
@@ -181,16 +185,139 @@ const url = process.env.FIVE_USER_OPERATIONS_TEST_DATABASE_URL;
     expect(result.value.looks).toHaveLength(3);
     expect(isContractSchema("UserRecommendation", result.value)).toBe(true);
     expect((await service.profile(user)).ok).toBe(true);
-    expect(
-      await service.update(
-        user,
-        { ...update(2), preferences: { audience: "men", scenes: [] } },
-        c(user),
-      ),
-    ).toEqual({ ok: false, code: "USER_PREFERENCE_UNAVAILABLE" });
     available = false;
     const gone = await service.recommendations(user, date);
     if (gone.ok) expect(gone.value.looks).toEqual([]);
+  });
+  it("saves either channel when pictures are missing and preserves existing preferences for other profile edits", async () => {
+    expect(await service.recommendations(user, date)).toMatchObject({
+      ok: true,
+      value: {
+        status: "ready",
+        contentVersion: content.versions.contentVersion,
+        preferences: { audience: "all" },
+      },
+    });
+    const legacyContext = c(user);
+    const legacyUpdate = {
+      revision: 1,
+      nickname: "旧用户",
+      preferences: { audience: "all" as const, scenes: [] },
+    };
+    expect(await service.update(user, legacyUpdate, legacyContext)).toMatchObject({
+      ok: true,
+      value: { profile: { revision: 2, preferences: { audience: "all" } } },
+    });
+    available = false;
+    const men = { ...update(2), preferences: { audience: "men" as const, scenes: [] } };
+    expect(await service.update(user, men, c(user))).toMatchObject({
+      ok: true,
+      value: {
+        profile: { revision: 3, preferences: { audience: "men" } },
+        audienceOptions: [
+          { audience: "all", enabled: false },
+          { audience: "women", enabled: true },
+          { audience: "men", enabled: true },
+        ],
+      },
+    });
+    const missing = await service.recommendations(user, date);
+    expect(missing).toMatchObject({ ok: true, value: { status: "unavailable", looks: [] } });
+    available = true;
+    expect(await service.recommendations(user, date)).toMatchObject({
+      ok: true,
+      value: {
+        contentVersion: content.versions.contentVersion,
+        status: "insufficient",
+        looks: [],
+        preferences: { audience: "men" },
+      },
+    });
+    available = false;
+    expect(await service.update(user, { ...legacyUpdate, revision: 3 }, c(user))).toEqual({
+      ok: false,
+      code: "USER_PREFERENCE_UNAVAILABLE",
+    });
+    expect(await service.update(user, legacyUpdate, legacyContext)).toMatchObject({
+      ok: true,
+      value: { profile: { revision: 2, preferences: { audience: "all" } } },
+    });
+    expect(await service.update(user, { revision: 3, nickname: "新昵称" }, c(user))).toMatchObject({
+      ok: true,
+      value: { profile: { revision: 4, nickname: "新昵称", preferences: { audience: "men" } } },
+    });
+    expect(await service.update(user, update(4), c(user))).toMatchObject({
+      ok: true,
+      value: { profile: { revision: 5, preferences: { audience: "women", scenes: ["casual"] } } },
+    });
+    expect(await store.get(user)).toMatchObject({ preferences: { audience: "women" } });
+  });
+  it("records confirmation on the account, replays a retry, and preserves it on older profile updates", async () => {
+    const version = OUTFIT_PREFERENCE_CONFIRMATION_VERSION;
+    expect((await service.update(user, update(), c(user))).ok).toBe(true);
+    expect((await store.get(user))?.preferences).not.toHaveProperty("audienceConfirmationVersion");
+
+    const body = {
+      ...update(2),
+      preferences: { ...update(2).preferences, audienceConfirmationVersion: version },
+    };
+    expect(
+      await service.update(
+        user,
+        { ...body, preferences: { ...body.preferences, audienceConfirmationVersion: version + 1 } },
+        c(user),
+      ),
+    ).toEqual({ ok: false, code: "INVALID_ARGUMENT" });
+    expect(
+      await service.update(
+        other,
+        { ...body, revision: 1, preferences: { ...body.preferences, audience: "all" } },
+        c(other),
+      ),
+    ).toEqual({ ok: false, code: "INVALID_ARGUMENT" });
+
+    const confirmation = c(user);
+    const saved = await service.update(user, body, confirmation);
+    expect(saved).toMatchObject({
+      ok: true,
+      value: { profile: { revision: 3, preferences: { audienceConfirmationVersion: version } } },
+    });
+    expect(await service.update(user, body, confirmation)).toEqual(saved);
+
+    const secondSession = await session(randomUUID(), user);
+    expect(secondSession?.userId).toBe(user);
+    const restored = await service.profile(secondSession!.userId);
+    expect(restored).toEqual(saved);
+    if (restored.ok) {
+      expect(isContractSchema("UserProfileResponse", restored.value)).toBe(true);
+      expect(isUserResponse("UserProfileResponse", restored.value)).toBe(true);
+    }
+
+    const oldClient = await service.update(
+      user,
+      { ...update(3), preferences: { audience: "men", scenes: [] } },
+      c(user),
+    );
+    expect(oldClient).toMatchObject({
+      ok: true,
+      value: {
+        profile: {
+          revision: 4,
+          preferences: { audience: "men", audienceConfirmationVersion: version },
+        },
+      },
+    });
+    const admin = await store.detail(user);
+    expect(admin?.profile.preferences).toEqual({ audience: "men", scenes: [] });
+    const list = await store.list({ offset: 0, q: user }, now.toISOString());
+    expect(list.items[0]?.preferences).toEqual({ audience: "men", scenes: [] });
+    const recommendation = await service.recommendations(user, date);
+    expect(recommendation).toMatchObject({
+      ok: true,
+      value: { preferences: { audience: "men", scenes: [] } },
+    });
+    if (recommendation.ok)
+      expect(recommendation.value.preferences).not.toHaveProperty("audienceConfirmationVersion");
   });
   it("makes suspension revoke all sessions and reject new logins; restoring requires a fresh login", async () => {
     const input = { revision: 1, action: "suspend" as const, reason: "异常账号测试" };

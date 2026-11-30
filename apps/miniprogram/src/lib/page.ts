@@ -2,6 +2,7 @@ import { ShareCoverSession, friendShare, timelineShare, isTimelineSinglePage } f
 import { personalPageUrl } from "./personal-navigation";
 import { getWechatAuthSession } from "./wechat-auth-wx";
 import { FavoritesApi } from "./favorites";
+import { openOutfitSetupIfNeeded } from "./outfit-preference";
 import { apiOrigin, development } from "../config";
 import { getDesignPreviewView } from "../development/design-preview";
 import {
@@ -158,6 +159,8 @@ export function registerContentPage(detail: boolean): void {
                 fortuneDate: view.date,
                 expectedContentVersion: view.version,
                 lookId: view.selectedLook?.lookId,
+                followAccountAudience: this.entry?.followAccountAudience,
+                ...(view.audience === undefined ? {} : { audience: view.audience }),
               }
             : {},
         ),
@@ -207,8 +210,9 @@ export function registerContentPage(detail: boolean): void {
       if (!view?.selectedLook) return;
       this.setData({ favoriteBusy: true, favoriteMessage: "" });
       const auth = getWechatAuthSession();
+      const needsLogin = auth.state.phase !== "authenticated";
       try {
-        if (auth.state.phase !== "authenticated") await auth.login();
+        if (needsLogin) await auth.login();
         if (!this.favoriteActive) return;
         if (auth.state.phase !== "authenticated") {
           this.setData({ favoriteMessage: auth.state.message || "请先完成微信登录。" });
@@ -235,6 +239,7 @@ export function registerContentPage(detail: boolean): void {
           });
       } finally {
         this.setData({ favoriteBusy: false });
+        if (needsLogin) await openOutfitSetupIfNeeded(auth, this.entry, () => this.favoriteActive);
       }
     },
     retry() {
@@ -247,7 +252,10 @@ export function registerContentPage(detail: boolean): void {
         ? `/pages/today/index?designPreview=1${date ? `&fortuneDate=${encodeURIComponent(date)}` : ""}`
         : view
           ? sharePath(view)
-          : `/pages/today/index${date ? `?fortuneDate=${encodeURIComponent(date)}` : ""}`;
+          : personalPageUrl("today", {
+              ...(date ? { fortuneDate: date } : {}),
+              ...(this.entry?.audience === undefined ? {} : { audience: this.entry.audience }),
+            });
       // 原生页面栈保留首页日期与滚动位置；从分享直达时回到同一日期。
       if (getCurrentPages().length > 1) {
         void wx.navigateBack({ delta: 1, fail: () => void wx.reLaunch({ url: fallbackUrl }) });

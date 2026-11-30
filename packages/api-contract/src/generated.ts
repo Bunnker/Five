@@ -12,8 +12,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 读取带真实小程序码的所选日期日签海报
-         * @description 后台预生成的3比4图片，无具体推荐颜色。请求不触发生成；检查当前安全版本与日期窗口，固定no-store，受公共紧急开关保护。
+         * 读取带真实小程序码的所选日期穿搭或运势海报
+         * @description 后台预生成的PNG。两类均展示既有师傅形象与真实小程序码；outfit为960×1280，展示当日配色及穿搭文字摘要，不展示模特图；fortune为960宽的动态高度完整长图，包含公共日运、数字、推荐生肖、完整方位宜忌和全部十二生肖解读。运势缺项或无法完整渲染时不交付摘要替代。请求不触发生成；检查当前安全版本与日期窗口，固定no-store，受公共紧急开关保护。
          */
         get: operations["getMiniProgramPoster"];
         put?: never;
@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * 解析小程序海报码并读取当前安全内容
-         * @description scene为日期、不透明版本摘要及可选频道后缀（w女装、m男装），最长30字节，仅定位公共内容，不是授权。旧版本码回到同一天当前安全内容；关闭、撤回、未开放或过期时拒绝交付。固定no-store。
+         * @description scene为日期、不透明版本摘要及可选类型后缀（w女装、m男装、f公共运势；无后缀为兼容穿搭），最长30字节，仅定位公共内容，不是授权。旧版本码回到同一天同类型的当前安全内容；关闭、撤回、未开放或过期时拒绝交付。固定no-store。
          */
         get: operations["resolveMiniProgramPosterEntry"];
         put?: never;
@@ -52,7 +52,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 读取已预生成的 B 版原生分享封面
+         * 读取已预生成的穿搭或运势原生分享封面
          * @description 无二维码的专用分享缩略图；每次检查当前安全内容版本、公开日期窗口及90日保留期。
          *     固定no-store。请求不触发生成；未就绪或版本不符返回404，客户端使用包内品牌图。
          *     紧急停止时拒绝访问。不可把存储直链用于公开交付。
@@ -80,7 +80,7 @@ export interface paths {
         get: operations["getUserProfile"];
         /**
          * 保存头像昵称及独立穿搭偏好
-         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。仅返回当前安全内容，不泄露身份凭据。
+         * @description 私有响应固定no-store。写操作幂等，修订冲突返回409。省略preferences时保留当前偏好。选择频道时使用women或men，已有的all只允许原样保留。
          */
         put: operations["updateUserProfile"];
         post?: never;
@@ -1319,6 +1319,31 @@ export interface paths {
         patch: operations["patchDayCorrectionWorkingCopy"];
         trace?: never;
     };
+    "/admin/api/v1/day-corrections/{correctionId}/outfit-channels/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 为旧日期订正工作副本显式准备男女空频道
+         * @description 仅处理 open 且尚未提交的工作副本。无频道时只解除当前工作副本的旧显式图片选择和复制的 legacy
+         *     未公开预留，并初始化女装、男装两个空频道；不将 legacy 推断为女装，不修改来源版本、来源使用历史或图库。
+         *     两组随后均须通过现有每日选用接口重新选图；本操作不生图、不直接生效，不改变日期、五行、配色依据或五档。
+         *     当前副本已恰好包含两个唯一目标频道时返回现有副本，不清空选择或递增修订；其他已有频道结构拒绝，不能隐式删除频道。
+         *     If-Match 原样回传同时绑定 correctionRevision 与 draftRevision 的强 ETag；首次准备两种修订各递增一次。
+         *     相同键与同一原始请求先恢复原结果，其他请求复用键返回 IDEMPOTENCY_KEY_REUSED；未知结果须保留原请求体、ETag 与键重放。
+         */
+        post: operations["prepareDayCorrectionOutfitChannels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/v1/day-corrections/{correctionId}/color-basis": {
         parameters: {
             query?: never;
@@ -1768,7 +1793,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description 分享内容类型，outfit 为每日穿搭，fortune 为公共每日运势。未携带类型的历史分享按 outfit 解析。
+         * @default outfit
+         * @enum {string}
+         */
+        ShareContentKind: "outfit" | "fortune";
         MiniProgramPosterLandingResponse: {
+            kind?: components["schemas"]["ShareContentKind"];
             fortuneDate: components["schemas"]["FortuneDate"];
             audience?: components["schemas"]["UserAudience"];
             /** @description 当前安全内容版本是否与码内摘要一致；false时客户端提示内容已更新。 */
@@ -1785,8 +1817,11 @@ export interface components {
         /** @enum {string} */
         UserAccountStatus: "active" | "suspended" | "closed";
         UserPreferences: {
+            /** @description women和men是用户已选择的频道。all是未选择的历史兼容值。 */
             audience: components["schemas"]["UserAudience"];
             scenes: ("commute" | "casual")[];
+            /** @description 用户已确认的穿搭频道引导版本。旧记录可省略。明确确认时随women或men提交当前版本，普通资料更新省略时保留已有版本。 */
+            audienceConfirmationVersion?: number;
         };
         UserProfile: {
             /** Format: uuid */
@@ -1804,6 +1839,7 @@ export interface components {
         };
         UserPreferenceAvailability: {
             audience: components["schemas"]["UserAudience"];
+            /** @description women和men可以选择，all仅为旧客户端保留且禁用。可选性独立于当日配图数量。 */
             enabled: boolean;
             message: string;
         };
@@ -1834,7 +1870,8 @@ export interface components {
         UserProfileUpdate: {
             revision: number;
             nickname: string;
-            preferences: components["schemas"]["UserPreferences"];
+            /** @description 省略时保留账号当前偏好。旧客户端传入all时仅可保留账号原有的未选择状态。 */
+            preferences?: components["schemas"]["UserPreferences"];
             avatarBase64?: string | null;
         };
         UserAccountRequest: {
@@ -1957,6 +1994,8 @@ export interface components {
             contentVersion: components["schemas"]["ContentVersion"];
             /** Format: date-time */
             savedAt: string;
+            /** @description 由当前同日同版本的安全公开投影唯一定位该收藏后返回的查看频道，不根据用户偏好猜测，不写入收藏记录。仅在预览可安全交付且能确定频道时返回；旧响应可以省略。小程序重开详情及后续分享须保留此值。无法唯一定位、版本替换或内容不可用时不返回频道，preview为null。 */
+            audience?: components["schemas"]["UserAudience"];
             preview: {
                 title: string;
                 imageUrl: string;
@@ -2604,13 +2643,13 @@ export interface components {
             issueCount: number;
             current: components["schemas"]["AdminDaySummary"];
             /** @description 后台展示投影；图片 URL 必须使用需要后台会话的同源预览接口，不得把尚未公开的排期或草稿素材暴露为公共图片 URL。 */
-            currentPreview: components["schemas"]["DailyContent"] | null;
+            currentPreview: components["schemas"]["AdminPreviewDailyContent"] | null;
             currentPreviewRequestContext: components["schemas"]["RequestContext"];
             /** @description 服务端基于 currentPreviewRequestContext 解析的真实公开交付上下文；当前预览必须与本响应 publicContentContext 一致。 */
             currentPreviewPublicContentContext: components["schemas"]["PublicContentContext"];
             next: components["schemas"]["AdminDaySummary"];
             /** @description 后台展示投影；图片 URL 必须使用需要后台会话的同源预览接口，不得把尚未公开的排期或草稿素材暴露为公共图片 URL。 */
-            nextPreview: components["schemas"]["DailyContent"] | null;
+            nextPreview: components["schemas"]["AdminPreviewDailyContent"] | null;
             nextPreviewRequestContext: components["schemas"]["RequestContext"];
             /** @description 服务端基于 nextPreviewRequestContext 解析的预览公开交付上下文，客户端不得自行假定 advancedFromCivilDate。 */
             nextPreviewPublicContentContext: components["schemas"]["PublicContentContext"];
@@ -2648,6 +2687,47 @@ export interface components {
             lifecycleRevision: number;
             scheduleSlotRevision: number;
         };
+        /** @description 认证后台投影的图片；同源预览路由保留会话保护，不能作为公共图片地址交付。 */
+        AdminPreviewImageAsset: {
+            assetId: components["schemas"]["PublicImageAsset"]["assetId"];
+            url: string;
+            width: components["schemas"]["PublicImageAsset"]["width"];
+            height: components["schemas"]["PublicImageAsset"]["height"];
+            mediaType: components["schemas"]["PublicImageAsset"]["mediaType"];
+            altText: components["schemas"]["PublicImageAsset"]["altText"];
+            aiGenerated: components["schemas"]["PublicImageAsset"]["aiGenerated"];
+            aiDisclosure: components["schemas"]["PublicImageAsset"]["aiDisclosure"];
+        };
+        AdminPreviewLook: {
+            lookId: components["schemas"]["PublicLook"]["lookId"];
+            formulaId: components["schemas"]["PublicLook"]["formulaId"];
+            requiredForPublish: components["schemas"]["PublicLook"]["requiredForPublish"];
+            sortOrder: components["schemas"]["PublicLook"]["sortOrder"];
+            title: components["schemas"]["PublicLook"]["title"];
+            scenario: components["schemas"]["PublicLook"]["scenario"];
+            audience: components["schemas"]["PublicLook"]["audience"];
+            coverImage: components["schemas"]["AdminPreviewImageAsset"];
+            detailImages: components["schemas"]["AdminPreviewImageAsset"][];
+            items: components["schemas"]["PublicLook"]["items"];
+            alternatives: components["schemas"]["PublicLook"]["alternatives"];
+        };
+        /** @description 与每日公共内容共享业务字段，图片使用受保护的后台预览身份；不放宽公共图片URL契约。 */
+        AdminPreviewDailyContent: {
+            publicDaily?: components["schemas"]["DailyContent"]["publicDaily"];
+            colorBasis?: components["schemas"]["DailyContent"]["colorBasis"];
+            fortuneDate: components["schemas"]["DailyContent"]["fortuneDate"];
+            audience?: components["schemas"]["DailyContent"]["audience"];
+            effectiveFrom: components["schemas"]["DailyContent"]["effectiveFrom"];
+            effectiveTo: components["schemas"]["DailyContent"]["effectiveTo"];
+            calendar: components["schemas"]["DailyContent"]["calendar"];
+            tiers: components["schemas"]["DailyContent"]["tiers"];
+            balanceSuggestion: components["schemas"]["DailyContent"]["balanceSuggestion"];
+            outfitFormulas: components["schemas"]["DailyContent"]["outfitFormulas"];
+            looks: components["schemas"]["AdminPreviewLook"][];
+            basis: components["schemas"]["DailyContent"]["basis"];
+            share: components["schemas"]["DailyContent"]["share"];
+            versions: components["schemas"]["DailyContent"]["versions"];
+        };
         AdminDayDetail: {
             requestContext: components["schemas"]["RequestContext"];
             publicContentContext: components["schemas"]["PublicContentContext"];
@@ -2657,7 +2737,7 @@ export interface components {
             /** @enum {string} */
             previewSource: "published" | "scheduled" | "approved" | "draft" | "none";
             /** @description 后台展示投影；图片 URL 必须使用需要后台会话的同源预览接口，不得把尚未公开的排期或草稿素材暴露为公共图片 URL。 */
-            preview: components["schemas"]["DailyContent"] | null;
+            preview: components["schemas"]["AdminPreviewDailyContent"] | null;
             previewRequestContext: components["schemas"]["RequestContext"];
             /** @description 服务端基于 previewRequestContext 解析的预览公开交付上下文，客户端不得自行计算 servedFortuneDate 或 advancedFromCivilDate。 */
             previewPublicContentContext: components["schemas"]["PublicContentContext"];
@@ -2808,8 +2888,8 @@ export interface components {
             summary: string;
             action: string;
             disclaimer: string;
-            /** @constant */
-            algorithmVersion: "public-daily-fortune-v1";
+            /** @enum {string} */
+            algorithmVersion: "public-daily-fortune-v1" | "public-daily-fortune-v2";
         };
         PublicLuckyNumbers: {
             /** @constant */
@@ -2820,21 +2900,197 @@ export interface components {
             pool: 49;
             values: number[];
         };
+        /** @description 已知生肖名称与图标键必须对应；生肖名称范围由调用方条目的 properties 约束。 */
+        PublicZodiacIdentityConstraint: unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown;
         PublicLuckyZodiacEntry: {
             /** @enum {string} */
             name: "鼠" | "牛" | "虎" | "兔" | "龙" | "蛇" | "马" | "羊" | "猴" | "鸡" | "狗" | "猪";
             iconKey: string;
-        };
+        } & components["schemas"]["PublicZodiacIdentityConstraint"];
         PublicLuckyZodiacs: {
             /** @constant */
             algorithmVersion: "daily-zodiac-relations-v1";
             items: components["schemas"]["PublicLuckyZodiacEntry"][];
         };
+        /**
+         * @description 单个生肖的公共日期解读，不代表个人八字或经过验证的现实预测。
+         * @example {
+         *       "name": "兔",
+         *       "iconKey": "zodiac-兔",
+         *       "headline": "携手推进",
+         *       "summary": "今天可以把沟通与协作放在前面，先说清共同目标，再一起完成一件具体的事。安排上留出讨论和调整的时间，不必急着一次解决所有问题。把已经答应的小事做稳，让节奏更从容。",
+         *       "action": "约一次简短沟通，把下一步写清楚。",
+         *       "reminder": "合作也需要明确边界，不替别人承担全部任务。"
+         *     }
+         */
+        PublicZodiacReadingEntry: {
+            /** @enum {string} */
+            name: "鼠" | "牛" | "虎" | "兔" | "龙" | "蛇" | "马" | "羊" | "猴" | "鸡" | "狗" | "猪";
+            iconKey: string;
+            headline: string;
+            summary: string;
+            action: string;
+            reminder: string;
+        } & components["schemas"]["PublicZodiacIdentityConstraint"];
+        /** @description 十二生肖各一条，按鼠牛虎兔龙蛇马羊猴鸡狗猪展示；与所属每日内容共用日期和版本。规则版本只供兼容与追溯，不作为首页文案。 */
+        PublicZodiacReadings: {
+            /** @enum {string} */
+            algorithmVersion: "daily-zodiac-reading-v1" | "daily-zodiac-reading-v2";
+            items: components["schemas"]["PublicZodiacReadingEntry"][] & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        };
+        /**
+         * @description 按所选日期日干查得的传统方位，不是设备定位或指南针读数。
+         * @enum {string}
+         */
+        PublicAlmanacDirection: "正北" | "东北" | "正东" | "东南" | "正南" | "西南" | "正西" | "西北";
+        /** @description lunar-javascript 1.7.7 的完整原始术语列表，不截断；没有条目时保留唯一一项“无”。 */
+        PublicAlmanacActivities: string[];
+        /**
+         * @description 所选日期的公共黄历参考；固定 lunar-javascript 1.7.7、sect=1（节交接当天起算月），与人工配色、个人生辰和请求时辰无关。
+         * @example {
+         *       "algorithmVersion": "daily-almanac-lunar177-sect1-v1",
+         *       "xiDirection": "东南",
+         *       "caiDirection": "正北",
+         *       "yi": [
+         *         "嫁娶",
+         *         "开光",
+         *         "出行",
+         *         "解除",
+         *         "出火",
+         *         "拆卸",
+         *         "修造",
+         *         "进人口",
+         *         "动土",
+         *         "入宅",
+         *         "移徙",
+         *         "栽种",
+         *         "纳畜",
+         *         "掘井",
+         *         "安葬",
+         *         "除服",
+         *         "成服"
+         *       ],
+         *       "ji": [
+         *         "置产",
+         *         "安床"
+         *       ]
+         *     }
+         */
+        PublicDailyAlmanac: {
+            /** @constant */
+            algorithmVersion: "daily-almanac-lunar177-sect1-v1";
+            xiDirection: components["schemas"]["PublicAlmanacDirection"];
+            caiDirection: components["schemas"]["PublicAlmanacDirection"];
+            yi: components["schemas"]["PublicAlmanacActivities"];
+            ji: components["schemas"]["PublicAlmanacActivities"];
+        };
+        /** @description V1历史快照允许缺少生肖解读或黄历；V2总览必须配套V2完整十二生肖和黄历，禁止跨版本混用，不在读取时重算。 */
         PublicDailySummary: {
             fortune: components["schemas"]["PublicDailyFortune"];
             numbers: components["schemas"]["PublicLuckyNumbers"];
             zodiacs: components["schemas"]["PublicLuckyZodiacs"];
+            /** @description 新生成内容包含十二生肖解读；旧内容快照可缺失，调用方应展示未准备状态，不在客户端补算。 */
+            zodiacReadings?: components["schemas"]["PublicZodiacReadings"];
+            /** @description 新生成内容包含喜神方位、财神方位与完整日宜忌；旧快照可缺失，不在读取投影或客户端补算。 */
+            almanac?: components["schemas"]["PublicDailyAlmanac"];
+        } & unknown;
+        /** @enum {string} */
+        PublicDailyZodiacKey: "rat" | "ox" | "tiger" | "rabbit" | "dragon" | "snake" | "horse" | "goat" | "monkey" | "rooster" | "dog" | "pig";
+        /** @enum {string} */
+        PublicDailyZodiacName: "鼠" | "牛" | "虎" | "兔" | "龙" | "蛇" | "马" | "羊" | "猴" | "鸡" | "狗" | "猪";
+        /** @enum {string} */
+        PublicDailyTextField: "fortune.title" | "fortune.summary" | "fortune.action" | "zodiacReadings.rat.headline" | "zodiacReadings.rat.summary" | "zodiacReadings.rat.action" | "zodiacReadings.rat.reminder" | "zodiacReadings.ox.headline" | "zodiacReadings.ox.summary" | "zodiacReadings.ox.action" | "zodiacReadings.ox.reminder" | "zodiacReadings.tiger.headline" | "zodiacReadings.tiger.summary" | "zodiacReadings.tiger.action" | "zodiacReadings.tiger.reminder" | "zodiacReadings.rabbit.headline" | "zodiacReadings.rabbit.summary" | "zodiacReadings.rabbit.action" | "zodiacReadings.rabbit.reminder" | "zodiacReadings.dragon.headline" | "zodiacReadings.dragon.summary" | "zodiacReadings.dragon.action" | "zodiacReadings.dragon.reminder" | "zodiacReadings.snake.headline" | "zodiacReadings.snake.summary" | "zodiacReadings.snake.action" | "zodiacReadings.snake.reminder" | "zodiacReadings.horse.headline" | "zodiacReadings.horse.summary" | "zodiacReadings.horse.action" | "zodiacReadings.horse.reminder" | "zodiacReadings.goat.headline" | "zodiacReadings.goat.summary" | "zodiacReadings.goat.action" | "zodiacReadings.goat.reminder" | "zodiacReadings.monkey.headline" | "zodiacReadings.monkey.summary" | "zodiacReadings.monkey.action" | "zodiacReadings.monkey.reminder" | "zodiacReadings.rooster.headline" | "zodiacReadings.rooster.summary" | "zodiacReadings.rooster.action" | "zodiacReadings.rooster.reminder" | "zodiacReadings.dog.headline" | "zodiacReadings.dog.summary" | "zodiacReadings.dog.action" | "zodiacReadings.dog.reminder" | "zodiacReadings.pig.headline" | "zodiacReadings.pig.summary" | "zodiacReadings.pig.action" | "zodiacReadings.pig.reminder";
+        /** @enum {string} */
+        PublicDailyEditableField: "fortune.title" | "fortune.summary" | "fortune.action" | "zodiacReadings.rat.headline" | "zodiacReadings.rat.summary" | "zodiacReadings.rat.action" | "zodiacReadings.rat.reminder" | "zodiacReadings.ox.headline" | "zodiacReadings.ox.summary" | "zodiacReadings.ox.action" | "zodiacReadings.ox.reminder" | "zodiacReadings.tiger.headline" | "zodiacReadings.tiger.summary" | "zodiacReadings.tiger.action" | "zodiacReadings.tiger.reminder" | "zodiacReadings.rabbit.headline" | "zodiacReadings.rabbit.summary" | "zodiacReadings.rabbit.action" | "zodiacReadings.rabbit.reminder" | "zodiacReadings.dragon.headline" | "zodiacReadings.dragon.summary" | "zodiacReadings.dragon.action" | "zodiacReadings.dragon.reminder" | "zodiacReadings.snake.headline" | "zodiacReadings.snake.summary" | "zodiacReadings.snake.action" | "zodiacReadings.snake.reminder" | "zodiacReadings.horse.headline" | "zodiacReadings.horse.summary" | "zodiacReadings.horse.action" | "zodiacReadings.horse.reminder" | "zodiacReadings.goat.headline" | "zodiacReadings.goat.summary" | "zodiacReadings.goat.action" | "zodiacReadings.goat.reminder" | "zodiacReadings.monkey.headline" | "zodiacReadings.monkey.summary" | "zodiacReadings.monkey.action" | "zodiacReadings.monkey.reminder" | "zodiacReadings.rooster.headline" | "zodiacReadings.rooster.summary" | "zodiacReadings.rooster.action" | "zodiacReadings.rooster.reminder" | "zodiacReadings.dog.headline" | "zodiacReadings.dog.summary" | "zodiacReadings.dog.action" | "zodiacReadings.dog.reminder" | "zodiacReadings.pig.headline" | "zodiacReadings.pig.summary" | "zodiacReadings.pig.action" | "zodiacReadings.pig.reminder" | "numbers.values" | "zodiacs.items" | "almanac.xiDirection" | "almanac.caiDirection" | "almanac.yi" | "almanac.ji";
+        PublicDailyNumberValues: number[];
+        PublicDailyZodiacNames: components["schemas"]["PublicDailyZodiacName"][];
+        PublicDailyFieldOverride: {
+            field: components["schemas"]["PublicDailyEditableField"];
+            value: string | number[] | string[];
+            reason: string | null;
+            actorId: components["schemas"]["OpaqueId"] | null;
+            changedAt: components["schemas"]["ZonedDateTime"] | null;
+            /**
+             * @description 缺省operator为本次管理操作；legacy_snapshot为迁移时保留的历史差异，原作者与原修改时间未记录，不能推定为人工修订。
+             * @enum {string}
+             */
+            origin?: "operator" | "legacy_snapshot";
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        /** @description 后台专用的自动基线及按字段人工覆盖；保存在同日内容版本中，不返回公开响应。重新生成更新automatic并保留overrides，逐项恢复只移除指定覆盖。 */
+        PublicDailyEditorial: {
+            fortuneDate: components["schemas"]["FortuneDate"];
+            automatic: components["schemas"]["PublicDailySummary"] & unknown;
+            /** @description field不可重复；operator记录真实操作者与时间，计算项原因必填；legacy_snapshot仅保留历史差异，actorId/changedAt/reason均为null。 */
+            overrides: components["schemas"]["PublicDailyFieldOverride"][];
         };
+        SetPublicDailyTextCommand: {
+            /** @constant */
+            kind: "set_public_daily_text";
+            field: components["schemas"]["PublicDailyTextField"];
+            value: string;
+        } & (unknown & unknown & unknown & unknown & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "set_public_daily_text";
+        });
+        CorrectPublicDailyNumbersCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "correct_public_daily_numbers";
+            values: components["schemas"]["PublicDailyNumberValues"];
+            reason: string;
+        };
+        CorrectPublicDailyZodiacsCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "correct_public_daily_zodiacs";
+            names: components["schemas"]["PublicDailyZodiacNames"];
+            reason: string;
+        };
+        CorrectPublicDailyDirectionCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "correct_public_daily_direction";
+            /** @enum {string} */
+            field: "almanac.xiDirection" | "almanac.caiDirection";
+            value: components["schemas"]["PublicAlmanacDirection"];
+            reason: string;
+        };
+        CorrectPublicDailyActivitiesCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "correct_public_daily_activities";
+            /** @enum {string} */
+            field: "almanac.yi" | "almanac.ji";
+            values: components["schemas"]["PublicAlmanacActivities"];
+            reason: string;
+        };
+        RestorePublicDailyFieldCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "restore_public_daily_field";
+            field: components["schemas"]["PublicDailyEditableField"];
+        };
+        RegeneratePublicDailyCommand: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "regenerate_public_daily";
+        };
+        PublicDailyEditCommand: components["schemas"]["SetPublicDailyTextCommand"] | components["schemas"]["CorrectPublicDailyNumbersCommand"] | components["schemas"]["CorrectPublicDailyZodiacsCommand"] | components["schemas"]["CorrectPublicDailyDirectionCommand"] | components["schemas"]["CorrectPublicDailyActivitiesCommand"] | components["schemas"]["RestorePublicDailyFieldCommand"] | components["schemas"]["RegeneratePublicDailyCommand"];
         ShareContent: {
             summaryText: string;
             copyText: string;
@@ -2949,6 +3205,23 @@ export interface components {
         DayCorrectionStatus: "open" | "applying" | "submitted" | "applied" | "abandoned";
         /** @enum {string} */
         DayCorrectionApplyMode: "immediate" | "scheduled";
+        PrepareOutfitChannelsRequest: {
+            /**
+             * @description 显式且固定顺序选择两个频道；不接受少选、多选、重复、其他人群或重命名。
+             * @constant
+             */
+            audiences: [
+                {
+                    code: "adult_women";
+                    label: "成年女性";
+                },
+                {
+                    code: "adult_men";
+                    label: "成年男性";
+                }
+            ];
+            reason: string;
+        };
         OpenDayCorrectionRequest: {
             fortuneDate: components["schemas"]["FortuneDate"];
         };
@@ -2977,7 +3250,7 @@ export interface components {
         AdminDraftPreview: {
             draftId: components["schemas"]["OpaqueId"];
             draftRevision: components["schemas"]["DraftRevision"];
-            content: components["schemas"]["DailyContent"] | null;
+            content: components["schemas"]["AdminPreviewDailyContent"] | null;
             requestContext: components["schemas"]["RequestContext"];
             publicContentContext: components["schemas"]["PublicContentContext"];
         };
@@ -3045,7 +3318,7 @@ export interface components {
             imageSlot: components["schemas"]["DailyImageSlot"];
             assetId: components["schemas"]["OpaqueId"];
         };
-        DayCorrectionCommand: components["schemas"]["SetTierExplanationCommand"] | components["schemas"]["SetOutfitFormulaDisclaimerCommand"] | components["schemas"]["SetOutfitFormulaTitleCommand"] | components["schemas"]["SetBasisDisclaimerCommand"] | components["schemas"]["SetBalanceSuggestionDescriptionCommand"] | components["schemas"]["SetShareCopyCommand"] | components["schemas"]["ReplaceImageCoverCommand"];
+        DayCorrectionCommand: components["schemas"]["SetPublicDailyTextCommand"] | components["schemas"]["CorrectPublicDailyNumbersCommand"] | components["schemas"]["CorrectPublicDailyZodiacsCommand"] | components["schemas"]["CorrectPublicDailyDirectionCommand"] | components["schemas"]["CorrectPublicDailyActivitiesCommand"] | components["schemas"]["RestorePublicDailyFieldCommand"] | components["schemas"]["RegeneratePublicDailyCommand"] | components["schemas"]["SetTierExplanationCommand"] | components["schemas"]["SetOutfitFormulaDisclaimerCommand"] | components["schemas"]["SetOutfitFormulaTitleCommand"] | components["schemas"]["SetBasisDisclaimerCommand"] | components["schemas"]["SetBalanceSuggestionDescriptionCommand"] | components["schemas"]["SetShareCopyCommand"] | components["schemas"]["ReplaceImageCoverCommand"];
         DayCorrectionPatchResult: {
             correctionId: components["schemas"]["OpaqueId"];
             fortuneDate: components["schemas"]["FortuneDate"];
@@ -3234,6 +3507,7 @@ export interface components {
             invalidatedImageSlots: components["schemas"]["DailyImageSlot"][];
         };
         CalendarAlgorithmModule: {
+            publicDailyEditorial?: components["schemas"]["PublicDailyEditorial"];
             publicDaily?: components["schemas"]["PublicDailySummary"];
             colorBasis?: components["schemas"]["DayColorBasisDecision"];
             calendar: components["schemas"]["CalendarInfo"];
@@ -4275,6 +4549,8 @@ export interface operations {
     getMiniProgramPoster: {
         parameters: {
             query?: {
+                /** @description 分享内容类型，省略为 outfit。fortune 为公共日运，不接受 audience 参数；无公共运势时返回404。 */
+                kind?: components["schemas"]["ShareContentKind"];
                 /** @description 明确请求女装或男装频道；省略保留旧兼容内容。 */
                 audience?: "women" | "men";
             };
@@ -4287,7 +4563,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 已就绪的960×1280 PNG，包含真实小程序码 */
+            /** @description 已就绪的PNG，outfit为960×1280，fortune为960宽、按全文动态高度的长图；包含真实小程序码 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4355,6 +4631,8 @@ export interface operations {
     getShareCover: {
         parameters: {
             query?: {
+                /** @description 分享内容类型，省略为 outfit。fortune 不接受 audience 参数。 */
+                kind?: components["schemas"]["ShareContentKind"];
                 /** @description 明确请求女装或男装频道；省略保留旧兼容内容。 */
                 audience?: "women" | "men";
             };
@@ -7864,6 +8142,64 @@ export interface operations {
             412: components["responses"]["RevisionMismatch"];
             422: components["responses"]["ImageSetInvalid"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    prepareDayCorrectionOutfitChannels: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description 草稿写操作使用响应中的草稿 ETag；生命周期写操作使用内容版本 ETag；
+                 *     全局紧急控制使用公开内容开关 ETag。调用方必须原样回传，不能自行拼接。
+                 */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description 同一业务意图的网络重试必须复用同一个高熵不透明值。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description 当前后台会话绑定的随机 CSRF 令牌。后台写操作还必须由服务端校验可信同源 `Origin`；
+                 *     令牌只能保存在运行中页面内存，不能放入 localStorage、URL 或日志。
+                 */
+                "X-CSRF-Token": components["parameters"]["XCsrfToken"];
+            };
+            path: {
+                correctionId: components["parameters"]["CorrectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareOutfitChannelsRequest"];
+            };
+        };
+        responses: {
+            /** @description 返回已准备或原有双频道工作副本；尚未替换公开内容 */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Cache-Control": components["headers"]["NoStoreCacheControl"];
+                    ETag: components["headers"]["DayCorrectionETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayCorrectionWorkingCopy"];
+                };
+            };
+            400: components["responses"]["InvalidArgument"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["CsrfValidationFailed"];
+            404: components["responses"]["ResourceNotFound"];
+            /** @description 工作副本状态或频道结构不允许准备，或幂等键用于不同请求；错误码为 INVALID_STATE_TRANSITION 或 IDEMPOTENCY_KEY_REUSED。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            412: components["responses"]["RevisionMismatch"];
+            428: components["responses"]["PreconditionRequired"];
+            503: components["responses"]["AdminServiceUnavailable"];
         };
     };
     setDayColorBasis: {

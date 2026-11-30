@@ -1,4 +1,6 @@
 import type { components } from "./generated";
+import { isPublicDailySummary } from "@five/api-contract/public-daily";
+import { isPublicDailyEditorial } from "@five/api-contract/public-daily-editorial";
 
 export type DraftModuleCode = components["schemas"]["ModuleCode"];
 export type DraftModuleUpdate = components["schemas"]["DraftModuleUpdate"];
@@ -1152,8 +1154,16 @@ function isCalendarAlgorithmModule(value: unknown): boolean {
     hasExactKeys(value, [
       ...DRAFT_MODULE_REQUIRED_KEYS.calendar_algorithm,
       ...("colorBasis" in value ? ["colorBasis"] : []),
+      ...("publicDaily" in value ? ["publicDaily"] : []),
+      ...("publicDailyEditorial" in value ? ["publicDailyEditorial"] : []),
     ]) &&
     (!("colorBasis" in value) || isDayColorBasisDecision(value.colorBasis)) &&
+    (!("publicDaily" in value) || isPublicDailySummary(value.publicDaily)) &&
+    (!("publicDailyEditorial" in value) ||
+      (isPublicDailyEditorial(value.publicDailyEditorial) &&
+        value.publicDailyEditorial.overrides.every(
+          (item) => item.origin === "legacy_snapshot" || isStrictRfc3339DateTime(item.changedAt),
+        ))) &&
     isCalendarInfo(value.calendar) &&
     isArrayOf(value.tiers, 5, 5, isTier) &&
     isVersionLabel(value.calendarDataVersion) &&

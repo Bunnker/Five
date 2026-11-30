@@ -4,17 +4,15 @@ import { FavoritesApi, favoritePath } from "./favorites";
 const expiresAt = "2026-09-18T00:00:00Z";
 function harness() {
   let value: unknown = null;
-  const request = vi
-    .fn()
-    .mockResolvedValue({
-      status: 200,
-      data: {
-        accessToken: "a".repeat(43),
-        tokenType: "Bearer",
-        expiresAt,
-        user: { id: "internal" },
-      },
-    });
+  const request = vi.fn().mockResolvedValue({
+    status: 200,
+    data: {
+      accessToken: "a".repeat(43),
+      tokenType: "Bearer",
+      expiresAt,
+      user: { id: "internal" },
+    },
+  });
   const auth = new WechatAuthSession({
     configured: true,
     now: () => Date.parse("2026-09-11T00:00:00Z"),
@@ -31,6 +29,27 @@ function harness() {
   return { auth, request, api: new FavoritesApi(auth) };
 }
 describe("Authenticated favorite access", () => {
+  it("accepts optional safe channel metadata and old rows, but rejects unknown channels", async () => {
+    const h = harness();
+    await h.auth.login();
+    const row = {
+      fortuneDate: "2026-09-17",
+      lookId: "look-men",
+      contentVersion: "v1",
+      savedAt: "2026-09-17T02:00:00.000Z",
+      preview: { title: "男装", imageUrl: "/image", aiLabel: "AI示意" },
+    };
+    for (const item of [row, { ...row, audience: "men" }, { ...row, audience: "women" }]) {
+      const list = { items: [item], total: 1, nextOffset: null };
+      h.request.mockResolvedValueOnce({ status: 200, data: list });
+      expect(await h.api.list()).toEqual(list);
+    }
+    h.request.mockResolvedValueOnce({
+      status: 200,
+      data: { items: [{ ...row, audience: "unknown" }], total: 1, nextOffset: null },
+    });
+    await expect(h.api.list()).rejects.toThrow("收藏数据暂时不可用");
+  });
   it("requires login and does not expose tokens through subscribed page state", async () => {
     const h = harness();
     await expect(h.api.list()).rejects.toThrow("微信登录");

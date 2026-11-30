@@ -1,7 +1,6 @@
 import sharp from "sharp";
 import type { components } from "@five/api-contract";
 import type { DailyContentReader } from "../today/daily-content.controller";
-import { PublicContentContextResolver } from "../public-content/public-content-context-resolver";
 import type { RequestContextResolver } from "../request-context/request-context-resolver";
 import {
   failure,
@@ -26,8 +25,13 @@ type Store = Pick<
   | "createFeedback"
   | "updateFeedback"
 >;
-const matches = (look: Schema["PublicLook"], audience: Schema["UserAudience"]) =>
-  audience === "all" ||
+const audienceOptions: Schema["UserPreferenceAvailability"][] = [
+  // The older client validates the presence of all three entries.
+  { audience: "all", enabled: false, message: "请选择男装或女装。" },
+  { audience: "women", enabled: true, message: "" },
+  { audience: "men", enabled: true, message: "" },
+];
+const matches = (look: Schema["PublicLook"], audience: Exclude<Schema["UserAudience"], "all">) =>
   look.audience.code === "adult_unisex" ||
   look.audience.code === "adult_general" ||
   look.audience.code === (audience === "women" ? "adult_women" : "adult_men");
@@ -40,19 +44,21 @@ export function selectUserRecommendations(
   content: Schema["DailyContent"] | null,
   prefs: Schema["UserPreferences"],
 ): Schema["UserRecommendation"] {
-  const eligible = content?.looks.filter((l) => matches(l, prefs.audience)) ?? [];
+  const { audience: savedAudience, scenes } = prefs;
+  const audience = savedAudience === "all" ? "women" : savedAudience;
+  const eligible = content?.looks.filter((l) => matches(l, audience)) ?? [];
   const scored = eligible
     .map((look, index) => ({
       look,
       index,
-      score: prefs.scenes.some((scene) => scene === preferredScene(look.scenario.code)) ? 1 : 0,
+      score: scenes.some((scene) => scene === preferredScene(look.scenario.code)) ? 1 : 0,
     }))
     .sort((a, b) => b.score - a.score || a.index - b.index);
   const looks = scored.slice(0, 3).map((x) => x.look);
   return {
     fortuneDate: date,
     contentVersion: content?.versions.contentVersion ?? null,
-    preferences: prefs,
+    preferences: { audience: savedAudience, scenes },
     looks,
     availableCount: eligible.length,
     targetCount: 3,
@@ -63,10 +69,10 @@ export function selectUserRecommendations(
         ? "已按穿搭偏好排列三套方案。"
         : looks.length
           ? `该日期符合偏好的穿搭目前有${looks.length}套，其余图片待补充。`
-          : "该日期暂无符合所选人群的穿搭，可在偏好中选择都看。",
+          : "该日期暂无符合所选频道的穿搭。",
     excluded:
       content?.looks
-        .filter((l) => !matches(l, prefs.audience))
+        .filter((l) => !matches(l, audience))
         .map((l) => ({ lookId: l.lookId, reason: "穿搭人群不匹配" })) ?? [],
   };
 }
@@ -79,46 +85,15 @@ export class UserOperationsService {
   now() {
     return this.context.resolve().responseGeneratedAt;
   }
-  private async availability(): Promise<Schema["UserPreferenceAvailability"][]> {
-    const request = this.context.resolve();
-    const date = new PublicContentContextResolver().resolve(request).servedFortuneDate;
-    const results = await Promise.all(
-      (["all", "women", "men"] as const).map(async (audience) => {
-        const response = await this.content.read({
-          fortuneDate: date,
-          expectedContentVersion: null,
-          ...(audience === "all" ? {} : { audience }),
-        });
-        return [audience, response.kind === "ready" ? response.body.content.looks.length : 0] as const;
-      }),
-    );
-    return results.map(([audience, count]) => {
-      const enabled = audience === "all" || count >= 3;
-      return {
-        audience,
-        enabled,
-        message: enabled ? "" : `当前该人群可用穿搭${count}套，补齐三套后开放。`,
-      };
-    });
-  }
   async profile(id: string): Promise<UserResult<Schema["UserProfileResponse"]>> {
     const p = await this.store.get(id);
-    return p
-      ? success({ profile: p, audienceOptions: await this.availability() })
-      : failure("USER_NOT_FOUND");
+    return p ? success({ profile: p, audienceOptions }) : failure("USER_NOT_FOUND");
   }
   async update(
     id: string,
     input: Schema["UserProfileUpdate"],
     c: UserWriteContext,
   ): Promise<UserResult<Schema["UserProfileResponse"]>> {
-    const current = await this.store.get(id);
-    if (!current) return failure("USER_NOT_FOUND");
-    if (
-      input.preferences.audience !== current.preferences.audience &&
-      !(await this.availability()).find((a) => a.audience === input.preferences.audience)?.enabled
-    )
-      return failure("USER_PREFERENCE_UNAVAILABLE");
     let avatar: Buffer | null | undefined;
     if (input.avatarBase64 === null) avatar = null;
     else if (input.avatarBase64 !== undefined) {
@@ -145,9 +120,7 @@ export class UserOperationsService {
       }
     }
     const updated = await this.store.updateProfile(id, input, avatar, c);
-    return updated.ok
-      ? success({ profile: updated.value, audienceOptions: await this.availability() })
-      : updated;
+    return updated.ok ? success({ profile: updated.value, audienceOptions }) : updated;
   }
   async recommendations(
     id: string,
@@ -156,24 +129,25 @@ export class UserOperationsService {
     const p = await this.store.get(id);
     if (!p) return failure("USER_NOT_FOUND");
     if (p.status !== "active") return failure("USER_ACCOUNT_RESTRICTED");
+    const { audience } = p.preferences;
+    const request = { fortuneDate: date, expectedContentVersion: null };
     const result = await this.content.read({
-      fortuneDate: date,
-      expectedContentVersion: null,
-      ...(p.preferences.audience === "all" ? {} : { audience: p.preferences.audience }),
+      ...request,
+      // The older client verifies the returned looks against the legacy public projection.
+      ...(audience === "all" ? {} : { audience }),
     });
-    return success(
-      selectUserRecommendations(
-        date,
-        result.kind === "ready" ? result.body.content : null,
-        p.preferences,
-      ),
-    );
+    let content = result.kind === "ready" ? result.body.content : null;
+    if (result.kind === "missing" && audience !== "all") {
+      const legacy = await this.content.read(request);
+      if (legacy.kind === "ready") {
+        content = { ...legacy.body.content, looks: [], outfitFormulas: [] };
+      }
+    }
+    return success(selectUserRecommendations(date, content, p.preferences));
   }
   async accountRequest(id: string, input: Schema["UserAccountRequest"], c: UserWriteContext) {
     const result = await this.store.accountRequest(id, input, c);
-    return result.ok
-      ? success({ profile: result.value, audienceOptions: await this.availability() })
-      : result;
+    return result.ok ? success({ profile: result.value, audienceOptions }) : result;
   }
   async adminAction(id: string, input: Schema["AdminUserAction"], c: UserWriteContext) {
     const result = await this.store.adminAction(id, input, c);

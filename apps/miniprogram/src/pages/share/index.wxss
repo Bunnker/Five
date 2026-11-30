@@ -3,125 +3,232 @@ page {
   color: #333d34;
 }
 .share-page {
-  padding: 42rpx 32rpx calc(50rpx + env(safe-area-inset-bottom));
+  max-width: 880rpx;
+  margin: 0 auto;
+  padding: 40rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
 }
 .share-eyebrow {
   color: #927a51;
-  font-size: 23rpx;
+  font-size: 24rpx;
   letter-spacing: 3rpx;
-  margin-bottom: 22rpx;
+  margin-bottom: 16rpx;
 }
 .share-title {
-  font-size: 38rpx;
-  line-height: 1.6;
-  font-family: serif;
+  font-size: 44rpx;
+  line-height: 1.5;
+  font-family: "GenRyuMinTW", serif;
 }
 .share-subtitle {
-  color: #625a4d;
-  font-size: 32rpx;
-  font-weight: 500;
-  line-height: 1.6;
-  letter-spacing: 0.5rpx;
-  margin: 14rpx 0 30rpx;
-}
-.share-cover {
-  width: 100%;
-  display: block;
-  border: 1rpx solid #ded5c2;
-  box-sizing: border-box;
-  box-shadow: 0 12rpx 40rpx #5848290d;
-}
-.share-channels {
-  display: flex;
-  justify-content: space-around;
-  padding: 28rpx 0;
-  gap: 16rpx;
-}
-.share-channels button {
-  flex: 1;
-  padding: 8rpx 0;
-  font-size: 25rpx;
-  line-height: 1.8;
-  background: transparent;
-  color: #333d34;
-}
-.share-channels button view {
-  margin: 0 auto 12rpx;
-  background: #eee9de;
-  color: #315641;
-  width: 88rpx;
-  height: 88rpx;
-  line-height: 88rpx;
-  border-radius: 50%;
-  font-size: 43rpx;
-}
-.share-channel-points {
-  display: block;
-  color: #927a51;
-  font-size: 20rpx;
-  line-height: 1.5;
-  margin-top: 4rpx;
-}
-.share-points {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 18rpx;
-  padding: 18rpx 22rpx;
-  border-radius: 12rpx;
-  background: #f2eee5;
   color: #81755e;
-  font-size: 22rpx;
-}
-.share-points-number {
-  color: #315641;
-  font-size: 38rpx;
-  font-weight: 700;
+  font-size: 26rpx;
+  line-height: 1.6;
+  margin: 12rpx 0 32rpx;
 }
 button::after {
   border: 0;
 }
-.share-divider {
-  border-top: 1rpx solid #dcd2bd;
-  margin: 12rpx 0 34rpx;
+.share-kind-tabs {
+  display: flex;
+  padding: 8rpx;
+  background: #eee9de;
+  border-radius: 16rpx;
+  margin-bottom: 32rpx;
 }
-.share-section-title {
-  font-size: 32rpx;
-}
-.share-note {
+.share-kind-tab {
+  flex: 1;
+  margin: 0;
+  border-radius: 12rpx;
+  background: transparent;
   color: #81755e;
-  font-size: 25rpx;
-  line-height: 1.8;
-  margin: 18rpx 0;
+  font-size: 30rpx;
+  line-height: 88rpx;
+}
+.share-kind-active {
+  background: #fffdf8;
+  color: #315641;
+  box-shadow: 0 4rpx 12rpx #5848290a;
+  font-weight: 500;
+}
+.share-preview-frame {
+  overflow: hidden;
+  border: 1rpx solid #ded5c2;
+  background: #f8f3e8;
+  box-shadow: 0 12rpx 32rpx #5848290d;
+}
+.share-poster {
+  display: block;
+  width: 100%;
+}
+.share-long-caption {
+  margin: 0 0 16rpx;
+}
+.share-long-title {
+  color: #315641;
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+.share-long-hint {
+  color: #81755e;
+  font-size: 24rpx;
+  line-height: 1.7;
+  margin-top: 4rpx;
+}
+/* Limit only the scroll viewport; widthFix keeps the entire source image intact. */
+.share-long-scroll {
+  height: 640rpx;
+  min-height: 440rpx;
+  max-height: 55vh;
+}
+.share-preview-long .share-preview-empty {
+  box-sizing: border-box;
+  height: 640rpx;
+  min-height: 440rpx;
+  max-height: 55vh;
+}
+.share-preview-empty {
+  min-height: 680rpx;
+  padding: 48rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.share-preview-seal {
+  border: 1rpx solid #b24a35;
+  color: #b24a35;
+  width: 80rpx;
+  line-height: 88rpx;
+  font-family: "GenRyuMinTW", serif;
+  font-size: 48rpx;
+  margin-bottom: 32rpx;
+}
+.share-preview-title {
+  font-size: 32rpx;
+  line-height: 1.5;
+}
+.share-preview-desc {
+  font-size: 26rpx;
+  line-height: 1.7;
+  color: #81755e;
+  margin-top: 16rpx;
+}
+.share-preview-retry {
+  margin-top: 32rpx;
+  padding: 0 32rpx;
+  min-height: 88rpx;
+  line-height: 88rpx;
+  font-size: 28rpx;
+  color: #315641;
+  background: #eee9de;
+}
+.share-scan-note {
+  color: #81755e;
+  text-align: center;
+  font-size: 24rpx;
+  line-height: 1.7;
+  margin: 20rpx 8rpx 32rpx;
 }
 .share-primary {
   background: #315641;
   color: #fffdf5;
   border-radius: 12rpx;
-  font-size: 29rpx;
-  line-height: 94rpx;
-  margin-top: 26rpx;
+  font-size: 30rpx;
+  line-height: 96rpx;
+  font-weight: 500;
 }
-.share-secondary {
-  background: transparent;
-  color: #315641;
-  font-size: 27rpx;
-  min-height: 88rpx;
-  line-height: 88rpx;
+.share-secondary-actions {
+  display: flex;
+  gap: 16rpx;
   margin-top: 16rpx;
 }
-.share-primary[disabled] {
+.share-secondary {
+  flex: 1;
+  margin: 0;
+  border: 1rpx solid #d6ccb7;
+  background: transparent;
+  color: #315641;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  line-height: 88rpx;
+}
+.share-primary[disabled],
+.share-secondary[disabled],
+.share-kind-tab[disabled] {
   opacity: 0.6;
+}
+.share-primary[disabled] {
   background: #315641;
   color: #fffdf5;
 }
-.share-poster {
-  display: block;
-  width: 100%;
-  margin-top: 24rpx;
+.share-text-action {
+  background: transparent;
+  color: #315641;
+  font-size: 26rpx;
+  min-height: 88rpx;
+  line-height: 1.6;
+  padding: 24rpx 0;
+}
+.share-note {
+  color: #81755e;
+  font-size: 26rpx;
+  line-height: 1.8;
+  margin: 20rpx 0;
+}
+.share-result {
+  font-size: 24rpx;
+  text-align: center;
+}
+.share-points {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  color: #927a51;
+  font-size: 22rpx;
+  line-height: 1.6;
+  margin-top: 32rpx;
 }
 .share-state {
-  padding-top: 100rpx;
+  padding: 96rpx 16rpx;
   line-height: 1.8;
   text-align: center;
+}
+.share-reading {
+  border-top: 1rpx solid #ded5c2;
+  padding: 32rpx 0;
+}
+.share-reading-title {
+  font-size: 40rpx;
+  margin: 32rpx 0;
+  font-family: "GenRyuMinTW", serif;
+}
+.share-reading-copy,
+.share-reading-action,
+.share-reading-overview {
+  font-size: 30rpx;
+  line-height: 1.9;
+  margin: 20rpx 0;
+}
+.share-reading-action {
+  color: #806742;
+}
+.share-reading-heading {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  font-size: 36rpx;
+}
+.share-reading-heading image {
+  width: 96rpx;
+  height: 96rpx;
+}
+.share-reading-headline {
+  font-size: 26rpx;
+  color: #927a51;
+  margin-top: 8rpx;
+}
+.share-reading-inline {
+  margin-left: 24rpx;
+  color: #315641;
 }

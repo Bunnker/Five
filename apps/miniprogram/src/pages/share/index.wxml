@@ -1,32 +1,77 @@
 <view class="share-page">
-  <view wx:if="{{status === 'loading'}}" class="share-state">正在准备所选日期…</view>
-  <view wx:elif="{{status === 'error'}}" class="share-state"><view>{{message}}</view><button class="share-primary" bindtap="retry">重新加载</button></view>
+  <view wx:if="{{status === 'loading'}}" class="share-state">正在读取所选日期…</view>
+  <view wx:elif="{{status === 'error'}}" class="share-state">
+    <view>{{message}}</view>
+    <button class="share-primary" bindtap="retry">重新加载</button>
+  </view>
   <block wx:elif="{{view}}">
     <view wx:if="{{view.notice}}" class="share-note">{{view.notice}}</view>
     <block wx:if="{{singlePage}}">
       <view class="share-title">{{view.dateLabel}}</view>
-      <view class="share-subtitle">农历{{view.calendar.lunarDateText}} · {{view.calendar.dayElementLabel}}日</view>
+      <view class="share-subtitle">农历{{view.calendar.lunarDateText}} · {{shareKind === 'fortune' ? '每日运势' : view.calendar.dayElementLabel + '日穿搭'}}</view>
       <view class="share-note">分享内容预览；查看其他日期，请使用微信底部“前往小程序”。</view>
-      <tier-card wx:for="{{view.tiers}}" wx:key="tierCode" tier="{{item}}" expanded bindoutfits="showOutfits" />
-      <view id="shared-outfits"></view>
-      <look-card wx:for="{{view.looks}}" wx:key="lookId" look="{{item}}" expanded />
-      <view class="share-note">{{view.basis.disclaimer}}</view>
+      <block wx:if="{{shareKind === 'fortune'}}">
+        <block wx:if="{{view.publicDaily}}">
+          <view class="share-reading-title">{{view.publicDaily.fortune.title}}</view>
+          <view class="share-reading-copy">{{view.publicDaily.fortune.summary}}</view>
+          <view class="share-reading-action">{{view.publicDaily.fortune.action}}</view>
+          <view class="share-reading-overview">
+            <view>吉祥数字 <text wx:for="{{view.publicDaily.numbers.values}}" wx:key="*this" class="share-reading-inline">{{item}}</text></view>
+            <view>推荐生肖 <text wx:for="{{view.publicDaily.zodiacs.items}}" wx:key="iconKey" class="share-reading-inline">{{item.name}}</text></view>
+          </view>
+          <view wx:for="{{view.publicDaily.zodiacReadings.items}}" wx:key="iconKey" class="share-reading">
+            <view class="share-reading-heading"><image src="{{item.iconPath}}" mode="aspectFit" /><view><text>{{item.name}}</text><view class="share-reading-headline">{{item.headline}}</view></view></view>
+            <view class="share-reading-copy">{{item.summary}}</view>
+            <view class="share-reading-action">{{item.action}}</view>
+            <view class="share-note">{{item.reminder}}</view>
+          </view>
+          <view class="share-note">{{view.publicDaily.fortune.disclaimer}}</view>
+        </block>
+        <view wx:else class="share-state">所选日期运势正在准备，请稍后再来。</view>
+      </block>
+      <block wx:else>
+        <tier-card wx:for="{{view.tiers}}" wx:key="tierCode" tier="{{item}}" expanded bindoutfits="showOutfits" />
+        <view id="shared-outfits"></view>
+        <look-card wx:for="{{view.looks}}" wx:key="lookId" look="{{item}}" expanded />
+        <view class="share-note">{{view.basis.disclaimer}}</view>
+      </block>
     </block>
     <block wx:else>
       <view class="share-eyebrow">每日五行 · 日有所宜</view>
-      <view class="share-title">把这份所选日期穿搭参考，送给朋友</view>
-      <view class="share-subtitle">{{view.dateLabel}} · {{view.calendar.dayElementLabel}}日</view>
-      <image class="share-cover" src="{{cover}}" mode="widthFix" aria-label="当日五行分享封面" />
-      <view class="share-points"><view><text class="share-points-number">{{pointsBalance}}</text><text> 我的积分</text></view><text>{{pointsDaily}}</text></view>
-      <view class="share-channels"><button open-type="share"><view>↗</view><text>好友 / 群聊</text><text class="share-channel-points">分享后 +1 积分</text></button><button bindtap="timeline" disabled="{{busy || saving}}"><view>◎</view><text>朋友圈</text><text class="share-channel-points">分享后 +1 积分</text></button><button bindtap="preparePoster" disabled="{{busy || saving}}"><view>▧</view><text>保存海报</text><text class="share-channel-points">保存海报不计分</text></button></view>
-      <view class="share-divider"></view>
-      <view class="share-section-title">一张日签，留住每日心意</view>
-      <view class="share-note">海报带有小程序码，长按识别即可查看配色与穿搭。</view>
-      <image wx:if="{{poster}}" class="share-poster" src="{{poster}}" mode="widthFix" aria-label="带小程序码的分享海报" />
-      <button class="share-primary" bindtap="savePoster" loading="{{busy || saving}}" disabled="{{busy || saving}}">{{busy ? '正在准备海报…' : saving ? '正在保存…' : '保存海报到相册'}}</button>
-      <view wx:if="{{posterMessage}}" class="share-note" aria-role="alert">{{posterMessage}}</view>
-      <button wx:if="{{settings}}" class="share-secondary" bindtap="settings">前往设置相册权限</button>
-      <button class="share-secondary" bindtap="viewContent">查看所选日期五行穿衣 吉色穿搭 →</button>
+      <view class="share-title">{{shareKind === 'fortune' ? '分享每日运势' : '分享每日穿搭'}}</view>
+      <view class="share-subtitle">{{view.dateLabel}} · 农历{{view.calendar.lunarDateText}}</view>
+      <view class="share-kind-tabs" role="tablist" aria-label="选择海报内容">
+        <button class="share-kind-tab {{shareKind === 'outfit' ? 'share-kind-active' : ''}}" data-kind="outfit" bindtap="selectKind" disabled="{{saving}}" role="tab" aria-selected="{{shareKind === 'outfit'}}">每日穿搭</button>
+        <button class="share-kind-tab {{shareKind === 'fortune' ? 'share-kind-active' : ''}}" data-kind="fortune" bindtap="selectKind" disabled="{{saving}}" role="tab" aria-selected="{{shareKind === 'fortune'}}">每日运势</button>
+      </view>
+      <view wx:if="{{shareKind === 'fortune'}}" class="share-long-caption">
+        <view class="share-long-title">完整长图 · 十二生肖全文</view>
+        <view class="share-long-hint">在框内上下滑动查看全图，点击图片放大</view>
+      </view>
+      <view class="share-preview-frame {{shareKind === 'fortune' ? 'share-preview-long' : ''}}" aria-label="{{shareKind === 'fortune' ? '每日运势完整长图预览，可上下滚动' : '每日穿搭海报预览'}}">
+        <scroll-view wx:if="{{poster && shareKind === 'fortune'}}" class="share-long-scroll" scroll-y enhanced show-scrollbar aria-label="上下滑动查看完整十二生肖长图">
+          <image class="share-poster" src="{{poster}}" mode="widthFix" bindtap="previewPoster" aria-role="button" aria-label="点击放大含十二生肖全文与小程序码的完整长图" />
+        </scroll-view>
+        <image wx:elif="{{poster}}" class="share-poster" src="{{poster}}" mode="widthFix" bindtap="previewPoster" aria-role="button" aria-label="点击放大带小程序码的每日穿搭海报" />
+        <view wx:else class="share-preview-empty">
+          <view class="share-preview-seal">{{shareKind === 'fortune' ? '运' : '衣'}}</view>
+          <view class="share-preview-title">{{busy ? '正在准备海报' : shareKind === 'fortune' && !view.publicDaily ? '运势内容正在准备' : '海报暂未准备好'}}</view>
+          <view class="share-preview-desc">{{busy ? '请稍候，正在读取这一天的海报' : '可以稍后重试，或先分享小程序卡片'}}</view>
+          <button wx:if="{{!busy && !(shareKind === 'fortune' && !view.publicDaily)}}" class="share-preview-retry" bindtap="preparePoster">重新读取海报</button>
+        </view>
+      </view>
+      <view class="share-scan-note">{{shareKind === 'fortune' ? '保存的是完整原图，可分享到朋友圈或群聊，图末附小程序码。' : '长按海报上的小程序码，查看当日配色与完整穿搭'}}</view>
+      <view class="share-actions">
+        <button class="share-primary" open-type="share" disabled="{{shareKind === 'fortune' && !view.publicDaily}}">分享给好友 / 群聊</button>
+        <view class="share-secondary-actions">
+          <button class="share-secondary" bindtap="timeline" disabled="{{busy || saving || (shareKind === 'fortune' && !view.publicDaily)}}">{{busy ? '海报准备中…' : '分享到朋友圈'}}</button>
+          <button class="share-secondary" bindtap="savePoster" loading="{{saving}}" disabled="{{busy || saving || (shareKind === 'fortune' && !view.publicDaily)}}">{{saving ? '正在保存…' : shareKind === 'fortune' ? '保存完整长图' : '保存海报'}}</button>
+        </view>
+      </view>
+      <view wx:if="{{posterMessage && !busy}}" class="share-note share-result" aria-role="alert">{{posterMessage}}</view>
+      <button wx:if="{{settings}}" class="share-text-action" bindtap="settings">前往设置相册权限</button>
+      <view class="share-points"><text>我的积分 {{pointsBalance}}</text><text>{{pointsDaily}}</text></view>
+      <button class="share-text-action" bindtap="viewContent">{{shareKind === 'fortune' ? '查看所选日期运势 →' : '查看所选日期穿搭 →'}}</button>
     </block>
   </block>
 </view>

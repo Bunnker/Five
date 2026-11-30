@@ -19,7 +19,10 @@ describe("Personal page private data lifecycle", () => {
     const pending = new Promise((resolve) => {
       finish = resolve;
     });
-    vi.doMock("../../config", () => ({ apiOrigin: "https://api.five.test" }));
+    vi.doMock("../../config", () => ({
+      apiOrigin: "https://api.five.test",
+      healingTabVisible: false,
+    }));
     vi.doMock("../../lib/wechat-auth-wx", () => ({
       getWechatAuthSession: () => ({
         state: { phase: "authenticated" },

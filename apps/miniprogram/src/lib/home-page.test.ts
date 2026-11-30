@@ -7,9 +7,16 @@ import type { HomeDateCell, HomeTier } from "./home-model";
 import { registerHomePage } from "./home-page";
 import { WechatAuthSession, type WechatAuthPorts } from "./wechat-auth";
 import { getWechatAuthSession } from "./wechat-auth-wx";
+import { registerPersonalPage } from "./personal-page";
 import type { components } from "@five/api-contract";
+import { OUTFIT_PREFERENCE_CONFIRMATION_VERSION } from "@five/api-contract/user-account";
+import { readFileSync } from "node:fs";
 
-vi.mock("../config", () => ({ apiOrigin: "https://api.five.test", development: true }));
+vi.mock("../config", () => ({
+  apiOrigin: "https://api.five.test",
+  development: true,
+  healingTabVisible: false,
+}));
 vi.mock("./wechat-auth-wx", () => ({ getWechatAuthSession: vi.fn() }));
 type Click = { currentTarget: { dataset: Record<string, string> } };
 type Harness = {
@@ -27,18 +34,15 @@ type Harness = {
       homeTiers: HomeTier[];
       heroColors: unknown[];
       screenName: string;
+      homeSection: "elements" | "fortune";
+      activeZodiacAnchor: string;
       paletteTitle: string;
-      sheetOpen: boolean;
-      fortuneSheetOpen: boolean;
-      previewMember: boolean;
-      authPhase: string;
-      authLabel: string;
-      authBusy: boolean;
+      accessLabel: string;
+      datePolicy: string;
       authMessage: string;
       audience: components["schemas"]["UserAudience"];
-      audienceExplicit: boolean;
-      audienceSaving: boolean;
-      audienceMessage: string;
+      outfitAudienceLabel: string;
+      showTodayOutfits: boolean;
     };
   setData: (patch: Partial<Harness["data"]>) => void;
   onLoad: (options: Record<string, string>) => void;
@@ -51,17 +55,11 @@ type Harness = {
   goToday: () => void;
   selectDate: (event: Click) => void;
   switchScreen: (event: Click) => void;
+  switchHomeSection: (event: Click) => void;
+  jumpToZodiac: (event: Click) => void;
+  backToZodiacIndex: () => void;
   openHealing: (event: Click) => void;
   shiftMonth: (event: Click) => void;
-  toggleTime: () => void;
-  toggleMember: () => void;
-  openSheet: () => void;
-  closeSheet: () => void;
-  openFortuneSheet: () => void;
-  closeFortuneSheet: () => void;
-  fortuneSheetTouchStart: (event: { touches: { clientX: number; clientY: number }[] }) => void;
-  fortuneSheetTouchEnd: (event: { changedTouches: { clientX: number; clientY: number }[] }) => void;
-  unlockDay: () => void;
   swipeStart: (event: { touches: { clientX: number; clientY: number }[] }) => void;
   swipeEnd: (event: { changedTouches: { clientX: number; clientY: number }[] }) => void;
   finishIntro: (event: { detail: { add: boolean } }) => void;
@@ -72,8 +70,8 @@ type Harness = {
   showOutfits: (event: { detail: { tierCode: string } }) => void;
   selectLook: (event: Click) => void;
   openLook: (event: { detail: { lookId: string } }) => void;
-  switchAudience: (event: Click) => void;
-  saveAudience: () => void;
+  openShare: () => void;
+  openMine: () => void;
 };
 type PendingRequest = {
   url: string;
@@ -102,7 +100,56 @@ const actionSheet =
 const authLogin = vi.fn<WechatAuthPorts["login"]>();
 const authRequest = vi.fn<WechatAuthPorts["request"]>();
 const authToken = "t".repeat(43);
-const authIdentity = { expiresAt: "2026-09-18T04:00:00Z", user: { id: "test-wechat-user" } };
+const authIdentity = {
+  expiresAt: "2026-09-18T04:00:00Z",
+  user: { id: "11111111-1111-4111-8111-111111111111" },
+};
+
+function restoreAccountWithPreference(audience: "women" | "men", confirmed = false) {
+  const previousRequest = authRequest.getMockImplementation();
+  authRequest.mockImplementation(async (request) => {
+    if (request.path !== "/api/v1/me/profile")
+      return previousRequest?.(request) ?? { status: 200, data: authIdentity };
+    return {
+      status: 200,
+      data: {
+        profile: {
+          id: authIdentity.user.id,
+          revision: 1,
+          nickname: "微信用户",
+          avatarDataUrl: null,
+          preferences: {
+            audience,
+            scenes: [],
+            ...(confirmed
+              ? { audienceConfirmationVersion: OUTFIT_PREFERENCE_CONFIRMATION_VERSION }
+              : {}),
+          },
+          status: "active",
+          createdAt: "2026-09-01T04:00:00Z",
+          lastLoginAt: "2026-09-11T04:00:00Z",
+          deletionRequestedAt: null,
+        },
+        audienceOptions: ["all", "women", "men"].map((option) => ({
+          audience: option,
+          enabled: option !== "all",
+          message: "",
+        })),
+      },
+    };
+  });
+  vi.mocked(getWechatAuthSession).mockReturnValue(
+    new WechatAuthSession({
+      configured: true,
+      login: authLogin,
+      request: authRequest,
+      read: () => ({ accessToken: authToken, expiresAt: authIdentity.expiresAt }),
+      write: () => {},
+      clear: () => {},
+      now: () => Date.parse("2026-09-11T04:00:00Z"),
+    }),
+  );
+}
 
 function open(options: Record<string, string> = { designPreview: "1" }): void {
   registerHomePage();
@@ -194,6 +241,19 @@ function publicDailyContent(date = "2026-08-07"): DailyContent {
         { name: "马", iconKey: "zodiac-马" },
       ],
     },
+    zodiacReadings: {
+      algorithmVersion: "daily-zodiac-reading-v1",
+      items: (
+        ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"] as const
+      ).map((name) => ({
+        name,
+        iconKey: `zodiac-${name}`,
+        headline: "稳步而行",
+        summary: `${date}的${name}生肖公共解读。`,
+        action: "把今天要办的事情逐项做好。",
+        reminder: "留一点调整空间。",
+      })),
+    },
   };
   return content;
 }
@@ -269,6 +329,100 @@ afterEach(() => {
 });
 
 describe("首页原生日期与设计预览", () => {
+  it("fortune shares default to the fortune poster and route cards back to the selected section", async () => {
+    open({ fortuneDate: "2026-08-07", kind: "fortune", homeSection: "fortune" });
+    await deliver(publicDailyContent());
+    expect(page.data.homeSection).toBe("fortune");
+    page.openShare();
+    expect(navigate).toHaveBeenLastCalledWith({
+      url: expect.stringContaining("/pages/share/index?fortuneDate=2026-08-07"),
+    });
+    expect(navigate.mock.calls.at(-1)![0].url).toContain("kind=fortune");
+    expect(page.onShareAppMessage().path).toContain("homeSection=fortune");
+    expect(page.onShareAppMessage().title).toContain("每日运势");
+    expect(page.onShareTimeline().query).toContain("kind=fortune");
+    page.switchHomeSection({ currentTarget: { dataset: { section: "elements" } } });
+    expect(page.onShareAppMessage().path).not.toContain("kind=fortune");
+  });
+
+  it("a fortune mini-program code selects its section without changing the code's date", () => {
+    open({ scene: "20260807." + "a".repeat(20) + "f" });
+    expect(page.data.homeSection).toBe("fortune");
+    expect(page.data.selectedDate).toBe("2026-08-07");
+    expect(requests[0]?.url).toContain("mini-program-poster-entries");
+  });
+  it("顶部专区切换共用所选日期和内容，切日及日历往返保持运势专区", async () => {
+    open({ fortuneDate: "2026-08-07" });
+    await deliver(publicDailyContent());
+    expect(page.data.homeSection).toBe("elements");
+    const requestCount = requests.length;
+    page.switchHomeSection({ currentTarget: { dataset: { section: "fortune" } } });
+    expect(page.data.homeSection).toBe("fortune");
+    expect(page.data.selectedDate).toBe("2026-08-07");
+    expect(requests).toHaveLength(requestCount);
+    expect(page.data.view?.publicDaily?.zodiacReadings?.items).toHaveLength(12);
+
+    clickDate("2026-08-08");
+    expect(page.data.homeSection).toBe("fortune");
+    expect(page.data.view).toBeNull();
+    await deliver(publicDailyContent("2026-08-08"), 200, requests.pop());
+    expect(page.data.view?.date).toBe("2026-08-08");
+    expect(page.data.view?.publicDaily?.zodiacReadings?.items[0]?.summary).toContain("2026-08-08");
+    page.switchScreen({ currentTarget: { dataset: { screen: "calendar" } } });
+    clickDate("2026-08-09");
+    expect(page.data.screenName).toBe("home");
+    expect(page.data.homeSection).toBe("fortune");
+    await deliver(publicDailyContent("2026-08-09"), 404, requests.pop());
+    expect(page.data.status).toBe("error");
+    expect(page.data.view).toBeNull();
+    expect(page.data.homeSection).toBe("fortune");
+  });
+
+  it("生肖索引只定位当前有效解读，返回索引不接受任意选择器", async () => {
+    open({ fortuneDate: "2026-08-07" });
+    await deliver(publicDailyContent());
+    page.jumpToZodiac({ currentTarget: { dataset: { anchor: "zodiac-reading-rat" } } });
+    expect(scroll).not.toHaveBeenCalled();
+    page.switchHomeSection({ currentTarget: { dataset: { section: "fortune" } } });
+    scroll.mockClear();
+    page.jumpToZodiac({ currentTarget: { dataset: { anchor: "#outfits, .fh-page" } } });
+    expect(scroll).not.toHaveBeenCalled();
+    page.jumpToZodiac({ currentTarget: { dataset: { anchor: "zodiac-reading-rat" } } });
+    expect(scroll).toHaveBeenLastCalledWith({
+      selector: "#zodiac-reading-rat",
+      offsetTop: -72,
+      duration: 300,
+    });
+    expect(page.data.activeZodiacAnchor).toBe("zodiac-reading-rat");
+    page.backToZodiacIndex();
+    expect(scroll).toHaveBeenLastCalledWith({
+      selector: "#fortune-zodiac-index",
+      offsetTop: -72,
+      duration: 300,
+    });
+    clickDate("2026-08-08");
+    scroll.mockClear();
+    expect(page.data.activeZodiacAnchor).toBe("");
+    page.jumpToZodiac({ currentTarget: { dataset: { anchor: "zodiac-reading-rat" } } });
+    page.backToZodiacIndex();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("设计预览切换日期保持运势专区，旧快照不补十二生肖示例", async () => {
+    open({ designPreview: "1", homeSection: "fortune" });
+    clickDate("2026-08-10");
+    expect(page.data.homeSection).toBe("fortune");
+    expect(page.data.selectedDate).toBe("2026-08-10");
+    page.onUnload();
+    open({ fortuneDate: "2026-08-07", homeSection: "fortune" });
+    const legacy = publicDailyContent();
+    delete legacy.publicDaily!.zodiacReadings;
+    await deliver(legacy);
+    expect(page.data.homeSection).toBe("fortune");
+    expect(page.data.view?.publicDaily?.zodiacReadings).toBeNull();
+    expect(page.data.view?.publicDaily?.numbers.values).toHaveLength(3);
+  });
+
   it("穿搭服务尚未响应时也可进入疗愈，匿名打开两个分包入口", () => {
     open({});
     page.switchScreen({ currentTarget: { dataset: { screen: "healing" } } });
@@ -320,7 +474,8 @@ describe("首页原生日期与设计预览", () => {
   it("未登录冷启动直接浏览公开图文，多次返回与重新进入均不弹登录", async () => {
     open({});
     await deliver(dailyContentFixture());
-    expect(page.data).toMatchObject({ authPhase: "anonymous", readable: true });
+    expect(getWechatAuthSession().state.phase).toBe("anonymous");
+    expect(page.data.readable).toBe(true);
     expect(page.data.homeTiers).toHaveLength(5);
     for (let visit = 0; visit < 2; visit++) {
       page.onHide();
@@ -333,25 +488,6 @@ describe("首页原生日期与设计预览", () => {
     expect(modal).not.toHaveBeenCalled();
     expect(authLogin).not.toHaveBeenCalled();
     expect(authRequest).not.toHaveBeenCalled();
-  });
-
-  it("首页常驻公共运势、三个数字和三个生肖，只有运势横框打开抽屉", async () => {
-    open({ fortuneDate: "2026-08-07" });
-    await deliver(publicDailyContent());
-    expect(page.data.view?.publicDaily).toMatchObject({
-      fortune: { title: "稳中有进" },
-      numbers: { values: [5, 36, 46] },
-      zodiacs: { items: [{ name: "兔" }, { name: "虎" }, { name: "马" }] },
-    });
-    expect(page.data.fortuneSheetOpen).toBe(false);
-    page.openFortuneSheet();
-    expect(page.data.fortuneSheetOpen).toBe(true);
-    page.closeFortuneSheet();
-    expect(page.data.fortuneSheetOpen).toBe(false);
-    page.openFortuneSheet();
-    page.fortuneSheetTouchStart({ touches: [{ clientX: 100, clientY: 600 }] });
-    page.fortuneSheetTouchEnd({ changedTouches: [{ clientX: 100, clientY: 680 }] });
-    expect(page.data.fortuneSheetOpen).toBe(false);
   });
 
   it("匿名用户可进入日历、选择公开日期和打开穿搭详情", async () => {
@@ -383,15 +519,72 @@ describe("首页原生日期与设计预览", () => {
     );
     open({});
     await vi.advanceTimersByTimeAsync(0);
-    expect(page.data.authPhase).toBe("authenticated");
+    expect(getWechatAuthSession().state.phase).toBe("authenticated");
     expect(JSON.stringify(page.data)).not.toContain(authToken);
     await getWechatAuthSession().logout();
     page.onHide();
     page.onShow();
     await vi.advanceTimersByTimeAsync(0);
-    expect(page.data.authPhase).toBe("anonymous");
+    expect(getWechatAuthSession().state.phase).toBe("anonymous");
     expect(modal).not.toHaveBeenCalled();
     expect(authLogin).not.toHaveBeenCalled();
+  });
+
+  it("已有男装偏好和会话的旧账号会收到一次版本确认提示", async () => {
+    getStorage.mockReturnValue(true);
+    restoreAccountWithPreference("men");
+    open({});
+    await deliver(dailyContentFixture(), 404);
+    expect(requests[0]?.url).toContain("audience=men");
+    await deliver(dailyContentFixture(), 404);
+    expect(navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ url: "/pages/profile/index?section=outfit-setup" }),
+    );
+    page.onHide();
+    page.onShow();
+    const nextToday = requests.findLast((item) => new URL(item.url).pathname === "/api/v1/today");
+    await deliver(dailyContentFixture(), 404, nextToday);
+    await deliver(dailyContentFixture(), 404, requests.pop());
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(authLogin).not.toHaveBeenCalled();
+  });
+
+  it("首页首次使用指南先完成，然后提醒旧已选账号确认", async () => {
+    getStorage.mockReturnValue(null);
+    restoreAccountWithPreference("women");
+    open({});
+    await deliver(dailyContentFixture());
+    expect(page.data.introOpen).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+    page.finishIntro({ detail: { add: false } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ url: "/pages/profile/index?section=outfit-setup" }),
+    );
+  });
+
+  it("账号已确认当前版本时，恢复会话不再提醒", async () => {
+    getStorage.mockReturnValue(true);
+    restoreAccountWithPreference("women", true);
+    open({});
+    await deliver(dailyContentFixture());
+    expect(authRequest.mock.calls.some(([request]) => request.path === "/api/v1/me/profile")).toBe(
+      true,
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(authLogin).not.toHaveBeenCalled();
+  });
+
+  it("普通分享落地不会插入版本确认", async () => {
+    getStorage.mockReturnValue(true);
+    restoreAccountWithPreference("women");
+    open({ fortuneDate: "2026-08-07", audience: "men" });
+    await deliver(channelContent("2026-08-07", "men"));
+    expect(authRequest.mock.calls.some(([request]) => request.path === "/api/v1/me/profile")).toBe(
+      false,
+    );
+    expect(page.data.view?.audience).toBe("men");
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it("失效会话回到匿名浏览，不自动索取新的微信登录", async () => {
@@ -409,7 +602,8 @@ describe("首页原生日期与设计预览", () => {
     );
     open({});
     await deliver(dailyContentFixture());
-    expect(page.data).toMatchObject({ authPhase: "anonymous", readable: true });
+    expect(getWechatAuthSession().state.phase).toBe("anonymous");
+    expect(page.data.readable).toBe(true);
     expect(modal).not.toHaveBeenCalled();
     expect(authLogin).not.toHaveBeenCalled();
   });
@@ -429,7 +623,8 @@ describe("首页原生日期与设计预览", () => {
     );
     open({});
     await deliver(dailyContentFixture());
-    expect(page.data).toMatchObject({ authPhase: "unverified", readable: true });
+    expect(getWechatAuthSession().state.phase).toBe("unverified");
+    expect(page.data.readable).toBe(true);
     expect(modal).not.toHaveBeenCalled();
     expect(authLogin).not.toHaveBeenCalled();
   });
@@ -453,7 +648,7 @@ describe("首页原生日期与设计预览", () => {
     expect(authRequest).not.toHaveBeenCalled();
   });
 
-  it("全部已知日期显示日五行而非推荐色；12点只开放明天正文，不擅自切日", () => {
+  it("全部已知日期显示日五行，明天与后天已有样例直接可读", () => {
     open();
     expect(page.data.selectedDate).toBe("2026-08-09");
     expect(page.data.dateChips[0]).toMatchObject({ element: "木", access: "free" });
@@ -467,54 +662,41 @@ describe("首页原生日期与设计预览", () => {
       "金",
       "土",
     ]);
-    expect(page.data.dateChips[1]).toMatchObject({ element: "土", access: "soon" });
+    expect(page.data.dateChips[1]).toMatchObject({ element: "土", access: "free" });
+    expect(page.data.dateChips[2]).toMatchObject({ element: "火", access: "free" });
     expect(page.data.dateChips[5]).toMatchObject({ element: "金", access: "preparing" });
     expect(
       page.data.calendarCells
         .filter((cell) => cell.disabled)
         .every((cell) => !cell.element && !cell.statusText),
     ).toBe(true);
-    page.toggleTime();
-    expect(page.data.selectedDate).toBe("2026-08-09");
-    expect(page.data.dateChips[1]).toMatchObject({ element: "土", access: "free" });
     page.swipeStart({ touches: [{ clientX: 300, clientY: 200 }] });
     page.swipeEnd({ changedTouches: [{ clientX: 80, clientY: 205 }] });
     expect(page.data).toMatchObject({
       selectedDate: "2026-08-10",
       paletteTitle: "明日宜穿",
       readable: true,
-      sheetOpen: false,
+      accessLabel: "可查看",
+      datePolicy: "静态样例 · 可直接查看已准备内容",
     });
     expect(page.data.view?.tiers[0].elementLabel).toBe("金");
     expect(page.data.view?.looks).toEqual([]);
   });
 
-  it("未解锁与准备中不留图文；单日解锁只作用于所选日，会员也不能打开准备中", () => {
-    open();
+  it("后天可直接查看运势，准备中日期清空上一日图文与解读", () => {
+    open({ designPreview: "1", homeSection: "fortune" });
     clickDate("2026-08-11");
     expect(page.data).toMatchObject({
-      view: null,
-      readable: false,
-      homeTiers: [],
-      heroColors: [],
-      sheetOpen: true,
+      access: "free",
+      readable: true,
+      homeSection: "fortune",
+      selectedDate: "2026-08-11",
+      view: { date: "2026-08-11" },
     });
-    page.closeSheet();
-    expect(page.data).toMatchObject({ view: null, readable: false, sheetOpen: false });
-    clickDate("2026-08-11");
-    expect(page.data.sheetOpen).toBe(true);
-    page.unlockDay();
-    expect(page.data).toMatchObject({ access: "unlocked", readable: true, sheetOpen: false });
-    clickDate("2026-08-11");
-    expect(page.data.sheetOpen).toBe(false);
-    clickDate("2026-08-12");
-    expect(page.data.access).toBe("locked");
-    expect(page.data.sheetOpen).toBe(true);
-    page.toggleMember();
-    expect(page.data.readable).toBe(true);
-    expect(page.data.sheetOpen).toBe(false);
+    expect(page.data.view?.publicDaily?.zodiacReadings?.items).toHaveLength(12);
     clickDate("2026-08-14");
     expect(page.data).toMatchObject({
+      homeSection: "fortune",
       access: "preparing",
       view: null,
       readable: false,
@@ -522,58 +704,50 @@ describe("首页原生日期与设计预览", () => {
       homeTiers: [],
       activeLook: null,
     });
-    page.openSheet();
-    expect(page.data.sheetOpen).toBe(false);
     expect(page.onShareAppMessage().path).toBe("/pages/today/index");
   });
 
-  it("月历点选锁定日直接说明解锁，取消后保留摘要而不泄露正文", () => {
-    open();
+  it("月历直接打开已有样例，未知样例不回落旧正文且保留运势专区", () => {
+    open({ designPreview: "1", homeSection: "fortune" });
     page.switchScreen({ currentTarget: { dataset: { screen: "calendar" } } });
     expect(page.data.calendarCells.find((cell) => cell.date === "2026-08-11")).toMatchObject({
       element: "火",
       statusText: "火",
-      access: "locked",
+      access: "free",
     });
     clickDate("2026-08-11");
     expect(page.data).toMatchObject({
       screenName: "home",
+      homeSection: "fortune",
       selectedDate: "2026-08-11",
-      access: "locked",
-      sheetOpen: true,
-      view: null,
-      homeTiers: [],
+      access: "free",
+      readable: true,
+      view: { date: "2026-08-11" },
     });
-    page.closeSheet();
+    clickDate("2030-01-01");
     expect(page.data).toMatchObject({
-      sheetOpen: false,
+      homeSection: "fortune",
+      selectedDate: "2030-01-01",
+      access: "unavailable",
       readable: false,
       heroColors: [],
       view: null,
     });
     clickDate("2026-08-09");
-    expect(page.data).toMatchObject({ access: "free", readable: true, sheetOpen: false });
+    expect(page.data).toMatchObject({ access: "free", readable: true, homeSection: "fortune" });
   });
 
-  it("横滑到锁定日打开说明；上午明天只保留免费开放提示", () => {
+  it("横滑到后天直接展示已有样例，不要求会员或中午开放", () => {
     open();
     clickDate("2026-08-10");
-    expect(page.data).toMatchObject({
-      access: "soon",
-      readable: false,
-      sheetOpen: false,
-      view: null,
-    });
+    expect(page.data).toMatchObject({ access: "free", readable: true });
     page.swipeStart({ touches: [{ clientX: 300, clientY: 200 }] });
     page.swipeEnd({ changedTouches: [{ clientX: 80, clientY: 205 }] });
     expect(page.data).toMatchObject({
       selectedDate: "2026-08-11",
-      access: "locked",
-      sheetOpen: true,
-      readable: false,
-      view: null,
-      heroColors: [],
-      homeTiers: [],
+      access: "free",
+      readable: true,
+      view: { date: "2026-08-11" },
     });
   });
 
@@ -593,9 +767,8 @@ describe("首页原生日期与设计预览", () => {
     expect(
       page.data.homeTiers.filter((tier) => tier.expanded).map((tier) => tier.tierCode),
     ).toEqual(["ci_ji"]);
-    page.toggleMember();
     clickDate("2026-08-11");
-    expect(page.data).toMatchObject({ readable: true, sheetOpen: false });
+    expect(page.data).toMatchObject({ readable: true });
     expect(page.data.homeTiers.some((tier) => tier.expanded)).toBe(false);
     page.switchScreen({ currentTarget: { dataset: { screen: "calendar" } } });
     expect(page.data.calendarCells.find((cell) => cell.active)?.date).toBe("2026-08-11");
@@ -627,7 +800,7 @@ describe("首页原生日期与设计预览", () => {
       path: "/pages/today/index",
       imageUrl: "/assets/share-brand-friend.png",
     });
-    clickDate("2026-08-12");
+    clickDate("2026-08-14");
     modal.mockClear();
     page.previewShare();
     expect(modal).not.toHaveBeenCalled();
@@ -639,7 +812,9 @@ describe("首页原生日期与设计预览", () => {
       downloadFile: (options: { url: string; success: (result: unknown) => void }) =>
         options.success({
           statusCode: 200,
-          tempFilePath: options.url.endsWith("friend") ? "tmp/b-friend.png" : "tmp/b-square.png",
+          tempFilePath: new URL(options.url).pathname.endsWith("/friend")
+            ? "tmp/b-friend.png"
+            : "tmp/b-square.png",
         }),
       getImageInfo: (options: { success: () => void }) => options.success(),
     });
@@ -655,9 +830,9 @@ describe("首页原生日期与设计预览", () => {
     expect(page.onShareAppMessage().imageUrl).toBe("/assets/share-brand-friend.png");
   });
 
-  it("正常构建忽略演示权益，七日条与月历点击后查询真实日期", async () => {
+  it("正常构建忽略设计预览参数，七日条与月历点击后查询真实日期", async () => {
     vi.stubGlobal("FIVE_MINIPROGRAM_DESIGN_PREVIEW", false);
-    open({ designPreview: "1", fortuneDate: "2026-08-07", member: "1" });
+    open({ designPreview: "1", fortuneDate: "2026-08-07" });
     expect(requests).toHaveLength(1);
     expect(page.data.designPreview).toBe(false);
     await deliver(dailyContentFixture());
@@ -671,10 +846,9 @@ describe("首页原生日期与设计预览", () => {
     expect(page.onShareAppMessage().path).toContain("expectedContentVersion=");
     expect(page.onShareAppMessage().path).not.toContain("designPreview");
     clickDate("2026-08-11");
-    page.openSheet();
-    expect(page.data).toMatchObject({ selectedDate: "2026-08-11", sheetOpen: false, view: null });
+    expect(page.data).toMatchObject({ selectedDate: "2026-08-11", view: null });
     expect(requests[0]?.url).toBe(
-      "https://api.five.test/api/v1/daily/2026-08-11?channelId=organic",
+      "https://api.five.test/api/v1/daily/2026-08-11?channelId=organic&audience=women",
     );
     await deliver(dailyContentFixture("2026-08-11", "chosen-date-version"));
     expect(page.data.view).toMatchObject({ date: "2026-08-11", version: "chosen-date-version" });
@@ -712,7 +886,7 @@ describe("首页原生日期与设计预览", () => {
     expect(page.data.view).toBeNull();
     expect(page.data.selectedDate).toBe("");
     const pending = requests.shift();
-    expect(pending?.url).toBe("https://api.five.test/api/v1/today");
+    expect(pending?.url).toBe("https://api.five.test/api/v1/today?audience=women");
     pending?.success({
       statusCode: 200,
       data: {
@@ -973,7 +1147,9 @@ describe("首页原生日期与设计预览", () => {
   it("当前内容跨月刷新后更新月份，浏览其他月份时不强制跳回", async () => {
     open({});
     const respond = async (date: string) => {
-      const index = requests.findIndex((pending) => pending.url.endsWith("/api/v1/today"));
+      const index = requests.findIndex(
+        (pending) => new URL(pending.url).pathname === "/api/v1/today",
+      );
       const request = index < 0 ? undefined : requests.splice(index, 1)[0];
       if (!request) throw Error("Missing today request");
       request.success({
@@ -1042,11 +1218,225 @@ describe("首页原生日期与设计预览", () => {
 });
 
 describe("频道导航与偏好保存", () => {
+  it("首页模板移除频道选择和偏好保存控件", () => {
+    const template = readFileSync(new URL("../pages/today/index.wxml", import.meta.url), "utf8");
+    expect(template).not.toMatch(/fh-audience|switchAudience|saveAudience|保存为我的偏好/u);
+  });
+
+  it("匿名首页只读取女装，且不保存账号偏好", async () => {
+    open({ fortuneDate: "2026-09-24" });
+    expect(requests[0]?.url).toContain("audience=women");
+    await deliver(channelContent("2026-09-24", "women"));
+    expect(page.data).toMatchObject({ status: "ready", view: { audience: "women" } });
+    expect(authLogin).not.toHaveBeenCalled();
+    expect(authRequest.mock.calls.some(([request]) => request.method === "PUT")).toBe(false);
+  });
+
+  it("普通首页从我的回流时重新读取账号频道", async () => {
+    const women = channelContent("2026-09-24", "women");
+    const men = channelContent("2026-09-24", "men");
+    let current = women;
+    await getWechatAuthSession().login();
+    authRequest.mockImplementation(async (request) => ({
+      status: 200,
+      data: request.path.includes("/me/recommendations/")
+        ? {
+            fortuneDate: current.fortuneDate,
+            contentVersion: current.versions.contentVersion,
+            preferences: { audience: current.audience, scenes: [] },
+            looks: current.looks,
+            availableCount: 3,
+            targetCount: 3,
+            status: "ready",
+            message: "",
+            excluded: [],
+          }
+        : authIdentity,
+    }));
+    open({ fortuneDate: "2026-09-24" });
+    await deliver(women);
+    expect(page.data.view?.audience).toBe("women");
+
+    page.openMine();
+    const mine = new URL(navigate.mock.lastCall![0].url, "https://local.test");
+    expect(mine.searchParams.has("audience")).toBe(false);
+    page.onHide();
+    current = men;
+    page.onShow();
+    await deliver(women);
+    expect(requests[0]?.url).toContain("audience=men");
+    await deliver(men);
+    expect(page.data.view?.audience).toBe("men");
+  });
+
+  it.each([
+    { selected: "2026-09-27", served: "2026-09-24", showTodayOutfits: true },
+    { selected: "2026-09-25", served: "2026-09-25", showTodayOutfits: false },
+  ])(
+    "男装缺图显示所选日期，是否返回今日：$showTodayOutfits",
+    async ({ selected, served, showTodayOutfits }) => {
+      const selectedWomen = channelContent(selected, "women");
+      const currentMen = channelContent(served, "men");
+      await getWechatAuthSession().login();
+      authRequest.mockImplementation(async ({ path }) => {
+        if (!path.includes("/me/recommendations/")) return { status: 200, data: authIdentity };
+        const available = path.endsWith(served) && selected !== served;
+        const content = available ? currentMen : selectedWomen;
+        return {
+          status: 200,
+          data: {
+            fortuneDate: content.fortuneDate,
+            contentVersion: content.versions.contentVersion,
+            preferences: { audience: "men", scenes: [] },
+            looks: available ? currentMen.looks : [],
+            availableCount: available ? currentMen.looks.length : 0,
+            targetCount: 3,
+            status: available ? "ready" : "insufficient",
+            message: "",
+            excluded: [],
+          },
+        };
+      });
+      open({ fortuneDate: selected });
+      await deliver(selectedWomen);
+      expect(requests[0]?.url).toContain("audience=men");
+      await deliver(channelContent(selected, "men"), 404);
+      const pending = calendarRequests.shift()!;
+      const range = new URL(pending.url).searchParams;
+      const summary = publicCalendarFixture(range.get("startDate")!, range.get("endDate")!);
+      summary.requestContext.civilDate = "2026-09-24";
+      summary.publicContentContext.servedFortuneDate = served;
+      pending.success({
+        statusCode: 200,
+        data: summary,
+        header: { "Cache-Control": "public, max-age=0, s-maxage=60, must-revalidate" },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(page.data).toMatchObject({
+        outfitAudienceLabel: "男装",
+        showTodayOutfits,
+        view: { date: selected, audience: "men", looks: [] },
+      });
+      if (showTodayOutfits) {
+        const template = readFileSync(
+          new URL("../pages/today/index.wxml", import.meta.url),
+          "utf8",
+        );
+        expect(template).toContain(
+          'wx:if="{{showTodayOutfits}}" class="fh-back-today" bindtap="goToday"',
+        );
+        page.goToday();
+        expect(new URL(requests[0]!.url).pathname).toBe("/api/v1/today");
+        await deliver(channelContent(served, "women"));
+        expect(requests[0]?.url).toContain("/api/v1/today?audience=men");
+        await deliver(currentMen);
+        expect(page.data).toMatchObject({
+          showTodayOutfits: false,
+          view: { date: served, audience: "men" },
+        });
+        expect(page.data.view?.looks).toHaveLength(3);
+      }
+    },
+  );
+
+  it("账号偏好暂不可读时，空态不使用默认女装名称", async () => {
+    await getWechatAuthSession().login();
+    authRequest.mockImplementation(async ({ path }) =>
+      path.includes("/me/recommendations/") ? { status: 503 } : { status: 200, data: authIdentity },
+    );
+    open({ fortuneDate: "2026-09-27" });
+    await deliver(channelContent("2026-09-27", "women"));
+    expect(page.data).toMatchObject({
+      outfitAudienceLabel: "",
+      view: { date: "2026-09-27", looks: [] },
+    });
+    expect(page.data.view?.notice).toContain("偏好暂时无法加载");
+  });
+
+  it.each([
+    { authenticated: false, target: "home" },
+    { authenticated: false, target: "calendar" },
+    { authenticated: true, target: "home" },
+    { authenticated: true, target: "calendar" },
+  ] as const)(
+    "男装分享经我的返回$target保留频道（已存女装偏好：$authenticated）",
+    async ({ authenticated, target }) => {
+      vi.stubGlobal("FIVE_MINIPROGRAM_DESIGN_PREVIEW", false);
+      const women = channelContent("2026-09-24", "women");
+      const savedPreference = { audience: "women", scenes: ["commute"] };
+      if (authenticated) {
+        await getWechatAuthSession().login();
+        authRequest.mockImplementation((request) =>
+          Promise.resolve({
+            status: 200,
+            data: request.path.includes("/me/recommendations/")
+              ? {
+                  fortuneDate: women.fortuneDate,
+                  contentVersion: women.versions.contentVersion,
+                  preferences: savedPreference,
+                  looks: women.looks,
+                  availableCount: 3,
+                  targetCount: 3,
+                  status: "ready",
+                  message: "",
+                  excluded: [],
+                }
+              : authIdentity,
+          }),
+        );
+      }
+      open({ fortuneDate: "2026-09-24", audience: "men" });
+      await deliver(channelContent("2026-09-24", "men"));
+      page.openMine();
+      const mine = new URL(navigate.mock.lastCall![0].url, "https://local.test");
+      expect(mine.searchParams.get("audience")).toBe("men");
+      expect(mine.searchParams.get("fortuneDate")).toBe("2026-09-24");
+      const originalHome = page;
+      originalHome.onHide();
+
+      let personal!: {
+        onLoad: (options: Record<string, string>) => void;
+        home: () => void;
+        calendar: () => void;
+      };
+      vi.stubGlobal("Page", (options: typeof personal) => {
+        personal = options;
+      });
+      registerPersonalPage();
+      personal.onLoad(Object.fromEntries(mine.searchParams));
+      personal[target]();
+      const returned = new URL(vi.mocked(wx.reLaunch).mock.lastCall![0]!.url, "https://local.test");
+      expect(returned.searchParams.get("audience")).toBe("men");
+      expect(returned.searchParams.get("section")).toBe(target === "calendar" ? "calendar" : null);
+      vi.stubGlobal("Page", (options: Harness) => {
+        page = options;
+        page.setData = (patch) => Object.assign(page.data, patch);
+      });
+      const recommendationCount = authRequest.mock.calls.filter(([request]) =>
+        request.path.includes("/me/recommendations/"),
+      ).length;
+      open(Object.fromEntries(returned.searchParams));
+      expect(requests[0]?.url).toContain("audience=men");
+      await deliver(channelContent("2026-09-24", "men"));
+      expect(page.data).toMatchObject({
+        audience: "men",
+        screenName: target,
+        view: { date: "2026-09-24", audience: "men" },
+      });
+      expect(savedPreference.audience).toBe("women");
+      expect(
+        authRequest.mock.calls.filter(([request]) => request.path.includes("/me/recommendations/")),
+      ).toHaveLength(recommendationCount);
+      expect(authRequest.mock.calls.some(([request]) => request.method === "PUT")).toBe(false);
+      if (!authenticated) expect(authLogin).not.toHaveBeenCalled();
+    },
+  );
+
   it("男装分享进入后，日期加载、预取、缓存回流与刷新保留频道", async () => {
     vi.stubGlobal("FIVE_MINIPROGRAM_DESIGN_PREVIEW", false);
     open({ fortuneDate: "2026-09-24", audience: "men" });
     await deliver(channelContent("2026-09-24", "men"));
-    expect(page.data).toMatchObject({ audience: "men", audienceExplicit: true });
+    expect(page.data).toMatchObject({ audience: "men" });
     const calendar = calendarRequests.shift()!;
     const range = new URL(calendar.url).searchParams;
     const summary = publicCalendarFixture(range.get("startDate")!, range.get("endDate")!);
@@ -1076,90 +1466,20 @@ describe("频道导航与偏好保存", () => {
     expect(authLogin).not.toHaveBeenCalled();
   });
 
-  it.each(["women", "men"] as const)(
-    "手动选择%s后回今天保留频道并拒绝旧日期的晚到响应",
-    async (audience) => {
-      vi.stubGlobal("FIVE_MINIPROGRAM_DESIGN_PREVIEW", false);
-      open({ fortuneDate: "2026-09-24" });
-      await deliver(dailyContentFixture("2026-09-24"));
-      page.switchAudience({ currentTarget: { dataset: { audience } } });
-      const old = requests.shift();
-      page.goToday();
-      expect(requests[0]?.url).toBe(`https://api.five.test/api/v1/today?audience=${audience}`);
-      await deliver(channelContent("2026-09-25", audience));
-      await deliver(channelContent("2026-09-24", audience), 200, old);
-      expect(page.data).toMatchObject({
-        status: "ready",
-        selectedDate: "2026-09-25",
-        audience,
-        view: { date: "2026-09-25", audience },
-      });
-      expect(authLogin).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(["GET", "PUT"] as const)(
-    "保存男装时%s延迟期间切换频道，仍保存并提示点击时的男装",
-    async (delayedMethod) => {
-      vi.stubGlobal("FIVE_MINIPROGRAM_DESIGN_PREVIEW", false);
-      await getWechatAuthSession().login();
-      const profile: components["schemas"]["UserProfileResponse"] = {
-        profile: {
-          id: "00000000-0000-4000-8000-000000000001",
-          nickname: "原称呼",
-          avatarDataUrl: null,
-          preferences: { audience: "women", scenes: ["commute"] },
-          status: "active",
-          revision: 3,
-          createdAt: "2026-09-11T04:00:00Z",
-          lastLoginAt: "2026-09-11T04:00:00Z",
-          deletionRequestedAt: null,
-        },
-        audienceOptions: ["all", "women", "men"].map((audience) => ({
-          audience: audience as components["schemas"]["UserAudience"],
-          enabled: true,
-          message: "",
-        })),
-      };
-      let resolveDelayed!: (value: { status: number; data: typeof profile }) => void;
-      const delayed = new Promise<{ status: number; data: typeof profile }>((resolve) => {
-        resolveDelayed = resolve;
-      });
-      authRequest.mockClear().mockImplementation((request) => {
-        if (request.path === "/api/v1/me/profile")
-          return request.method === delayedMethod
-            ? delayed
-            : Promise.resolve({ status: 200, data: profile });
-        return Promise.resolve({ status: 200, data: authIdentity });
-      });
-      open({ fortuneDate: "2026-09-24", audience: "men" });
-      await deliver(channelContent("2026-09-24", "men"));
-      page.saveAudience();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(page.data.audienceSaving).toBe(true);
-      page.switchAudience({ currentTarget: { dataset: { audience: "women" } } });
-      await deliver(channelContent("2026-09-24", "women"));
-      resolveDelayed({ status: 200, data: profile });
-      await vi.advanceTimersByTimeAsync(0);
-
-      expect(authRequest).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: "/api/v1/me/profile",
-          method: "PUT",
-          data: {
-            revision: 3,
-            nickname: "原称呼",
-            preferences: { audience: "men", scenes: ["commute"] },
-          },
-        }),
-      );
-      expect(page.data).toMatchObject({
-        audience: "women",
-        audienceSaving: false,
-        audienceMessage: "已保存“男装”偏好，之后会优先按这个频道排列。",
-      });
-    },
-  );
+  it("男装链接回到今天保留频道并拒绝旧日期的晚到响应", async () => {
+    open({ fortuneDate: "2026-09-24", audience: "men" });
+    const old = requests.shift();
+    page.goToday();
+    expect(requests[0]?.url).toBe("https://api.five.test/api/v1/today?audience=men");
+    await deliver(channelContent("2026-09-25", "men"));
+    await deliver(channelContent("2026-09-24", "men"), 200, old);
+    expect(page.data).toMatchObject({
+      status: "ready",
+      selectedDate: "2026-09-25",
+      view: { date: "2026-09-25", audience: "men" },
+    });
+    expect(authLogin).not.toHaveBeenCalled();
+  });
 });
 
 describe("首次使用与分享入口", () => {

@@ -16,7 +16,7 @@
         >{{phase === 'authenticated' ? (nickname || '微信用户') : (phase === 'restoring' || phase
         === 'authenticating') ? '正在连接…' : '微信登录'}}</view
       ><view class="mine-identity-note"
-        >{{phase === 'authenticated' ? '编辑资料与穿搭偏好 ›' : '登录后匹配个人能量五行穿搭配色'}}</view
+        >{{phase === 'authenticated' ? '编辑个人资料 ›' : '登录后保存穿搭偏好与收藏'}}</view
       ></view
     >
   </button>
@@ -89,7 +89,7 @@
   <view class="mine-tabbar"
     ><button bindtap="home"><view class="mine-tab-home"></view><text>首页</text></button
     ><button bindtap="calendar"><view class="mine-tab-calendar"></view><text>日历</text></button
-    ><button bindtap="healing"><view class="mine-tab-healing" aria-hidden="true"></view><text>疗愈</text></button
+    ><button wx:if="{{healingTabVisible}}" bindtap="healing"><view class="mine-tab-healing" aria-hidden="true"></view><text>疗愈</text></button
     ><button class="mine-tab-current" aria-current="page">
       <view class="mine-tab-person"></view><text>我的</text>
     </button></view

@@ -3,6 +3,314 @@ export const OUTFIT_LIBRARY_SCHEMA = {
   "$id": "https://five.invalid/outfit-library-contract",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "AdminContentVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contentVersion",
+        "fortuneDate",
+        "state",
+        "lifecycleRevision",
+        "activeContentVersion",
+        "snapshot",
+        "preflightChecks",
+        "masterReviewEvidence"
+      ],
+      "properties": {
+        "contentVersion": {
+          "$ref": "#/$defs/ContentVersion"
+        },
+        "fortuneDate": {
+          "$ref": "#/$defs/FortuneDate"
+        },
+        "state": {
+          "$ref": "#/$defs/ContentState"
+        },
+        "lifecycleRevision": {
+          "$ref": "#/$defs/LifecycleRevision"
+        },
+        "activeContentVersion": {
+          "$ref": "#/$defs/NullableContentVersion"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/DraftModules"
+        },
+        "preflightChecks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PreflightCheck"
+          }
+        },
+        "masterReviewEvidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MasterReviewEvidence"
+          }
+        }
+      }
+    },
+    "AdminDayConcurrency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activeContentVersion",
+        "lifecycleRevision",
+        "scheduleSlotRevision"
+      ],
+      "properties": {
+        "activeContentVersion": {
+          "$ref": "#/$defs/NullableContentVersion"
+        },
+        "lifecycleRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scheduleSlotRevision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "AdminDayDetail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requestContext",
+        "publicContentContext",
+        "nextOperationalBoundaryAt",
+        "summary",
+        "previewSource",
+        "preview",
+        "previewRequestContext",
+        "previewPublicContentContext",
+        "editableSelectionKeys",
+        "readonlySelectionKeys",
+        "concurrency"
+      ],
+      "properties": {
+        "requestContext": {
+          "$ref": "#/$defs/RequestContext"
+        },
+        "publicContentContext": {
+          "$ref": "#/$defs/PublicContentContext"
+        },
+        "nextOperationalBoundaryAt": {
+          "$ref": "#/$defs/ZonedDateTime",
+          "description": "下一次运营刷新边界，只能是下一公开内容日的 prepareBy 或 18:00 公开生效时刻，不表示 23:00 命理换日或普通时辰边界。"
+        },
+        "summary": {
+          "$ref": "#/$defs/AdminDaySummary"
+        },
+        "previewSource": {
+          "type": "string",
+          "enum": [
+            "published",
+            "scheduled",
+            "approved",
+            "draft",
+            "none"
+          ]
+        },
+        "preview": {
+          "description": "后台展示投影；图片 URL 必须使用需要后台会话的同源预览接口，不得把尚未公开的排期或草稿素材暴露为公共图片 URL。",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AdminPreviewDailyContent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "previewRequestContext": {
+          "$ref": "#/$defs/RequestContext"
+        },
+        "previewPublicContentContext": {
+          "$ref": "#/$defs/PublicContentContext",
+          "description": "服务端基于 previewRequestContext 解析的预览公开交付上下文，客户端不得自行计算 servedFortuneDate 或 advancedFromCivilDate。"
+        },
+        "editableSelectionKeys": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "readonlySelectionKeys": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "concurrency": {
+          "$ref": "#/$defs/AdminDayConcurrency"
+        }
+      }
+    },
+    "AdminDayRelation": {
+      "type": "string",
+      "enum": [
+        "current",
+        "next",
+        "future",
+        "past"
+      ]
+    },
+    "AdminDaySummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fortuneDate",
+        "relation",
+        "effectiveFrom",
+        "effectiveTo",
+        "prepareBy",
+        "dayElement",
+        "dayElementLabel",
+        "primaryColors",
+        "operationalStatus",
+        "requiredImages",
+        "optionalImageStatus",
+        "previewAvailable",
+        "issueCodes",
+        "lifecycleRevision",
+        "scheduleSlotRevision",
+        "updatedAt"
+      ],
+      "properties": {
+        "outfitProgress": {
+          "$ref": "#/$defs/AdminOutfitProgress"
+        },
+        "colorBasis": {
+          "$ref": "#/$defs/PublicColorBasis"
+        },
+        "pendingCorrection": {
+          "description": "同日期尚未生效的订正，独立于展示版本；缺省表示旧服务未提供该信息，null 表示当前无待处理订正。",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AdminPendingCorrection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fortuneDate": {
+          "$ref": "#/$defs/FortuneDate"
+        },
+        "relation": {
+          "$ref": "#/$defs/AdminDayRelation"
+        },
+        "effectiveFrom": {
+          "$ref": "#/$defs/ZonedDateTime"
+        },
+        "effectiveTo": {
+          "$ref": "#/$defs/ZonedDateTime"
+        },
+        "prepareBy": {
+          "$ref": "#/$defs/ZonedDateTime"
+        },
+        "dayElement": {
+          "description": "原始历法五行；展示版本的配色依据由 colorBasis 提供，不能用未生效订正替代。",
+          "$ref": "#/$defs/ElementCode"
+        },
+        "dayElementLabel": {
+          "type": "string",
+          "enum": [
+            "木",
+            "火",
+            "土",
+            "金",
+            "水"
+          ]
+        },
+        "primaryColors": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/ColorRef"
+          }
+        },
+        "operationalStatus": {
+          "$ref": "#/$defs/AdminOperationalStatus"
+        },
+        "requiredImages": {
+          "$ref": "#/$defs/RequiredImageReadiness"
+        },
+        "optionalImageStatus": {
+          "$ref": "#/$defs/OptionalImageStatus"
+        },
+        "previewAvailable": {
+          "type": "boolean"
+        },
+        "issueCodes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/AdminIssueCode"
+          }
+        },
+        "lifecycleRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scheduleSlotRevision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "updatedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ZonedDateTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "AdminDraftPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "由服务端从当前草稿快照生成的认证预览。draftId、draftRevision 必须与所在工作副本相同；\n上下文是目标日期的预览上下文，不是浏览器设备时间或当前公开访问的请求上下文。\ncontent 为 null 表示该快照尚不能形成完整预览；非空内容的日期必须与所在工作副本一致。\n仅用于后台展示，不参与发布授权。页面不得把它作为公开版本发送到分享或公开内容接口。\n",
+      "required": [
+        "draftId",
+        "draftRevision",
+        "content",
+        "requestContext",
+        "publicContentContext"
+      ],
+      "properties": {
+        "draftId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "draftRevision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "content": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AdminPreviewDailyContent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requestContext": {
+          "$ref": "#/$defs/RequestContext"
+        },
+        "publicContentContext": {
+          "$ref": "#/$defs/PublicContentContext"
+        }
+      }
+    },
     "AdminImageAsset": {
       "type": "object",
       "additionalProperties": false,
@@ -178,6 +486,36 @@ export const OUTFIT_LIBRARY_SCHEMA = {
       },
       "description": "`sourceType=ai_generated` 或 `generationMethod` 为 `codex`、`relay`、`external_tool` 时，\n`declaredModel`、`promptVersion`、`generatedAt` 与 `reproductionReference` 必须非空。\n`reviewStatus=approved` 时 `manualReview` 必须存在且六项检查全部为 `passed`；只有\n`fileUrl` 非空的已批准素材才可进入当前交付投影。\n"
     },
+    "AdminIssueCode": {
+      "type": "string",
+      "enum": [
+        "DAILY_OUTFIT_INCOMPLETE",
+        "CURRENT_CONTENT_UNAVAILABLE",
+        "NEXT_DAY_OVERDUE",
+        "REQUIRED_IMAGE_MISSING",
+        "REQUIRED_IMAGE_GENERATION_FAILED",
+        "CONTENT_GENERATION_FAILED",
+        "AUTO_PUBLICATION_FAILED",
+        "ACTIVE_VERSION_INCONSISTENT",
+        "REQUIRED_IMAGE_DEGRADED",
+        "SAFE_FALLBACK_EXHAUSTED"
+      ]
+    },
+    "AdminOperationalStatus": {
+      "type": "string",
+      "description": "运营读模型状态，不新增或替代内容生命周期状态。",
+      "enum": [
+        "published_healthy",
+        "published_degraded",
+        "scheduled_ready",
+        "preparing",
+        "overdue",
+        "generation_failed",
+        "publication_failed",
+        "missing",
+        "invariant_broken"
+      ]
+    },
     "AdminOutfitProgress": {
       "type": "object",
       "additionalProperties": false,
@@ -224,6 +562,231 @@ export const OUTFIT_LIBRARY_SCHEMA = {
           "items": {
             "$ref": "#/$defs/DailyImageSlot"
           }
+        }
+      }
+    },
+    "AdminPendingCorrection": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "已存在的未生效编辑记录，不创建草稿、不预留图片、不续订编辑占用；终态 applied/abandoned 不返回。",
+      "required": [
+        "correctionId",
+        "draftId",
+        "correctionRevision",
+        "draftRevision",
+        "status",
+        "canContinueEditing",
+        "updatedAt"
+      ],
+      "properties": {
+        "primaryColors": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/ColorRef"
+          },
+          "description": "编辑草稿自己的大吉色，与展示版本分开。"
+        },
+        "canContinueEditing": {
+          "type": "boolean",
+          "description": "订正为 open 且草稿尚未提交时可继续编辑；否则只能查看或处理生效状态。"
+        },
+        "correctionId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "draftId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "correctionRevision": {
+          "$ref": "#/$defs/DayCorrectionRevision"
+        },
+        "draftRevision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "status": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/DayCorrectionStatus"
+            },
+            {
+              "enum": [
+                "open",
+                "applying",
+                "submitted"
+              ]
+            }
+          ]
+        },
+        "colorBasis": {
+          "$ref": "#/$defs/PublicColorBasis"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/ZonedDateTime"
+        }
+      }
+    },
+    "AdminPreviewDailyContent": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "与每日公共内容共享业务字段，图片使用受保护的后台预览身份；不放宽公共图片URL契约。",
+      "required": [
+        "fortuneDate",
+        "effectiveFrom",
+        "effectiveTo",
+        "calendar",
+        "tiers",
+        "balanceSuggestion",
+        "outfitFormulas",
+        "looks",
+        "basis",
+        "share",
+        "versions"
+      ],
+      "properties": {
+        "publicDaily": {
+          "$ref": "#/$defs/DailyContent/properties/publicDaily"
+        },
+        "colorBasis": {
+          "$ref": "#/$defs/DailyContent/properties/colorBasis"
+        },
+        "fortuneDate": {
+          "$ref": "#/$defs/DailyContent/properties/fortuneDate"
+        },
+        "audience": {
+          "$ref": "#/$defs/DailyContent/properties/audience"
+        },
+        "effectiveFrom": {
+          "$ref": "#/$defs/DailyContent/properties/effectiveFrom"
+        },
+        "effectiveTo": {
+          "$ref": "#/$defs/DailyContent/properties/effectiveTo"
+        },
+        "calendar": {
+          "$ref": "#/$defs/DailyContent/properties/calendar"
+        },
+        "tiers": {
+          "$ref": "#/$defs/DailyContent/properties/tiers"
+        },
+        "balanceSuggestion": {
+          "$ref": "#/$defs/DailyContent/properties/balanceSuggestion"
+        },
+        "outfitFormulas": {
+          "$ref": "#/$defs/DailyContent/properties/outfitFormulas"
+        },
+        "looks": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/AdminPreviewLook"
+          }
+        },
+        "basis": {
+          "$ref": "#/$defs/DailyContent/properties/basis"
+        },
+        "share": {
+          "$ref": "#/$defs/DailyContent/properties/share"
+        },
+        "versions": {
+          "$ref": "#/$defs/DailyContent/properties/versions"
+        }
+      }
+    },
+    "AdminPreviewImageAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "认证后台投影的图片；同源预览路由保留会话保护，不能作为公共图片地址交付。",
+      "required": [
+        "assetId",
+        "url",
+        "width",
+        "height",
+        "mediaType",
+        "altText",
+        "aiGenerated",
+        "aiDisclosure"
+      ],
+      "properties": {
+        "assetId": {
+          "$ref": "#/$defs/PublicImageAsset/properties/assetId"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^/admin/api/v1/image-assets/[A-Za-z0-9._~%-]+/preview$"
+        },
+        "width": {
+          "$ref": "#/$defs/PublicImageAsset/properties/width"
+        },
+        "height": {
+          "$ref": "#/$defs/PublicImageAsset/properties/height"
+        },
+        "mediaType": {
+          "$ref": "#/$defs/PublicImageAsset/properties/mediaType"
+        },
+        "altText": {
+          "$ref": "#/$defs/PublicImageAsset/properties/altText"
+        },
+        "aiGenerated": {
+          "$ref": "#/$defs/PublicImageAsset/properties/aiGenerated"
+        },
+        "aiDisclosure": {
+          "$ref": "#/$defs/PublicImageAsset/properties/aiDisclosure"
+        }
+      }
+    },
+    "AdminPreviewLook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lookId",
+        "formulaId",
+        "requiredForPublish",
+        "sortOrder",
+        "title",
+        "scenario",
+        "audience",
+        "coverImage",
+        "detailImages",
+        "items",
+        "alternatives"
+      ],
+      "properties": {
+        "lookId": {
+          "$ref": "#/$defs/PublicLook/properties/lookId"
+        },
+        "formulaId": {
+          "$ref": "#/$defs/PublicLook/properties/formulaId"
+        },
+        "requiredForPublish": {
+          "$ref": "#/$defs/PublicLook/properties/requiredForPublish"
+        },
+        "sortOrder": {
+          "$ref": "#/$defs/PublicLook/properties/sortOrder"
+        },
+        "title": {
+          "$ref": "#/$defs/PublicLook/properties/title"
+        },
+        "scenario": {
+          "$ref": "#/$defs/PublicLook/properties/scenario"
+        },
+        "audience": {
+          "$ref": "#/$defs/PublicLook/properties/audience"
+        },
+        "coverImage": {
+          "$ref": "#/$defs/AdminPreviewImageAsset"
+        },
+        "detailImages": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/AdminPreviewImageAsset"
+          }
+        },
+        "items": {
+          "$ref": "#/$defs/PublicLook/properties/items"
+        },
+        "alternatives": {
+          "$ref": "#/$defs/PublicLook/properties/alternatives"
         }
       }
     },
@@ -501,6 +1064,21 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "failed"
       ]
     },
+    "ApplyDayCorrectionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": ".*\\S.*"
+        }
+      }
+    },
     "Audience": {
       "type": "object",
       "additionalProperties": false,
@@ -631,6 +1209,9 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "algorithmVersion"
       ],
       "properties": {
+        "publicDailyEditorial": {
+          "$ref": "#/$defs/PublicDailyEditorial"
+        },
         "publicDaily": {
           "$ref": "#/$defs/PublicDailySummary"
         },
@@ -767,6 +1348,19 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         }
       }
     },
+    "ContentState": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "in_review",
+        "changes_requested",
+        "approved",
+        "scheduled",
+        "published",
+        "superseded",
+        "withdrawn"
+      ]
+    },
     "ContentVersion": {
       "type": "string",
       "minLength": 1,
@@ -774,6 +1368,60 @@ export const OUTFIT_LIBRARY_SCHEMA = {
       "pattern": "^(?!\\s)(?!.*\\s$)[^\\u0000-\\u001F\\u007F]+$",
       "description": "不透明内容版本；禁止首尾空白及 C0/DEL 控制字符，调用方只能比较相等，不得解析。",
       "example": "fd-20260715-r3"
+    },
+    "ContentVersionSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contentVersion",
+        "calendarDataVersion",
+        "calendarRuleVersion",
+        "algorithmVersion",
+        "copyVersion",
+        "outfitVersion",
+        "assetManifestVersion",
+        "posterTemplateVersion"
+      ],
+      "properties": {
+        "contentVersion": {
+          "$ref": "#/$defs/ContentVersion"
+        },
+        "calendarDataVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "calendarRuleVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "algorithmVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "copyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "outfitVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "assetManifestVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "posterTemplateVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
     },
     "CopyAndFormulaModule": {
       "type": "object",
@@ -812,6 +1460,118 @@ export const OUTFIT_LIBRARY_SCHEMA = {
           "type": "string",
           "minLength": 1,
           "maxLength": 128
+        }
+      }
+    },
+    "CorrectPublicDailyActivitiesCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "field",
+        "values",
+        "reason"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "correct_public_daily_activities"
+        },
+        "field": {
+          "type": "string",
+          "enum": [
+            "almanac.yi",
+            "almanac.ji"
+          ]
+        },
+        "values": {
+          "$ref": "#/$defs/PublicAlmanacActivities"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "\\S"
+        }
+      }
+    },
+    "CorrectPublicDailyDirectionCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "field",
+        "value",
+        "reason"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "correct_public_daily_direction"
+        },
+        "field": {
+          "type": "string",
+          "enum": [
+            "almanac.xiDirection",
+            "almanac.caiDirection"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/PublicAlmanacDirection"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "\\S"
+        }
+      }
+    },
+    "CorrectPublicDailyNumbersCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "values",
+        "reason"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "correct_public_daily_numbers"
+        },
+        "values": {
+          "$ref": "#/$defs/PublicDailyNumberValues"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "\\S"
+        }
+      }
+    },
+    "CorrectPublicDailyZodiacsCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "names",
+        "reason"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "correct_public_daily_zodiacs"
+        },
+        "names": {
+          "$ref": "#/$defs/PublicDailyZodiacNames"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "\\S"
         }
       }
     },
@@ -854,6 +1614,90 @@ export const OUTFIT_LIBRARY_SCHEMA = {
           "minLength": 1,
           "maxLength": 2000,
           "pattern": ".*\\S.*"
+        }
+      }
+    },
+    "DailyContent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fortuneDate",
+        "effectiveFrom",
+        "effectiveTo",
+        "calendar",
+        "tiers",
+        "balanceSuggestion",
+        "outfitFormulas",
+        "looks",
+        "basis",
+        "share",
+        "versions"
+      ],
+      "properties": {
+        "publicDaily": {
+          "description": "公共日运模块；旧快照或数据不完整时显式为 null，客户端不得用原型值补齐。",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/PublicDailySummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "colorBasis": {
+          "$ref": "#/$defs/PublicColorBasis"
+        },
+        "fortuneDate": {
+          "$ref": "#/$defs/FortuneDate"
+        },
+        "audience": {
+          "$ref": "#/$defs/UserAudience"
+        },
+        "effectiveFrom": {
+          "$ref": "#/$defs/ZonedDateTime"
+        },
+        "effectiveTo": {
+          "$ref": "#/$defs/ZonedDateTime"
+        },
+        "calendar": {
+          "$ref": "#/$defs/CalendarInfo"
+        },
+        "tiers": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/Tier"
+          }
+        },
+        "balanceSuggestion": {
+          "$ref": "#/$defs/BalanceSuggestion"
+        },
+        "outfitFormulas": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/OutfitFormula"
+          }
+        },
+        "looks": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 3,
+          "description": "频道投影可为空或包含1至3套；完整频道目标仍为三套，旧兼容投影沿用原槽位语义。",
+          "items": {
+            "$ref": "#/$defs/PublicLook"
+          }
+        },
+        "basis": {
+          "$ref": "#/$defs/Basis"
+        },
+        "share": {
+          "$ref": "#/$defs/ShareContent"
+        },
+        "versions": {
+          "$ref": "#/$defs/ContentVersionSet"
         }
       }
     },
@@ -963,6 +1807,26 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "awaiting_review",
         "failed"
       ]
+    },
+    "DailyContentResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requestedFortuneDate",
+        "content",
+        "resolution"
+      ],
+      "properties": {
+        "requestedFortuneDate": {
+          "$ref": "#/$defs/FortuneDate"
+        },
+        "content": {
+          "$ref": "#/$defs/DailyContent"
+        },
+        "resolution": {
+          "$ref": "#/$defs/VersionResolution"
+        }
+      }
     },
     "DailyImageSlot": {
       "type": "string",
@@ -1348,9 +2212,189 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "manual"
       ]
     },
+    "DayCorrectionApplyMode": {
+      "type": "string",
+      "enum": [
+        "immediate",
+        "scheduled"
+      ]
+    },
+    "DayCorrectionApplyResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "correctionId",
+        "correctionRevision",
+        "draftRevision",
+        "mode",
+        "action"
+      ],
+      "properties": {
+        "correctionId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "correctionRevision": {
+          "$ref": "#/$defs/DayCorrectionRevision"
+        },
+        "draftRevision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "mode": {
+          "$ref": "#/$defs/DayCorrectionApplyMode"
+        },
+        "action": {
+          "$ref": "#/$defs/LifecycleActionResult"
+        }
+      }
+    },
+    "DayCorrectionCommand": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SetPublicDailyTextCommand"
+        },
+        {
+          "$ref": "#/$defs/CorrectPublicDailyNumbersCommand"
+        },
+        {
+          "$ref": "#/$defs/CorrectPublicDailyZodiacsCommand"
+        },
+        {
+          "$ref": "#/$defs/CorrectPublicDailyDirectionCommand"
+        },
+        {
+          "$ref": "#/$defs/CorrectPublicDailyActivitiesCommand"
+        },
+        {
+          "$ref": "#/$defs/RestorePublicDailyFieldCommand"
+        },
+        {
+          "$ref": "#/$defs/RegeneratePublicDailyCommand"
+        },
+        {
+          "$ref": "#/$defs/SetTierExplanationCommand"
+        },
+        {
+          "$ref": "#/$defs/SetOutfitFormulaDisclaimerCommand"
+        },
+        {
+          "$ref": "#/$defs/SetOutfitFormulaTitleCommand"
+        },
+        {
+          "$ref": "#/$defs/SetBasisDisclaimerCommand"
+        },
+        {
+          "$ref": "#/$defs/SetBalanceSuggestionDescriptionCommand"
+        },
+        {
+          "$ref": "#/$defs/SetShareCopyCommand"
+        },
+        {
+          "$ref": "#/$defs/ReplaceImageCoverCommand"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "kind",
+        "mapping": {
+          "set_public_daily_text": "#/components/schemas/SetPublicDailyTextCommand",
+          "correct_public_daily_numbers": "#/components/schemas/CorrectPublicDailyNumbersCommand",
+          "correct_public_daily_zodiacs": "#/components/schemas/CorrectPublicDailyZodiacsCommand",
+          "correct_public_daily_direction": "#/components/schemas/CorrectPublicDailyDirectionCommand",
+          "correct_public_daily_activities": "#/components/schemas/CorrectPublicDailyActivitiesCommand",
+          "restore_public_daily_field": "#/components/schemas/RestorePublicDailyFieldCommand",
+          "regenerate_public_daily": "#/components/schemas/RegeneratePublicDailyCommand",
+          "set_tier_explanation": "#/components/schemas/SetTierExplanationCommand",
+          "set_outfit_formula_disclaimer": "#/components/schemas/SetOutfitFormulaDisclaimerCommand",
+          "set_outfit_formula_title": "#/components/schemas/SetOutfitFormulaTitleCommand",
+          "set_basis_disclaimer": "#/components/schemas/SetBasisDisclaimerCommand",
+          "set_balance_suggestion_description": "#/components/schemas/SetBalanceSuggestionDescriptionCommand",
+          "set_share_copy": "#/components/schemas/SetShareCopyCommand",
+          "replace_image_cover": "#/components/schemas/ReplaceImageCoverCommand"
+        }
+      }
+    },
     "DayCorrectionRevision": {
       "type": "integer",
       "minimum": 1
+    },
+    "DayCorrectionStatus": {
+      "type": "string",
+      "enum": [
+        "open",
+        "applying",
+        "submitted",
+        "applied",
+        "abandoned"
+      ]
+    },
+    "DayCorrectionWorkingCopy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "correctionId",
+        "fortuneDate",
+        "draftId",
+        "correctionRevision",
+        "draftRevision",
+        "status",
+        "applyMode",
+        "sourceContentVersion",
+        "baselineActiveContentVersion",
+        "submittedContentVersion",
+        "createdAt",
+        "updatedAt",
+        "modules"
+      ],
+      "properties": {
+        "correctionId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "fortuneDate": {
+          "$ref": "#/$defs/FortuneDate"
+        },
+        "draftId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "correctionRevision": {
+          "$ref": "#/$defs/DayCorrectionRevision"
+        },
+        "draftRevision": {
+          "$ref": "#/$defs/DraftRevision"
+        },
+        "status": {
+          "$ref": "#/$defs/DayCorrectionStatus"
+        },
+        "applyMode": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/DayCorrectionApplyMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sourceContentVersion": {
+          "$ref": "#/$defs/NullableContentVersion"
+        },
+        "baselineActiveContentVersion": {
+          "$ref": "#/$defs/NullableContentVersion"
+        },
+        "submittedContentVersion": {
+          "$ref": "#/$defs/NullableContentVersion"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/ZonedDateTime"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/ZonedDateTime"
+        },
+        "modules": {
+          "$ref": "#/$defs/DraftModules"
+        },
+        "preview": {
+          "$ref": "#/$defs/AdminDraftPreview"
+        }
+      }
     },
     "DayOutfitSelection": {
       "type": "object",
@@ -1586,6 +2630,30 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "metal",
         "water"
       ]
+    },
+    "EvidenceReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "reference"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "attachment",
+            "message_link",
+            "document",
+            "note"
+          ]
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
     },
     "FortuneDate": {
       "type": "string",
@@ -1957,6 +3025,50 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         }
       ]
     },
+    "LifecycleActionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fortuneDate",
+        "contentVersion",
+        "state",
+        "lifecycleRevision",
+        "activeContentVersion",
+        "transitions",
+        "auditEventId"
+      ],
+      "properties": {
+        "fortuneDate": {
+          "$ref": "#/$defs/FortuneDate"
+        },
+        "contentVersion": {
+          "$ref": "#/$defs/ContentVersion"
+        },
+        "state": {
+          "$ref": "#/$defs/ContentState"
+        },
+        "lifecycleRevision": {
+          "$ref": "#/$defs/LifecycleRevision"
+        },
+        "activeContentVersion": {
+          "$ref": "#/$defs/NullableContentVersion"
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/StateTransition"
+          }
+        },
+        "auditEventId": {
+          "$ref": "#/$defs/OpaqueId"
+        }
+      }
+    },
+    "LifecycleRevision": {
+      "type": "integer",
+      "minimum": 1
+    },
     "LookAlternative": {
       "type": "object",
       "additionalProperties": false,
@@ -2121,11 +3233,77 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         }
       }
     },
+    "MasterReviewEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidenceId",
+        "reviewerDisplayName",
+        "reviewedAt",
+        "conclusion",
+        "notes",
+        "references"
+      ],
+      "properties": {
+        "evidenceId": {
+          "$ref": "#/$defs/OpaqueId"
+        },
+        "reviewerDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "reviewedAt": {
+          "$ref": "#/$defs/ZonedDateTime"
+        },
+        "conclusion": {
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "changes_requested"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "references": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          }
+        }
+      }
+    },
+    "NullableContentVersion": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ContentVersion"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "OpaqueId": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
       "description": "不透明标识；调用方不得解析。"
+    },
+    "OpenDayCorrectionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fortuneDate"
+      ],
+      "properties": {
+        "fortuneDate": {
+          "$ref": "#/$defs/FortuneDate"
+        }
+      }
     },
     "OptionalImageSlotProduction": {
       "type": "object",
@@ -2191,6 +3369,17 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         }
       }
     },
+    "OptionalImageStatus": {
+      "type": "string",
+      "enum": [
+        "not_requested",
+        "pending",
+        "ready",
+        "failed",
+        "omitted"
+      ],
+      "description": "第三套状态不阻止已有安全内容展示，但未齐三套进入运营待办。"
+    },
     "OutfitColorRole": {
       "type": "string",
       "enum": [
@@ -2249,6 +3438,10 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "savedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "audience": {
+          "$ref": "#/$defs/UserAudience",
+          "description": "由当前同日同版本的安全公开投影唯一定位该收藏后返回的查看频道，不根据用户偏好猜测，不写入收藏记录。仅在预览可安全交付且能确定频道时返回；旧响应可以省略。小程序重开详情及后续分享须保留此值。无法唯一定位、版本替换或内容不可用时不返回频道，preview为null。"
         },
         "preview": {
           "anyOf": [
@@ -3683,6 +4876,78 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         }
       }
     },
+    "PreflightCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "status",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "calendar_algorithm",
+            "calendar_golden_data",
+            "master_review_evidence",
+            "copy_and_formula",
+            "required_images",
+            "visual_and_rights",
+            "ai_label",
+            "poster_consistency",
+            "reference_integrity"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "passed",
+            "failed"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 300
+        }
+      }
+    },
+    "PrepareOutfitChannelsRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audiences",
+        "reason"
+      ],
+      "properties": {
+        "audiences": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/ProductionChannelAudience"
+          },
+          "const": [
+            {
+              "code": "adult_women",
+              "label": "成年女性"
+            },
+            {
+              "code": "adult_men",
+              "label": "成年男性"
+            }
+          ],
+          "description": "显式且固定顺序选择两个频道；不接受少选、多选、重复、其他人群或重命名。"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": ".*\\S.*"
+        }
+      }
+    },
     "ProductionChannelAudience": {
       "description": "管理员明确选择的女装或男装生产频道；不根据账号资料推断。",
       "allOf": [
@@ -3705,6 +4970,41 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "adult_women",
         "adult_men"
       ]
+    },
+    "PublicAlmanacActivities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "uniqueItems": true,
+      "description": "lunar-javascript 1.7.7 的完整原始术语列表，不截断；没有条目时保留唯一一项“无”。",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 16,
+        "pattern": "\\S"
+      },
+      "if": {
+        "contains": {
+          "const": "无"
+        }
+      },
+      "then": {
+        "maxItems": 1
+      }
+    },
+    "PublicAlmanacDirection": {
+      "type": "string",
+      "enum": [
+        "正北",
+        "东北",
+        "正东",
+        "东南",
+        "正南",
+        "西南",
+        "正西",
+        "西北"
+      ],
+      "description": "按所选日期日干查得的传统方位，不是设备定位或指南针读数。"
     },
     "PublicColorBasis": {
       "type": "object",
@@ -3734,6 +5034,643 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         }
       }
     },
+    "PublicContentContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "servedFortuneDate",
+        "switchBoundary",
+        "advancedFromCivilDate"
+      ],
+      "description": "匿名用户和普通后台当前实际使用的公开内容日期。它只决定内容选择，\n不改变 23:00 命理日、时辰或日历算法。\n",
+      "properties": {
+        "servedFortuneDate": {
+          "$ref": "#/$defs/FortuneDate"
+        },
+        "switchBoundary": {
+          "type": "string",
+          "const": "18:00"
+        },
+        "advancedFromCivilDate": {
+          "type": "boolean"
+        }
+      }
+    },
+    "PublicDailyAlmanac": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithmVersion",
+        "xiDirection",
+        "caiDirection",
+        "yi",
+        "ji"
+      ],
+      "description": "所选日期的公共黄历参考；固定 lunar-javascript 1.7.7、sect=1（节交接当天起算月），与人工配色、个人生辰和请求时辰无关。",
+      "properties": {
+        "algorithmVersion": {
+          "type": "string",
+          "const": "daily-almanac-lunar177-sect1-v1"
+        },
+        "xiDirection": {
+          "$ref": "#/$defs/PublicAlmanacDirection"
+        },
+        "caiDirection": {
+          "$ref": "#/$defs/PublicAlmanacDirection"
+        },
+        "yi": {
+          "$ref": "#/$defs/PublicAlmanacActivities"
+        },
+        "ji": {
+          "$ref": "#/$defs/PublicAlmanacActivities"
+        }
+      },
+      "example": {
+        "algorithmVersion": "daily-almanac-lunar177-sect1-v1",
+        "xiDirection": "东南",
+        "caiDirection": "正北",
+        "yi": [
+          "嫁娶",
+          "开光",
+          "出行",
+          "解除",
+          "出火",
+          "拆卸",
+          "修造",
+          "进人口",
+          "动土",
+          "入宅",
+          "移徙",
+          "栽种",
+          "纳畜",
+          "掘井",
+          "安葬",
+          "除服",
+          "成服"
+        ],
+        "ji": [
+          "置产",
+          "安床"
+        ]
+      }
+    },
+    "PublicDailyEditableField": {
+      "type": "string",
+      "enum": [
+        "fortune.title",
+        "fortune.summary",
+        "fortune.action",
+        "zodiacReadings.rat.headline",
+        "zodiacReadings.rat.summary",
+        "zodiacReadings.rat.action",
+        "zodiacReadings.rat.reminder",
+        "zodiacReadings.ox.headline",
+        "zodiacReadings.ox.summary",
+        "zodiacReadings.ox.action",
+        "zodiacReadings.ox.reminder",
+        "zodiacReadings.tiger.headline",
+        "zodiacReadings.tiger.summary",
+        "zodiacReadings.tiger.action",
+        "zodiacReadings.tiger.reminder",
+        "zodiacReadings.rabbit.headline",
+        "zodiacReadings.rabbit.summary",
+        "zodiacReadings.rabbit.action",
+        "zodiacReadings.rabbit.reminder",
+        "zodiacReadings.dragon.headline",
+        "zodiacReadings.dragon.summary",
+        "zodiacReadings.dragon.action",
+        "zodiacReadings.dragon.reminder",
+        "zodiacReadings.snake.headline",
+        "zodiacReadings.snake.summary",
+        "zodiacReadings.snake.action",
+        "zodiacReadings.snake.reminder",
+        "zodiacReadings.horse.headline",
+        "zodiacReadings.horse.summary",
+        "zodiacReadings.horse.action",
+        "zodiacReadings.horse.reminder",
+        "zodiacReadings.goat.headline",
+        "zodiacReadings.goat.summary",
+        "zodiacReadings.goat.action",
+        "zodiacReadings.goat.reminder",
+        "zodiacReadings.monkey.headline",
+        "zodiacReadings.monkey.summary",
+        "zodiacReadings.monkey.action",
+        "zodiacReadings.monkey.reminder",
+        "zodiacReadings.rooster.headline",
+        "zodiacReadings.rooster.summary",
+        "zodiacReadings.rooster.action",
+        "zodiacReadings.rooster.reminder",
+        "zodiacReadings.dog.headline",
+        "zodiacReadings.dog.summary",
+        "zodiacReadings.dog.action",
+        "zodiacReadings.dog.reminder",
+        "zodiacReadings.pig.headline",
+        "zodiacReadings.pig.summary",
+        "zodiacReadings.pig.action",
+        "zodiacReadings.pig.reminder",
+        "numbers.values",
+        "zodiacs.items",
+        "almanac.xiDirection",
+        "almanac.caiDirection",
+        "almanac.yi",
+        "almanac.ji"
+      ]
+    },
+    "PublicDailyEditCommand": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SetPublicDailyTextCommand"
+        },
+        {
+          "$ref": "#/$defs/CorrectPublicDailyNumbersCommand"
+        },
+        {
+          "$ref": "#/$defs/CorrectPublicDailyZodiacsCommand"
+        },
+        {
+          "$ref": "#/$defs/CorrectPublicDailyDirectionCommand"
+        },
+        {
+          "$ref": "#/$defs/CorrectPublicDailyActivitiesCommand"
+        },
+        {
+          "$ref": "#/$defs/RestorePublicDailyFieldCommand"
+        },
+        {
+          "$ref": "#/$defs/RegeneratePublicDailyCommand"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "kind",
+        "mapping": {
+          "set_public_daily_text": "#/components/schemas/SetPublicDailyTextCommand",
+          "correct_public_daily_numbers": "#/components/schemas/CorrectPublicDailyNumbersCommand",
+          "correct_public_daily_zodiacs": "#/components/schemas/CorrectPublicDailyZodiacsCommand",
+          "correct_public_daily_direction": "#/components/schemas/CorrectPublicDailyDirectionCommand",
+          "correct_public_daily_activities": "#/components/schemas/CorrectPublicDailyActivitiesCommand",
+          "restore_public_daily_field": "#/components/schemas/RestorePublicDailyFieldCommand",
+          "regenerate_public_daily": "#/components/schemas/RegeneratePublicDailyCommand"
+        }
+      }
+    },
+    "PublicDailyEditorial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fortuneDate",
+        "automatic",
+        "overrides"
+      ],
+      "description": "后台专用的自动基线及按字段人工覆盖；保存在同日内容版本中，不返回公开响应。重新生成更新automatic并保留overrides，逐项恢复只移除指定覆盖。",
+      "properties": {
+        "fortuneDate": {
+          "$ref": "#/$defs/FortuneDate"
+        },
+        "automatic": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/PublicDailySummary"
+            },
+            {
+              "required": [
+                "zodiacReadings",
+                "almanac"
+              ]
+            }
+          ]
+        },
+        "overrides": {
+          "type": "array",
+          "maxItems": 57,
+          "items": {
+            "$ref": "#/$defs/PublicDailyFieldOverride"
+          },
+          "description": "field不可重复；operator记录真实操作者与时间，计算项原因必填；legacy_snapshot仅保留历史差异，actorId/changedAt/reason均为null。"
+        }
+      }
+    },
+    "PublicDailyFieldOverride": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "value",
+        "reason",
+        "actorId",
+        "changedAt"
+      ],
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/PublicDailyEditableField"
+        },
+        "value": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 49
+              }
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 40,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16,
+                "pattern": "\\S"
+              }
+            }
+          ]
+        },
+        "reason": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "actorId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/OpaqueId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ZonedDateTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "operator",
+            "legacy_snapshot"
+          ],
+          "description": "缺省operator为本次管理操作；legacy_snapshot为迁移时保留的历史差异，原作者与原修改时间未记录，不能推定为人工修订。"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "fortune.title",
+                  "zodiacReadings.rat.headline",
+                  "zodiacReadings.ox.headline",
+                  "zodiacReadings.tiger.headline",
+                  "zodiacReadings.rabbit.headline",
+                  "zodiacReadings.dragon.headline",
+                  "zodiacReadings.snake.headline",
+                  "zodiacReadings.horse.headline",
+                  "zodiacReadings.goat.headline",
+                  "zodiacReadings.monkey.headline",
+                  "zodiacReadings.rooster.headline",
+                  "zodiacReadings.dog.headline",
+                  "zodiacReadings.pig.headline"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "\\S"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "zodiacReadings.rat.action",
+                  "zodiacReadings.rat.reminder",
+                  "zodiacReadings.ox.action",
+                  "zodiacReadings.ox.reminder",
+                  "zodiacReadings.tiger.action",
+                  "zodiacReadings.tiger.reminder",
+                  "zodiacReadings.rabbit.action",
+                  "zodiacReadings.rabbit.reminder",
+                  "zodiacReadings.dragon.action",
+                  "zodiacReadings.dragon.reminder",
+                  "zodiacReadings.snake.action",
+                  "zodiacReadings.snake.reminder",
+                  "zodiacReadings.horse.action",
+                  "zodiacReadings.horse.reminder",
+                  "zodiacReadings.goat.action",
+                  "zodiacReadings.goat.reminder",
+                  "zodiacReadings.monkey.action",
+                  "zodiacReadings.monkey.reminder",
+                  "zodiacReadings.rooster.action",
+                  "zodiacReadings.rooster.reminder",
+                  "zodiacReadings.dog.action",
+                  "zodiacReadings.dog.reminder",
+                  "zodiacReadings.pig.action",
+                  "zodiacReadings.pig.reminder"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "\\S"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "fortune.summary",
+                  "fortune.action"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "\\S"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "zodiacReadings.rat.summary",
+                  "zodiacReadings.ox.summary",
+                  "zodiacReadings.tiger.summary",
+                  "zodiacReadings.rabbit.summary",
+                  "zodiacReadings.dragon.summary",
+                  "zodiacReadings.snake.summary",
+                  "zodiacReadings.horse.summary",
+                  "zodiacReadings.goat.summary",
+                  "zodiacReadings.monkey.summary",
+                  "zodiacReadings.rooster.summary",
+                  "zodiacReadings.dog.summary",
+                  "zodiacReadings.pig.summary"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240,
+                "pattern": "\\S"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "const": "numbers.values"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 49
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "const": "zodiacs.items"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/PublicDailyZodiacName"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "almanac.xiDirection",
+                  "almanac.caiDirection"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/PublicAlmanacDirection"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "almanac.yi",
+                  "almanac.ji"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/PublicAlmanacActivities"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "origin"
+            ],
+            "properties": {
+              "origin": {
+                "const": "legacy_snapshot"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actorId": {
+                "type": "null"
+              },
+              "changedAt": {
+                "type": "null"
+              },
+              "reason": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "actorId": {
+                "$ref": "#/$defs/OpaqueId"
+              },
+              "changedAt": {
+                "$ref": "#/$defs/ZonedDateTime"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "field": {
+                      "enum": [
+                        "fortune.title",
+                        "fortune.summary",
+                        "fortune.action",
+                        "zodiacReadings.rat.headline",
+                        "zodiacReadings.rat.summary",
+                        "zodiacReadings.rat.action",
+                        "zodiacReadings.rat.reminder",
+                        "zodiacReadings.ox.headline",
+                        "zodiacReadings.ox.summary",
+                        "zodiacReadings.ox.action",
+                        "zodiacReadings.ox.reminder",
+                        "zodiacReadings.tiger.headline",
+                        "zodiacReadings.tiger.summary",
+                        "zodiacReadings.tiger.action",
+                        "zodiacReadings.tiger.reminder",
+                        "zodiacReadings.rabbit.headline",
+                        "zodiacReadings.rabbit.summary",
+                        "zodiacReadings.rabbit.action",
+                        "zodiacReadings.rabbit.reminder",
+                        "zodiacReadings.dragon.headline",
+                        "zodiacReadings.dragon.summary",
+                        "zodiacReadings.dragon.action",
+                        "zodiacReadings.dragon.reminder",
+                        "zodiacReadings.snake.headline",
+                        "zodiacReadings.snake.summary",
+                        "zodiacReadings.snake.action",
+                        "zodiacReadings.snake.reminder",
+                        "zodiacReadings.horse.headline",
+                        "zodiacReadings.horse.summary",
+                        "zodiacReadings.horse.action",
+                        "zodiacReadings.horse.reminder",
+                        "zodiacReadings.goat.headline",
+                        "zodiacReadings.goat.summary",
+                        "zodiacReadings.goat.action",
+                        "zodiacReadings.goat.reminder",
+                        "zodiacReadings.monkey.headline",
+                        "zodiacReadings.monkey.summary",
+                        "zodiacReadings.monkey.action",
+                        "zodiacReadings.monkey.reminder",
+                        "zodiacReadings.rooster.headline",
+                        "zodiacReadings.rooster.summary",
+                        "zodiacReadings.rooster.action",
+                        "zodiacReadings.rooster.reminder",
+                        "zodiacReadings.dog.headline",
+                        "zodiacReadings.dog.summary",
+                        "zodiacReadings.dog.action",
+                        "zodiacReadings.dog.reminder",
+                        "zodiacReadings.pig.headline",
+                        "zodiacReadings.pig.summary",
+                        "zodiacReadings.pig.action",
+                        "zodiacReadings.pig.reminder"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "reason": {
+                      "type": "null"
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "pattern": "\\S"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
     "PublicDailyFortune": {
       "type": "object",
       "additionalProperties": false,
@@ -3748,27 +5685,45 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "title": {
           "type": "string",
           "minLength": 1,
+          "pattern": "\\S",
           "maxLength": 32
         },
         "summary": {
           "type": "string",
           "minLength": 1,
+          "pattern": "\\S",
           "maxLength": 160
         },
         "action": {
           "type": "string",
           "minLength": 1,
+          "pattern": "\\S",
           "maxLength": 160
         },
         "disclaimer": {
           "type": "string",
           "minLength": 1,
+          "pattern": "\\S",
           "maxLength": 160
         },
         "algorithmVersion": {
           "type": "string",
-          "const": "public-daily-fortune-v1"
+          "enum": [
+            "public-daily-fortune-v1",
+            "public-daily-fortune-v2"
+          ]
         }
+      }
+    },
+    "PublicDailyNumberValues": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 49
       }
     },
     "PublicDailySummary": {
@@ -3779,6 +5734,69 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "numbers",
         "zodiacs"
       ],
+      "description": "V1历史快照允许缺少生肖解读或黄历；V2总览必须配套V2完整十二生肖和黄历，禁止跨版本混用，不在读取时重算。",
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "required": [
+              "fortune"
+            ],
+            "properties": {
+              "fortune": {
+                "type": "object",
+                "required": [
+                  "algorithmVersion"
+                ],
+                "properties": {
+                  "algorithmVersion": {
+                    "const": "public-daily-fortune-v2"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "required": [
+              "zodiacReadings",
+              "almanac"
+            ],
+            "properties": {
+              "zodiacReadings": {
+                "type": "object",
+                "required": [
+                  "algorithmVersion"
+                ],
+                "properties": {
+                  "algorithmVersion": {
+                    "const": "daily-zodiac-reading-v2"
+                  }
+                }
+              },
+              "almanac": {
+                "$ref": "#/$defs/PublicDailyAlmanac"
+              }
+            }
+          },
+          "else": {
+            "type": "object",
+            "properties": {
+              "zodiacReadings": {
+                "type": "object",
+                "required": [
+                  "algorithmVersion"
+                ],
+                "properties": {
+                  "algorithmVersion": {
+                    "const": "daily-zodiac-reading-v1"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
       "properties": {
         "fortune": {
           "$ref": "#/$defs/PublicDailyFortune"
@@ -3788,7 +5806,97 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         },
         "zodiacs": {
           "$ref": "#/$defs/PublicLuckyZodiacs"
+        },
+        "zodiacReadings": {
+          "description": "新生成内容包含十二生肖解读；旧内容快照可缺失，调用方应展示未准备状态，不在客户端补算。",
+          "$ref": "#/$defs/PublicZodiacReadings"
+        },
+        "almanac": {
+          "description": "新生成内容包含喜神方位、财神方位与完整日宜忌；旧快照可缺失，不在读取投影或客户端补算。",
+          "$ref": "#/$defs/PublicDailyAlmanac"
         }
+      }
+    },
+    "PublicDailyTextField": {
+      "type": "string",
+      "enum": [
+        "fortune.title",
+        "fortune.summary",
+        "fortune.action",
+        "zodiacReadings.rat.headline",
+        "zodiacReadings.rat.summary",
+        "zodiacReadings.rat.action",
+        "zodiacReadings.rat.reminder",
+        "zodiacReadings.ox.headline",
+        "zodiacReadings.ox.summary",
+        "zodiacReadings.ox.action",
+        "zodiacReadings.ox.reminder",
+        "zodiacReadings.tiger.headline",
+        "zodiacReadings.tiger.summary",
+        "zodiacReadings.tiger.action",
+        "zodiacReadings.tiger.reminder",
+        "zodiacReadings.rabbit.headline",
+        "zodiacReadings.rabbit.summary",
+        "zodiacReadings.rabbit.action",
+        "zodiacReadings.rabbit.reminder",
+        "zodiacReadings.dragon.headline",
+        "zodiacReadings.dragon.summary",
+        "zodiacReadings.dragon.action",
+        "zodiacReadings.dragon.reminder",
+        "zodiacReadings.snake.headline",
+        "zodiacReadings.snake.summary",
+        "zodiacReadings.snake.action",
+        "zodiacReadings.snake.reminder",
+        "zodiacReadings.horse.headline",
+        "zodiacReadings.horse.summary",
+        "zodiacReadings.horse.action",
+        "zodiacReadings.horse.reminder",
+        "zodiacReadings.goat.headline",
+        "zodiacReadings.goat.summary",
+        "zodiacReadings.goat.action",
+        "zodiacReadings.goat.reminder",
+        "zodiacReadings.monkey.headline",
+        "zodiacReadings.monkey.summary",
+        "zodiacReadings.monkey.action",
+        "zodiacReadings.monkey.reminder",
+        "zodiacReadings.rooster.headline",
+        "zodiacReadings.rooster.summary",
+        "zodiacReadings.rooster.action",
+        "zodiacReadings.rooster.reminder",
+        "zodiacReadings.dog.headline",
+        "zodiacReadings.dog.summary",
+        "zodiacReadings.dog.action",
+        "zodiacReadings.dog.reminder",
+        "zodiacReadings.pig.headline",
+        "zodiacReadings.pig.summary",
+        "zodiacReadings.pig.action",
+        "zodiacReadings.pig.reminder"
+      ]
+    },
+    "PublicDailyZodiacName": {
+      "type": "string",
+      "enum": [
+        "鼠",
+        "牛",
+        "虎",
+        "兔",
+        "龙",
+        "蛇",
+        "马",
+        "羊",
+        "猴",
+        "鸡",
+        "狗",
+        "猪"
+      ]
+    },
+    "PublicDailyZodiacNames": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/PublicDailyZodiacName"
       }
     },
     "PublicImageAsset": {
@@ -3968,6 +6076,11 @@ export const OUTFIT_LIBRARY_SCHEMA = {
     },
     "PublicLuckyZodiacEntry": {
       "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/PublicZodiacIdentityConstraint"
+        }
+      ],
       "additionalProperties": false,
       "required": [
         "name",
@@ -4017,6 +6130,554 @@ export const OUTFIT_LIBRARY_SCHEMA = {
           "items": {
             "$ref": "#/$defs/PublicLuckyZodiacEntry"
           }
+        }
+      }
+    },
+    "PublicZodiacIdentityConstraint": {
+      "type": "object",
+      "required": [
+        "name",
+        "iconKey"
+      ],
+      "description": "已知生肖名称与图标键必须对应；生肖名称范围由调用方条目的 properties 约束。",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "鼠"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-鼠"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "牛"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-牛"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "虎"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-虎"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "兔"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-兔"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "龙"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-龙"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "蛇"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-蛇"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "马"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-马"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "羊"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-羊"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "猴"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-猴"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "鸡"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-鸡"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "狗"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-狗"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "猪"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "iconKey": {
+                "const": "zodiac-猪"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PublicZodiacReadingEntry": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/PublicZodiacIdentityConstraint"
+        }
+      ],
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "iconKey",
+        "headline",
+        "summary",
+        "action",
+        "reminder"
+      ],
+      "description": "单个生肖的公共日期解读，不代表个人八字或经过验证的现实预测。",
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": [
+            "鼠",
+            "牛",
+            "虎",
+            "兔",
+            "龙",
+            "蛇",
+            "马",
+            "羊",
+            "猴",
+            "鸡",
+            "狗",
+            "猪"
+          ]
+        },
+        "iconKey": {
+          "type": "string",
+          "pattern": "^zodiac-[鼠牛虎兔龙蛇马羊猴鸡狗猪]$"
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "maxLength": 32
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "maxLength": 240
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "maxLength": 120
+        },
+        "reminder": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "maxLength": 120
+        }
+      },
+      "example": {
+        "name": "兔",
+        "iconKey": "zodiac-兔",
+        "headline": "携手推进",
+        "summary": "今天可以把沟通与协作放在前面，先说清共同目标，再一起完成一件具体的事。安排上留出讨论和调整的时间，不必急着一次解决所有问题。把已经答应的小事做稳，让节奏更从容。",
+        "action": "约一次简短沟通，把下一步写清楚。",
+        "reminder": "合作也需要明确边界，不替别人承担全部任务。"
+      }
+    },
+    "PublicZodiacReadings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithmVersion",
+        "items"
+      ],
+      "description": "十二生肖各一条，按鼠牛虎兔龙蛇马羊猴鸡狗猪展示；与所属每日内容共用日期和版本。规则版本只供兼容与追溯，不作为首页文案。",
+      "properties": {
+        "algorithmVersion": {
+          "type": "string",
+          "enum": [
+            "daily-zodiac-reading-v1",
+            "daily-zodiac-reading-v2"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "minItems": 12,
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/PublicZodiacReadingEntry"
+          },
+          "allOf": [
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "鼠"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "牛"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "虎"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "兔"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "龙"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "蛇"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "马"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "羊"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "猴"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "鸡"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "狗"
+                  }
+                }
+              }
+            },
+            {
+              "contains": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "const": "猪"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "RegeneratePublicDailyCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "regenerate_public_daily"
+        }
+      }
+    },
+    "ReplaceImageCoverCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "imageSlot",
+        "assetId"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "replace_image_cover"
+        },
+        "imageSlot": {
+          "$ref": "#/$defs/DailyImageSlot"
+        },
+        "assetId": {
+          "$ref": "#/$defs/OpaqueId"
+        }
+      },
+      "description": "assetId 必须是当前订正草稿、同一 fortuneDate 且归属同一 imageSlot 的候选素材。\n服务端采用候选的权威元数据并追加或去重 visual_and_rights.assets 后再替换封面。\n"
+    },
+    "RequestContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "responseGeneratedAt",
+        "civilDate",
+        "fortuneDate",
+        "shichen",
+        "timezone",
+        "dayBoundary",
+        "crossedDayBoundary"
+      ],
+      "properties": {
+        "responseGeneratedAt": {
+          "$ref": "#/$defs/ZonedDateTime"
+        },
+        "civilDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "fortuneDate": {
+          "$ref": "#/$defs/FortuneDate"
+        },
+        "shichen": {
+          "type": "string",
+          "enum": [
+            "子",
+            "丑",
+            "寅",
+            "卯",
+            "辰",
+            "巳",
+            "午",
+            "未",
+            "申",
+            "酉",
+            "戌",
+            "亥"
+          ]
+        },
+        "timezone": {
+          "type": "string",
+          "const": "Asia/Shanghai"
+        },
+        "dayBoundary": {
+          "type": "string",
+          "const": "23:00"
+        },
+        "crossedDayBoundary": {
+          "type": "boolean"
         }
       }
     },
@@ -4108,6 +6769,33 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         }
       }
     },
+    "RequiredImageReadiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requiredCount",
+        "modelReadyCount",
+        "deliverySafeCount"
+      ],
+      "properties": {
+        "requiredCount": {
+          "type": "integer",
+          "const": 2
+        },
+        "modelReadyCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "仍可交付的必备模特封面数量；安全降级素材不计入。"
+        },
+        "deliverySafeCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "有原图或同快照安全降级素材的必备槽位数量。"
+        }
+      }
+    },
     "RequiredPrimaryImageSlotProduction": {
       "type": "object",
       "additionalProperties": false,
@@ -4194,6 +6882,23 @@ export const OUTFIT_LIBRARY_SCHEMA = {
           "minLength": 1,
           "maxLength": 500,
           "pattern": ".*\\S.*"
+        }
+      }
+    },
+    "RestorePublicDailyFieldCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "field"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "restore_public_daily_field"
+        },
+        "field": {
+          "$ref": "#/$defs/PublicDailyEditableField"
         }
       }
     },
@@ -4393,6 +7098,46 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         }
       ]
     },
+    "SetBalanceSuggestionDescriptionCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "description"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "set_balance_suggestion_description"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "pattern": ".*\\S.*"
+        }
+      }
+    },
+    "SetBasisDisclaimerCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "disclaimer"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "set_basis_disclaimer"
+        },
+        "disclaimer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "pattern": ".*\\S.*"
+        }
+      }
+    },
     "SetDayColorBasisRequest": {
       "oneOf": [
         {
@@ -4478,6 +7223,207 @@ export const OUTFIT_LIBRARY_SCHEMA = {
     "SetOutfitTemplateAvailabilityRequest": {
       "$ref": "#/$defs/FreezeOutfitTemplateRequest"
     },
+    "SetPublicDailyTextCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "field",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "set_public_daily_text"
+        },
+        "field": {
+          "$ref": "#/$defs/PublicDailyTextField"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "pattern": "\\S"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "fortune.title",
+                  "zodiacReadings.rat.headline",
+                  "zodiacReadings.ox.headline",
+                  "zodiacReadings.tiger.headline",
+                  "zodiacReadings.rabbit.headline",
+                  "zodiacReadings.dragon.headline",
+                  "zodiacReadings.snake.headline",
+                  "zodiacReadings.horse.headline",
+                  "zodiacReadings.goat.headline",
+                  "zodiacReadings.monkey.headline",
+                  "zodiacReadings.rooster.headline",
+                  "zodiacReadings.dog.headline",
+                  "zodiacReadings.pig.headline"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32,
+                "pattern": "\\S"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "zodiacReadings.rat.action",
+                  "zodiacReadings.rat.reminder",
+                  "zodiacReadings.ox.action",
+                  "zodiacReadings.ox.reminder",
+                  "zodiacReadings.tiger.action",
+                  "zodiacReadings.tiger.reminder",
+                  "zodiacReadings.rabbit.action",
+                  "zodiacReadings.rabbit.reminder",
+                  "zodiacReadings.dragon.action",
+                  "zodiacReadings.dragon.reminder",
+                  "zodiacReadings.snake.action",
+                  "zodiacReadings.snake.reminder",
+                  "zodiacReadings.horse.action",
+                  "zodiacReadings.horse.reminder",
+                  "zodiacReadings.goat.action",
+                  "zodiacReadings.goat.reminder",
+                  "zodiacReadings.monkey.action",
+                  "zodiacReadings.monkey.reminder",
+                  "zodiacReadings.rooster.action",
+                  "zodiacReadings.rooster.reminder",
+                  "zodiacReadings.dog.action",
+                  "zodiacReadings.dog.reminder",
+                  "zodiacReadings.pig.action",
+                  "zodiacReadings.pig.reminder"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "\\S"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "fortune.summary",
+                  "fortune.action"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "\\S"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "field": {
+                "enum": [
+                  "zodiacReadings.rat.summary",
+                  "zodiacReadings.ox.summary",
+                  "zodiacReadings.tiger.summary",
+                  "zodiacReadings.rabbit.summary",
+                  "zodiacReadings.dragon.summary",
+                  "zodiacReadings.snake.summary",
+                  "zodiacReadings.horse.summary",
+                  "zodiacReadings.goat.summary",
+                  "zodiacReadings.monkey.summary",
+                  "zodiacReadings.rooster.summary",
+                  "zodiacReadings.dog.summary",
+                  "zodiacReadings.pig.summary"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240,
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SetShareCopyCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "copyText"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "set_share_copy"
+        },
+        "copyText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": ".*\\S.*"
+        }
+      }
+    },
+    "SetTierExplanationCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "tierCode",
+        "explanation"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "set_tier_explanation"
+        },
+        "tierCode": {
+          "$ref": "#/$defs/TierCode"
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "pattern": ".*\\S.*"
+        }
+      }
+    },
     "ShareContent": {
       "type": "object",
       "additionalProperties": false,
@@ -4506,6 +7452,26 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "posterJobEndpoint": {
           "type": "string",
           "const": "/api/v1/poster-jobs"
+        }
+      }
+    },
+    "StateTransition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contentVersion",
+        "fromState",
+        "toState"
+      ],
+      "properties": {
+        "contentVersion": {
+          "$ref": "#/$defs/ContentVersion"
+        },
+        "fromState": {
+          "$ref": "#/$defs/ContentState"
+        },
+        "toState": {
+          "$ref": "#/$defs/ContentState"
         }
       }
     },
@@ -4906,7 +7872,8 @@ export const OUTFIT_LIBRARY_SCHEMA = {
           "$ref": "#/$defs/UserAudience"
         },
         "enabled": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "women和men可以选择，all仅为旧客户端保留且禁用。可选性独立于当日配图数量。"
         },
         "message": {
           "type": "string",
@@ -4925,7 +7892,8 @@ export const OUTFIT_LIBRARY_SCHEMA = {
       "additionalProperties": false,
       "properties": {
         "audience": {
-          "$ref": "#/$defs/UserAudience"
+          "$ref": "#/$defs/UserAudience",
+          "description": "women和men是用户已选择的频道。all是未选择的历史兼容值。"
         },
         "scenes": {
           "type": "array",
@@ -4938,6 +7906,12 @@ export const OUTFIT_LIBRARY_SCHEMA = {
               "casual"
             ]
           }
+        },
+        "audienceConfirmationVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "用户已确认的穿搭频道引导版本。旧记录可省略。明确确认时随women或men提交当前版本，普通资料更新省略时保留已有版本。"
         }
       },
       "required": [
@@ -5047,7 +8021,8 @@ export const OUTFIT_LIBRARY_SCHEMA = {
           "maxLength": 32
         },
         "preferences": {
-          "$ref": "#/$defs/UserPreferences"
+          "$ref": "#/$defs/UserPreferences",
+          "description": "省略时保留账号当前偏好。旧客户端传入all时仅可保留账号原有的未选择状态。"
         },
         "avatarBase64": {
           "anyOf": [
@@ -5065,8 +8040,7 @@ export const OUTFIT_LIBRARY_SCHEMA = {
       },
       "required": [
         "revision",
-        "nickname",
-        "preferences"
+        "nickname"
       ]
     },
     "UserRecommendation": {
@@ -5155,6 +8129,36 @@ export const OUTFIT_LIBRARY_SCHEMA = {
         "message",
         "excluded"
       ]
+    },
+    "VersionResolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expectedContentVersion",
+        "servedContentVersion",
+        "versionChanged",
+        "reason"
+      ],
+      "properties": {
+        "expectedContentVersion": {
+          "$ref": "#/$defs/NullableContentVersion"
+        },
+        "servedContentVersion": {
+          "$ref": "#/$defs/ContentVersion"
+        },
+        "versionChanged": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "current",
+            "replaced",
+            "rolled_back",
+            "withdrawn"
+          ]
+        }
+      }
     },
     "VisualAndRightsModule": {
       "type": "object",

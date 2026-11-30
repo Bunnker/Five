@@ -6,6 +6,7 @@ type Screen = {
     ready: boolean;
     deletionRequested: boolean;
     reason: string;
+    outfitPreferenceLabel: string;
   };
   setData: (d: Record<string, unknown>) => void;
   onLoad: (q: Record<string, string>) => void;
@@ -14,6 +15,7 @@ type Screen = {
   load: () => Promise<void>;
   deletion: () => void;
   logout: () => Promise<void>;
+  outfitPreference: () => void;
 };
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -38,9 +40,9 @@ async function harness() {
       listener(auth.state);
     },
   };
-  const profile = vi
-      .fn()
-      .mockResolvedValue({ profile: { revision: 4, deletionRequestedAt: null } }),
+  const profile = vi.fn().mockResolvedValue({
+      profile: { revision: 4, deletionRequestedAt: null, preferences: { audience: "all" } },
+    }),
     account = vi.fn().mockResolvedValue({});
   vi.doMock("../../lib/wechat-auth-wx", () => ({ getWechatAuthSession: () => auth }));
   vi.doMock("../../lib/user-account", () => ({
@@ -51,11 +53,13 @@ async function harness() {
     },
   }));
   const navigateBack = vi.fn();
+  const navigateTo = vi.fn();
   vi.stubGlobal("wx", {
     showModal: (o: { success: typeof confirmation }) => {
       confirmation = o.success;
     },
     navigateBack,
+    navigateTo,
   });
   vi.stubGlobal("Page", (p: Screen) => {
     page = p;
@@ -66,9 +70,31 @@ async function harness() {
   page.onShow();
   await Promise.resolve();
   await page.load();
-  return { page, profile, account, navigateBack, confirm: () => confirmation({ confirm: true }) };
+  return {
+    page,
+    profile,
+    account,
+    navigateBack,
+    navigateTo,
+    confirm: () => confirmation({ confirm: true }),
+  };
 }
 describe("Settings uses the real account operations contract", () => {
+  it("opens the dedicated preference form and reloads the saved label on return", async () => {
+    const h = await harness();
+    expect(h.page.data.outfitPreferenceLabel).toBe("未选择");
+    h.page.outfitPreference();
+    expect(h.navigateTo).toHaveBeenCalledWith({
+      url: "/pages/profile/index?fortuneDate=2026-09-17&section=outfit",
+    });
+
+    h.page.onHide();
+    h.profile.mockResolvedValue({
+      profile: { revision: 5, deletionRequestedAt: null, preferences: { audience: "men" } },
+    });
+    h.page.onShow();
+    await vi.waitFor(() => expect(h.page.data.outfitPreferenceLabel).toBe("男装"));
+  });
   it("requires explicit confirmation and ignores late confirmations after leaving", async () => {
     const h = await harness();
     h.page.deletion();

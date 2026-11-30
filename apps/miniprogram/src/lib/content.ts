@@ -2,19 +2,28 @@ import { representationTtl } from "../../../web/src/lib/public-representation";
 export { representationTtl } from "../../../web/src/lib/public-representation";
 import type { components } from "@five/api-contract";
 import { isPublicColorBasis } from "@five/api-contract/color-basis";
+import {
+  isPublicDailyAlmanac,
+  isPublicDailySummary as isCompletePublicDailySummary,
+  isPublicZodiacReadings,
+} from "@five/api-contract/public-daily";
 import { reviewedColorPalette, isReviewedColorCode } from "../../../web/src/lib/color-palette";
 
 export type DailyContent = components["schemas"]["DailyContent"];
+export type ShareContentKind = components["schemas"]["ShareContentKind"];
 type TodayResponse = components["schemas"]["TodayResponse"];
 type DailyResponse = components["schemas"]["DailyContentResponse"];
 export type Entry = {
+  kind?: ShareContentKind;
   posterScene?: string;
   fortuneDate?: string;
   expectedContentVersion?: string;
   lookId?: string;
   channelId?: "organic" | "wechat_share";
-  /** A temporary viewing choice from the outfit channel switcher. */
+  /** The outfit channel attached to a date, look, or share entry. */
   audience?: components["schemas"]["UserAudience"];
+  /** Internal look navigation keeps its channel until returning to the home feed. */
+  followAccountAudience?: boolean;
 };
 export type HttpResponse = {
   status: number;
@@ -35,10 +44,26 @@ export type LookView = DailyContent["looks"][number] & {
   thumbnailUrl?: string;
 };
 type PublicDaily = NonNullable<DailyContent["publicDaily"]>;
-type PublicDailyView = Omit<PublicDaily, "zodiacs"> & {
+type AlmanacView = NonNullable<PublicDaily["almanac"]> & {
+  yiText: string;
+  jiText: string;
+};
+type ZodiacReadings = NonNullable<PublicDaily["zodiacReadings"]>;
+type ZodiacReadingsView = Omit<ZodiacReadings, "items"> & {
+  items: Array<
+    ZodiacReadings["items"][number] & {
+      iconPath: string;
+      anchorId: string;
+      recommended: boolean;
+    }
+  >;
+};
+type PublicDailyView = Omit<PublicDaily, "zodiacs" | "zodiacReadings" | "almanac"> & {
   zodiacs: Omit<PublicDaily["zodiacs"], "items"> & {
     items: Array<PublicDaily["zodiacs"]["items"][number] & { iconPath: string }>;
   };
+  zodiacReadings: ZodiacReadingsView | null;
+  almanac: AlmanacView | null;
 };
 
 const ZODIAC_ICON_PATHS: Readonly<Record<string, string>> = {
@@ -89,6 +114,8 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 export function normalizeEntry(options: Record<string, string | undefined>): Entry | null {
+  const kind = options.kind;
+  if (kind !== undefined && kind !== "outfit" && kind !== "fortune") return null;
   const audience = options.audience;
   if (audience !== undefined && audience !== "all" && audience !== "women" && audience !== "men") {
     return null;
@@ -96,11 +123,14 @@ export function normalizeEntry(options: Record<string, string | undefined>): Ent
   if (options.scene !== undefined) {
     try {
       const scene = decodeURIComponent(options.scene);
-      if (!/^[0-9]{8}\.[a-f0-9]{20}[wm]?$/.test(scene)) return null;
+      if (!/^[0-9]{8}\.[a-f0-9]{20}[wmf]?$/.test(scene)) return null;
+      const sceneKind = scene.endsWith("f") && scene.length === 30 ? "fortune" : "outfit";
+      if (kind !== undefined && kind !== sceneKind) return null;
       return {
         posterScene: scene,
         fortuneDate: `${scene.slice(0, 4)}-${scene.slice(4, 6)}-${scene.slice(6, 8)}`,
-        ...(audience === undefined ? {} : { audience }),
+        ...(sceneKind === "fortune" ? { kind: sceneKind } : {}),
+        ...(audience === undefined || sceneKind === "fortune" ? {} : { audience }),
       };
     } catch {
       return null;
@@ -122,11 +152,14 @@ export function normalizeEntry(options: Record<string, string | undefined>): Ent
       return null;
   }
   if ((expectedContentVersion || lookId) && !fortuneDate) return null;
+  if (kind === "fortune" && lookId) return null;
   return {
     fortuneDate,
     expectedContentVersion,
     lookId,
+    ...(kind === undefined ? {} : { kind }),
     ...(audience === undefined ? {} : { audience }),
+    ...(options.followAccountAudience === "1" ? { followAccountAudience: true } : {}),
   };
 }
 
@@ -144,7 +177,13 @@ export function contentPath(entry: Entry): string {
   return `/api/v1/daily/${encodeURIComponent(entry.fortuneDate)}?${query.join("&")}`;
 }
 
-export function sharePath(view: ContentView, lookId?: string): string {
+export function sharePath(
+  view: ContentView,
+  lookId?: string,
+  kind: ShareContentKind = "outfit",
+): string {
+  if (kind === "fortune")
+    return `/pages/today/index?fortuneDate=${encodeURIComponent(view.date)}&expectedContentVersion=${encodeURIComponent(view.version)}&kind=fortune&homeSection=fortune`;
   const page = lookId ? "look" : "today";
   const audience = view.audience ? `&audience=${encodeURIComponent(view.audience)}` : "";
   return `/pages/${page}/index?fortuneDate=${encodeURIComponent(view.date)}&expectedContentVersion=${encodeURIComponent(view.version)}${audience}${lookId ? `&lookId=${encodeURIComponent(lookId)}` : ""}`;
@@ -238,7 +277,7 @@ function projectContent(content: DailyContent, origin: string, entry: Entry): Co
   };
 }
 
-function projectPublicDaily(value: DailyContent["publicDaily"]): PublicDailyView | null {
+export function projectPublicDaily(value: DailyContent["publicDaily"]): PublicDailyView | null {
   if (!isPublicDailySummary(value)) return null;
   const items = value.zodiacs.items.map((item) => ({
     ...item,
@@ -248,11 +287,50 @@ function projectPublicDaily(value: DailyContent["publicDaily"]): PublicDailyView
   return {
     ...value,
     zodiacs: { ...value.zodiacs, items },
+    zodiacReadings: projectZodiacReadings(
+      value.zodiacReadings,
+      new Set(items.map((item) => item.name)),
+    ),
+    almanac: projectAlmanac(value.almanac),
+  };
+}
+
+function projectAlmanac(value: unknown): AlmanacView | null {
+  if (!isPublicDailyAlmanac(value)) return null;
+  return { ...value, yiText: value.yi.join("、"), jiText: value.ji.join("、") };
+}
+
+function projectZodiacReadings(
+  value: unknown,
+  recommendedNames: ReadonlySet<string>,
+): ZodiacReadingsView | null {
+  if (!isPublicZodiacReadings(value)) return null;
+  return {
+    algorithmVersion: value.algorithmVersion,
+    items: value.items.map((item) => {
+      const iconPath = ZODIAC_ICON_PATHS[item.iconKey]!;
+      const slug = iconPath.slice(iconPath.lastIndexOf("/") + 1, -4);
+      return {
+        ...item,
+        iconPath,
+        anchorId: `zodiac-reading-${slug}`,
+        recommended: recommendedNames.has(item.name),
+      };
+    }),
   };
 }
 
 function isPublicDailySummary(value: unknown): value is PublicDaily {
   if (!record(value) || !record(value.fortune) || !record(value.numbers) || !record(value.zodiacs))
+    return false;
+  // V2 is one complete generation; only legacy V1 keeps the optional-panel
+  // degradation behavior for malformed historical readings or almanac data.
+  if (value.fortune.algorithmVersion === "public-daily-fortune-v2")
+    return isCompletePublicDailySummary(value);
+  if (
+    record(value.zodiacReadings) &&
+    value.zodiacReadings.algorithmVersion === "daily-zodiac-reading-v2"
+  )
     return false;
   const fortune = value.fortune;
   const numbers = value.numbers;
@@ -364,13 +442,16 @@ export async function loadContent(
       if (
         landing.fortuneDate !== entry.fortuneDate ||
         landing.content.fortuneDate !== entry.fortuneDate ||
-        typeof landing.sourceVersionMatches !== "boolean"
+        typeof landing.sourceVersionMatches !== "boolean" ||
+        (landing.kind ?? "outfit") !== (entry.kind ?? "outfit") ||
+        (landing.kind === "fortune" && landing.audience !== undefined)
       )
         throw new Error("Invalid poster entry");
       // Resolve a public locator, then load a normal date representation with its own safety TTL.
       const current = await loadContent(
         {
           fortuneDate: landing.fortuneDate,
+          ...(landing.kind === undefined ? {} : { kind: landing.kind }),
           ...(landing.audience === undefined ? {} : { audience: landing.audience }),
           expectedContentVersion: landing.content.versions.contentVersion,
         },

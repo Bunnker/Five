@@ -6,7 +6,7 @@
 
 | 方法与路径 | 用途 |
 | --- | --- |
-| GET `/api/v1/me/profile` | 本人资料、修订和当前可用的人群选项 |
+| GET `/api/v1/me/profile` | 本人资料、修订和穿搭频道选项 |
 | PUT 同路径 | 保存昵称、头像与穿搭偏好 |
 | POST `/api/v1/me/account-requests` | 本人申请注销或撤回 |
 | GET `/api/v1/me/recommendations/{fortuneDate}` | 根据本人偏好筛选当天安全的图片，场景优先排序 |
@@ -25,7 +25,11 @@
 }
 ```
 
-`audience`为`all/women/men`，`scenes`可选`commute/casual`，空数组表示不限。偏好不来自性别，不改变每日五档。当前对应人群不足三套时不可新选，既有偏好遇到未来缺图仍如实返回缺口；都看始终可选。推荐不凑图、不实时生成、不从未发布图库直接交付。
+频道可选 `women`（女装）或 `men`（男装）。选择保存在 PostgreSQL 的 `wechat_users.preferences`（JSONB）。原有 `all` 值表示未选择，`audienceOptions` 保留一项禁用的 `all` 供旧客户端解析，新客户端只展示女装和男装。省略 `preferences` 时保留原值，旧客户端仍可提交已存在的 `all`，已选频道的账号提交 `all` 返回 409。
+
+登录账号以 `profile.preferences.audienceConfirmationVersion` 判断是否完成当前引导。缺失或低于当前版本的账号需确认，即使已选过频道。明确确认时在 `preferences` 内同时发送女装或男装与当前版本（`1`），服务端在同一事务保存频道和确认版本。普通资料修改省略版本时保留原值。
+
+`scenes` 可选 `commute` 和 `casual`，空数组表示不限。偏好由用户主动选择，独立于资料性别、每日五档和当日配图数量。已选频道缺图时保留偏好并如实返回缺口。如果同日的旧公开投影可用，但所选频道不可用，推荐保留同日内容版本并返回空穿搭。尚未选择时，私有推荐按女装筛选旧公开投影，保留内容版本和账号未选择状态。推荐只提供已发布的安全图片。
 
 `avatarBase64`省略表示保持、null表示清除，其他值必须为PNG/JPEG/WebP文件Base64，解码后最多256KiB、最多400万像素、只接受单帧。服务端旋正、去元数据并转成256px JPEG。响应`avatarDataUrl`仅通过私人资料交付，不接受头像外链。
 

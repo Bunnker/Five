@@ -16,7 +16,11 @@ vi.mock("./user-account", () => ({
 }));
 import { loadPersonalizedContent, selectAudience } from "./personalized-content";
 const look = (id: string): ContentView["looks"][number] =>
-  ({ lookId: id, coverImage: { assetId: "asset-" + id } }) as ContentView["looks"][number];
+  ({
+    lookId: id,
+    coverImage: { assetId: "asset-" + id },
+    audience: { code: "adult_general", label: "通用" },
+  }) as ContentView["looks"][number];
 const view = {
   date: "2026-09-17",
   version: "version-1",
@@ -24,6 +28,7 @@ const view = {
   selectedLook: look("a"),
   notice: "",
   tiers: [],
+  formulas: [],
 } as unknown as ContentView;
 const base: LoadResult = { ok: true, view, ttlMs: 60000 };
 const result: components["schemas"]["UserRecommendation"] = {
@@ -45,6 +50,18 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe("Personalized content uses the shared server recommendation", () => {
+  it("fortune share landing stays public and does not depend on outfit account recommendations", async () => {
+    recommend.mockRejectedValue(new Error("unavailable"));
+    expect(
+      await loadPersonalizedContent(
+        { kind: "fortune", fortuneDate: view.date },
+        vi.fn(),
+        "https://api.test",
+      ),
+    ).toMatchObject({ ok: true, view: { ...view, audience: "women" } });
+    expect(restore).not.toHaveBeenCalled();
+    expect(recommend).not.toHaveBeenCalled();
+  });
   it("filters a temporary channel choice without changing the public color content", () => {
     const channelView = {
       ...view,
@@ -80,7 +97,7 @@ describe("Personalized content uses the shared server recommendation", () => {
   it("loads public content in Moments single-page mode without restoring login", async () => {
     vi.stubGlobal("wx", { getLaunchOptionsSync: () => ({ scene: 1154 }) });
     const response = await loadPersonalizedContent({}, vi.fn(), "https://api.test");
-    expect(response).toEqual(base);
+    expect(response).toMatchObject({ ok: true, view: { ...view, audience: "women" } });
     expect(restore).not.toHaveBeenCalled();
     expect(recommend).not.toHaveBeenCalled();
   });
@@ -119,7 +136,8 @@ describe("Personalized content uses the shared server recommendation", () => {
       "https://api.test",
       false,
     );
-    if (response.ok) expect(response.view.looks.map((look) => look.lookId)).toEqual(["men-b", "men-a"]);
+    if (response.ok)
+      expect(response.view.looks.map((look) => look.lookId)).toEqual(["men-b", "men-a"]);
   });
   it("does not carry a different version or asset into the current public snapshot", async () => {
     recommend.mockResolvedValue({ ...result, contentVersion: "version-2" });
@@ -129,6 +147,31 @@ describe("Personalized content uses the shared server recommendation", () => {
       looks: [{ ...view.looks[0], coverImage: { assetId: "replaced" } }],
     });
     expect((await loadPersonalizedContent({}, vi.fn(), "https://api.test")).ok).toBe(false);
+  });
+  it("keeps a man's saved channel and public colors when it has no deliverable looks", async () => {
+    recommend.mockResolvedValue({
+      ...result,
+      preferences: { audience: "men", scenes: [] },
+      looks: [],
+      availableCount: 0,
+    });
+    load.mockResolvedValueOnce(structuredClone(base)).mockResolvedValueOnce({
+      ok: false,
+      message: "内容尚未发布",
+    });
+    const response = await loadPersonalizedContent({}, vi.fn(), "https://api.test");
+    expect(response).toMatchObject({
+      ok: true,
+      view: { audience: "men", looks: [], formulas: [], tiers: view.tiers },
+    });
+    if (response.ok) expect(response.view.notice).toContain("暂无符合男装频道");
+  });
+  it("preserves the outfit channel resolved by a poster link without loading account preferences", async () => {
+    load.mockResolvedValue({ ...base, view: { ...view, audience: "men" } });
+    expect(
+      await loadPersonalizedContent({ posterScene: "20260917.testm" }, vi.fn(), "https://api.test"),
+    ).toMatchObject({ ok: true, view: { audience: "men" } });
+    expect(recommend).not.toHaveBeenCalled();
   });
   it("keeps anonymous and shared-detail browsing available without requesting account recommendations", async () => {
     auth.state.phase = "anonymous";

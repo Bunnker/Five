@@ -1,8 +1,10 @@
 # 每日五行小程序
 
+2026-11-10：当前首页已接入 Gemini 4 方案的“每日五行／每日运势”顶部专区。日常使用 `pnpm mini:build` 并打开 `apps/miniprogram/dist`，读取真实接口与当前日期。设计样例单独构建到 `dist-preview`，不覆盖普通工程，也不再保留免费/会员或中午解锁模拟。
+
 最新字体修正：日期条与三行日期统一完整臻楷字集，收紧至64px等效日期区；三列题字和宜穿题额采用自然书法字形，去掉单独黑体加粗。[实测与当前规格](../../docs/design/mini-program-calendar-readability.md#日期楷体与紧凑间距最新)。
 
-当前更新：按反重力Gemini方案统一右侧16px等效粗体、提高日历字级；日期先展示已知五行，点未解锁未来内容才弹说明。[字体与交互验收](../../docs/design/mini-program-calendar-readability.md)。
+当前日期权限按[ADR-0060](../../docs/architecture/adr/0060-public-outfit-window-thirty-days.md)开放未来30日内已发布内容，无会员或中午开放门槛。历史字体与交互记录见[字体与交互验收](../../docs/design/mini-program-calendar-readability.md)，其中旧解锁演示不再适用。
 
 当前视觉已按原册页基调重新还原，覆盖下文粗黑体、大色圆的历史微调；人物区域直接沿用原图，日期与色名仍为原生文字。[最新基调与验收](../../docs/design/mini-program-album-reference-baseline.md)。
 
@@ -21,12 +23,12 @@
 ## 查看完整设计演示
 
 ```sh
-pnpm mini:build:preview
+FIVE_ALLOW_OVERSIZE_PREVIEW=1 pnpm mini:build:preview
 ```
 
-用微信开发者工具打开 `apps/miniprogram/dist`，选择“完整UI交互演示（不收费）”。这里可原生操作首页/日历、日期滑动、12点开放、单日/会员模拟、配饰与3套穿搭详情；演示只保存在页面内存，不能真实收费或把夹具内容分享给好友。
+只有查看静态设计样例时，才用微信开发者工具打开 `apps/miniprogram/dist-preview`，工程名为 `five-miniprogram-design-preview`，选择“静态设计样例（非实时内容）”。已有样例日期直接可读，没有会员、单日解锁和中午门槛；没有样例或处于准备状态的日期不伪造正文。这里可查看双专区、十二生肖定位、日期切换和穿搭详情，不能把样例内容当作已发布结果或分享给好友。
 
-`pnpm mini:build` 返回真实接口模式；`pnpm mini:build:release` 强制关闭演示并删除夹具图片，即便环境变量误设也不能携带演示数据。构建先写临时完整产物，再原子替换文件，避免开发者工具读到半成品组件。构建会检查主包不超过2MiB。
+`pnpm mini:build` 和 `pnpm mini:build:release` 输出到 `dist`；发布构建强制关闭演示并删除夹具图片，即便环境变量误设也不能携带演示数据。构建先写临时完整产物，再原子替换文件，避免开发者工具读到半成品组件。普通/发布构建检查主包不超过2MiB；上面的超限例外仅用于包含额外样例图片的本地设计预览。
 
 ## 本地启动
 
@@ -38,11 +40,11 @@ pnpm local:setup
 pnpm exec dotenv -e .env -- pnpm --filter @five/backend dev:http
 ```
 
-另开终端运行 `pnpm mini:build`，在微信开发者工具中导入 **`apps/miniprogram/dist`**。构建中包含 AppID 和本地配置，默认请求 `http://127.0.0.1:3100`；代码只读后台已发布内容，不自动生成或发布候选。没有可用内容时显示真实未就绪状态。
+另开终端运行 `pnpm mini:open`，重新构建后打开微信开发者工具的 **`apps/miniprogram/dist`** 工程，默认进入「当前内容」。macOS 会查找系统和用户的应用程序目录，其他安装路径可以用 `FIVE_WECHAT_DEVTOOLS_CLI` 指定。也可以运行 `pnpm mini:build` 后手动导入同一工程。开发构建默认请求 `http://127.0.0.1:3100`，读取后台已发布内容。
 
 管理员微信登录开发者工具后可编译和预览。模拟器使用本机地址；真机需使用手机可达的地址。使用公开环境前配置 HTTPS 接口和图片域名，不把本机 `127.0.0.1` 当成手机能访问的服务。
 
-当前本地库没有今日已发布内容，可用已有的安全历史版本验证页面：`FIVE_MINIPROGRAM_PREVIEW_DATE=2026-08-09 pnpm mini:build`。导入后选择“已发布内容验证 2026-08-09”编译模式。页面仍明确显示实际日期，不修改今日内容或数据库；发布构建不包含这个预览入口。
+日常用 `pnpm mini:open` 启动时直接读取 `/today`。调试指定日期时，可运行 `FIVE_MINIPROGRAM_PREVIEW_DATE=YYYY-MM-DD pnpm mini:build`，该日期须位于服务端开放窗口且已有安全公开版本。下次 `pnpm mini:open` 会恢复「当前内容」编译条件。
 
 ```sh
 FIVE_MINIPROGRAM_API_ORIGIN=https://api.example.com pnpm mini:build:release

@@ -1,15 +1,9 @@
 <view class="fh-page">
-  <view wx:if="{{designPreview}}" class="fh-demo" aria-label="设计预览，仅模拟，不实际收费">
-    <view class="fh-demo-note">设计预览</view>
-    <view class="fh-demo-controls"
-      ><button bindtap="toggleTime">{{afternoon ? '12点后' : '上午11:30'}}</button
-      ><button bindtap="toggleMember">{{previewMember ? '会员体验' : '免费用户'}}</button
-      ><button class="fh-demo-reset" bindtap="resetPreview" aria-label="重置设计预览">
-        ↺
-      </button></view
-    >
+  <view wx:if="{{designPreview}}" class="fh-demo" aria-label="设计样例，非实时内容">
+    <view class="fh-demo-note">设计样例 · 非实时内容</view>
+    <button class="fh-demo-reset" bindtap="resetPreview" aria-label="重置设计样例">重置</button>
   </view>
-  <view wx:elif="{{development}}" class="fh-dev-note">本地开发预览</view>
+  <view wx:elif="{{development}}" class="fh-dev-note">本地开发 · 真实接口</view>
   <view
     wx:if="{{screenName !== 'healing' && !singlePage && !designPreview && addBannerVisible}}"
     class="fh-add-banner"
@@ -23,41 +17,67 @@
     <text class="fh-add-banner-action">查看方法 →</text>
     <button class="fh-add-banner-close" catchtap="dismissAddBanner" aria-label="关闭提醒">×</button>
   </view>
-  <view class="fh-header">
-    <view class="fh-brand"
-      ><view class="fh-seal">五</view
-      ><view
-        ><view class="fh-brand-name">每日五行</view
-        ><view class="fh-brand-slogan">国学智慧 吉祥穿衣</view></view
-      ></view
-    >
-    <view class="fh-header-actions"
-      ><button
-        wx:if="{{screenName !== 'healing' && readable && !designPreview && !singlePage}}"
-        class="fh-share" hover-class="fh-share-pressed"
+  <view class="fh-header {{screenName === 'home' ? 'fh-header-home' : ''}}">
+    <view class="fh-brand-nav">
+      <view class="fh-seal" aria-hidden="true">五</view>
+      <view wx:if="{{screenName === 'home'}}" class="fh-section-tabs" role="tablist" aria-label="首页专区切换">
+        <button
+          class="fh-section-tab {{homeSection !== 'fortune' ? 'fh-section-tab-active' : ''}}"
+          data-section="elements"
+          bindtap="switchHomeSection"
+          role="tab" aria-selected="{{homeSection !== 'fortune'}}"
+          aria-label="每日五行，查看配色与穿搭"
+        >
+          <text class="fh-section-tab-title">每日五行</text>
+          <text class="fh-section-tab-sub">吉祥穿衣</text>
+        </button>
+        <view class="fh-section-tab-divider" aria-hidden="true"></view>
+        <button
+          class="fh-section-tab {{homeSection === 'fortune' ? 'fh-section-tab-active' : ''}}"
+          data-section="fortune"
+          bindtap="switchHomeSection"
+          role="tab" aria-selected="{{homeSection === 'fortune'}}"
+          aria-label="每日运势，查看总览与十二生肖解读"
+        >
+          <text class="fh-section-tab-title">每日运势</text>
+          <text class="fh-section-tab-sub">十二生肖</text>
+        </button>
+      </view>
+      <view wx:else class="fh-brand-static">
+        <view class="fh-brand-name">每日五行</view>
+        <view class="fh-brand-slogan">国学智慧 吉祥穿衣</view>
+      </view>
+    </view>
+    <view class="fh-header-actions">
+      <button
+        wx:if="{{screenName !== 'healing' && readable && !designPreview && !singlePage && (homeSection === 'fortune' || view.audience)}}"
+        class="fh-share"
+        hover-class="fh-share-pressed"
         bindtap="openShare"
-        aria-label="分享所选日期穿搭"
+        aria-label="分享所选日期内容"
       >
-        <view class="share-forward-icon" aria-hidden="true"></view><text>分享</text></button
-      ><button
+        <view class="share-forward-icon" aria-hidden="true"></view><text>分享</text>
+      </button>
+      <button
         wx:if="{{screenName !== 'healing' && readable && designPreview}}"
-        class="fh-share" hover-class="fh-share-pressed"
+        class="fh-share"
+        hover-class="fh-share-pressed"
         bindtap="previewShare"
         aria-label="预览分享卡片"
       >
-        <view class="share-forward-icon" aria-hidden="true"></view><text>分享</text></button
-      ></view
-    >
+        <view class="share-forward-icon" aria-hidden="true"></view><text>分享</text>
+      </button>
+    </view>
   </view>
   <view wx:if="{{authMessage && screenName !== 'healing'}}" class="fh-auth-message">{{authMessage}}</view>
   <view wx:if="{{singlePage}}" class="fh-basis-disclaimer">当前为分享内容预览，可通过微信底部“前往小程序”使用完整功能。</view>
   <view class="fh-content fh-swipe-{{swipeDirection}}" bindtouchstart="swipeStart" bindtouchend="swipeEnd" bindtouchcancel="swipeCancel">
     <view wx:if="{{screenName === 'home' && status === 'loading'}}" class="fh-state"
-      ><view class="fh-state-title">正在取来所选日期配色</view
-      ><view class="fh-state-desc">加载日期、颜色与穿搭参考…</view><view class="fh-skeleton"></view
+      ><view class="fh-state-title">{{homeSection === 'fortune' ? '正在取来所选日期运势' : '正在取来所选日期配色'}}</view
+      ><view class="fh-state-desc">{{homeSection === 'fortune' ? '加载公共总览与十二生肖解读…' : '加载日期、颜色与穿搭参考…'}}</view><view class="fh-skeleton"></view
     ></view>
     <view wx:if="{{screenName === 'home' && status === 'error'}}" class="fh-state"
-      ><view class="fh-state-title">配色内容暂不可用</view
+      ><view class="fh-state-title">{{homeSection === 'fortune' ? '运势内容暂不可用' : '配色内容暂不可用'}}</view
       ><view class="fh-state-desc">{{selectedDate}}</view
       ><view class="fh-state-desc">{{message}}</view
       ><button class="fh-primary" bindtap="retry">重新加载</button
@@ -93,6 +113,7 @@
           ></scroll-view
         >
         <view wx:if="{{view.notice}}" class="fh-notice">{{view.notice}}</view>
+        <block wx:if="{{homeSection === 'elements' || !readable}}">
         <view class="fh-deck">
           <view wx:if="{{readable && view}}" class="fh-hero">
             <view class="fh-hero-scene {{portraitFailed ? 'fh-hero-fallback' : ''}}">
@@ -181,53 +202,13 @@
           <view wx:else class="fh-lock-card"
             ><view class="fh-lock-date">{{selectedDate}}</view
             ><view class="fh-lock-symbol"
-              >{{access === 'preparing' ? '书' : access === 'soon' ? '时' : '阅'}}</view
+              >{{access === 'preparing' ? '书' : '阅'}}</view
             ><view class="fh-state-title">{{lockTitle}}</view
             ><view class="fh-state-desc">{{lockDescription}}</view
-            ><button wx:if="{{access === 'preparing'}}" class="fh-primary" bindtap="goToday">
-              先看今天</button
-            ><button wx:else class="fh-primary" bindtap="openSheet">
-              {{access === 'soon' ? '想提前安排？' : '了解提前看'}}</button
+            ><button class="fh-primary" bindtap="goToday">查看当前内容</button
+            ><button class="fh-plain" data-screen="calendar" bindtap="switchScreen">选择其他日期</button
             ><view class="fh-lock-foot">{{lockFoot}}</view></view
           >
-        </view>
-        <view wx:if="{{readable && view && view.publicDaily}}" class="fh-daily-summary">
-          <view
-            class="fh-fortune-frame"
-            bindtap="openFortuneSheet"
-            role="button"
-            aria-label="打开所选日期公共日运：{{view.publicDaily.fortune.title}}"
-          >
-            <view class="fh-fortune-seal" aria-hidden="true">日运</view>
-            <view class="fh-fortune-copy">
-              <view class="fh-fortune-kicker">公共日运 · {{view.dateLabel}} · {{view.publicDaily.fortune.title}}</view>
-              <text class="fh-fortune-summary">{{view.publicDaily.fortune.summary}}</text>
-            </view>
-            <text class="fh-fortune-chevron" aria-hidden="true">⌄</text>
-          </view>
-          <view class="fh-daily-picks">
-            <view class="fh-daily-pick fh-number-pick" aria-label="三个公共吉祥数字">
-              <view class="fh-pick-heading"><text>吉祥数字</text></view>
-              <view class="fh-number-row">
-                <view wx:for="{{view.publicDaily.numbers.values}}" wx:key="*this" class="fh-number-tablet">
-                  <text class="fh-number-value">{{item}}</text>
-                </view>
-              </view>
-            </view>
-            <view class="fh-daily-pick fh-zodiac-pick" aria-label="三个公共生肖">
-              <view class="fh-pick-heading"><text>今日生肖</text></view>
-              <view class="fh-zodiac-row">
-                <view wx:for="{{view.publicDaily.zodiacs.items}}" wx:key="name" class="fh-zodiac-item" aria-label="{{item.name}}">
-                  <image class="fh-zodiac-icon" src="{{item.iconPath}}" mode="aspectFit" aria-label="{{item.name}}图标" />
-                  <text class="fh-zodiac-name">{{item.name}}</text>
-                </view>
-              </view>
-            </view>
-          </view>
-          <text class="fh-daily-note">随所选日期更新 · 公共日内容</text>
-        </view>
-        <view wx:elif="{{readable && view}}" class="fh-daily-unavailable">
-          <text class="fh-pick-seal">日</text><text>所选日期的公共日运、数字与生肖正在准备，请稍后刷新。</text>
         </view>
         <view wx:if="{{readable}}" class="fh-page-motto"
           ><text></text><view>顺应五行 · 日有所宜</view><text></text
@@ -242,9 +223,7 @@
           <view class="fh-toolbar-actions"
             ><button class="fh-back-today" bindtap="goToday">
               {{designPreview ? '回到今天' : '当前内容'}}</button
-            ><button wx:if="{{designPreview}}" class="fh-member" bindtap="openSheet">
-              {{previewMember ? '会员体验' : '提前看'}}
-            </button></view
+            ></view
           >
         </view>
         <block wx:if="{{readable && view}}">
@@ -268,33 +247,6 @@
             ><view wx:for="{{view.basis.steps}}" wx:key="index" class="fh-basis-step">{{item}}</view
             ><view class="fh-basis-disclaimer">{{view.basis.disclaimer}}</view></view
           >
-          <view wx:if="{{!singlePage}}" class="fh-audience-switcher" aria-label="穿搭频道">
-            <view class="fh-audience-heading">
-              <view>
-                <text class="fh-small-seal">人</text><text class="fh-section-title">穿搭频道</text>
-              </view>
-              <text class="fh-section-meta">只影响看什么，不改变今日五行</text>
-            </view>
-            <view class="fh-audience-options">
-              <button
-                wx:for="{{audienceOptions}}"
-                wx:key="code"
-                class="fh-audience-option {{item.code === audience ? 'fh-audience-option-active' : ''}}"
-                data-audience="{{item.code}}"
-                bindtap="switchAudience"
-                aria-label="{{item.label}}频道{{item.code === audience ? '已选中' : '点击切换'}}"
-              >{{item.label}}</button>
-            </view>
-            <view class="fh-audience-actions">
-              <button
-                class="fh-audience-save"
-                bindtap="saveAudience"
-                loading="{{audienceSaving}}"
-                disabled="{{audienceSaving}}"
-              >{{authPhase === 'authenticated' ? '保存为我的偏好' : '登录后保存偏好'}}</button>
-              <text wx:if="{{audienceMessage}}" class="fh-audience-message">{{audienceMessage}}</text>
-            </view>
-          </view>
           <view id="outfits" class="fh-outfits"
             ><view class="fh-section-head"
               ><view
@@ -328,18 +280,14 @@
                 expanded="{{singlePage}}"
                 bindopenlook="openLook" /></block
             ><view wx:else class="fh-outfits-empty"
-              ><view>穿搭示范待更新</view
-              ><text>该日穿搭示范尚未接入，当前可参考上方五档配色。</text></view
+              ><view>{{view.dateLabel}}{{outfitAudienceLabel ? ' · ' + outfitAudienceLabel : ''}}</view
+              ><text>{{outfitAudienceLabel ? '暂无可展示的穿搭，可参考上方五档配色。' : '穿搭暂不可用，可参考上方五档配色。'}}</text>
+              <button wx:if="{{showTodayOutfits}}" class="fh-back-today" bindtap="goToday">查看今日穿搭</button></view
             ></view
           >
         </block>
-        <view wx:elif="{{access !== 'preparing'}}" class="fh-unlock-summary"
-          ><view>提前看什么</view><text>所选日期的五档配色，提前准备衣服。</text
-          ><view class="fh-five-labels"
-            ><text>大吉</text><text>次吉</text><text>平</text><text>较差</text
-            ><text>不利</text></view
-          ></view
-        >
+        </block>
+        <include src="../../templates/daily-fortune.wxml" />
       </block>
       <block wx:if="{{screenName === 'healing'}}">
         <view class="fh-healing">
@@ -403,7 +351,7 @@
         ><view class="fh-calendar-legend"
           ><text>五行字：配色依据</text><text>未来30日内可看已发布穿搭</text></view
         ><view wx:if="{{designPreview}}" class="fh-calendar-note"
-          >8月14日为内容准备中，不开放解锁。</view
+          >设计样例覆盖8月9日至16日；8月14日用于展示内容准备状态。</view
         >
       </block>
     </block>
@@ -421,44 +369,11 @@
       bindtap="switchScreen"
     >
       <view class="fh-calendar-icon"></view><text>日历</text></button
-    ><button class="{{screenName === 'healing' ? 'fh-tab-active' : ''}}" data-screen="healing" bindtap="switchScreen" aria-label="疗愈">
+    ><button wx:if="{{healingTabVisible}}" class="{{screenName === 'healing' ? 'fh-tab-active' : ''}}" data-screen="healing" bindtap="switchScreen" aria-label="疗愈">
       <view class="fh-healing-icon" aria-hidden="true"></view><text>疗愈</text></button
     ><button bindtap="openMine"><view class="fh-mine-icon">♡</view><text>我的</text></button></view
   >
-  <view wx:if="{{sheetOpen && designPreview}}" class="fh-sheet-mask" bindtap="closeSheet"
-    ><view class="fh-sheet" catchtap="swallow"
-      ><view class="fh-sheet-head"
-        ><text>提前安排穿搭</text
-        ><button bindtap="closeSheet" aria-label="关闭提前看">×</button></view
-      ><view class="fh-sheet-note">设计体验 · 仅模拟，不实际收费</view
-      ><view class="fh-sheet-desc">提前看所选日期的完整五档配色。</view
-      ><button
-        wx:if="{{access === 'locked' || access === 'soon'}}"
-        class="fh-unlock-option"
-        bindtap="unlockDay"
-      >
-        <view>解锁这一天</view><text>{{selectedDate}} · 模拟单日体验</text></button
-      ><button class="fh-unlock-option fh-unlock-member" bindtap="previewMembership">
-        <view>体验未来30天</view><text>模拟会员，不含准备中的内容</text></button
-      ><view class="fh-sheet-foot">价格和会员周期待确认。体验状态仅保留在本次页面内。</view></view
-    ></view
-  >
-  <view
-    wx:if="{{fortuneSheetOpen && view && view.publicDaily}}"
-    class="fh-sheet-mask fh-fortune-sheet-mask"
-    bindtap="closeFortuneSheet"
-    catchtouchstart="fortuneSheetTouchStart"
-    catchtouchend="fortuneSheetTouchEnd"
-  >
-    <view class="fh-sheet fh-fortune-sheet" catchtap="swallowFortuneSheet">
-      <view class="fh-sheet-head"><text>公共日运</text><button bindtap="closeFortuneSheet" aria-label="关闭公共日运">×</button></view>
-      <view class="fh-sheet-note">{{view.dateLabel}} · 公共日内容</view>
-      <view class="fh-fortune-sheet-title">{{view.publicDaily.fortune.title}}</view>
-      <view class="fh-sheet-desc">{{view.publicDaily.fortune.summary}}</view>
-      <view class="fh-fortune-action"><text class="fh-fortune-action-label">行动建议</text><text>{{view.publicDaily.fortune.action}}</text></view>
-      <view class="fh-sheet-foot">{{view.publicDaily.fortune.disclaimer}}</view>
-    </view>
-  </view>
+
 </view>
 
 <first-use id="first-use-guide" wx:if="{{introOpen && readable && !singlePage && !designPreview}}" step="{{introStep}}" target="{{introTarget}}" viewport-height="{{introViewportHeight}}" viewport-width="{{introViewportWidth}}" android="{{introAndroid}}" capsule-step="{{introCapsuleStep}}" bindnext="nextIntro" bindprevious="previousIntro" bindfinish="finishIntro" />

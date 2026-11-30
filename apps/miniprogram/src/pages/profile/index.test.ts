@@ -1,67 +1,183 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { components } from "@five/api-contract";
+import { OUTFIT_PREFERENCE_CONFIRMATION_VERSION } from "@five/api-contract/user-account";
+import type { WechatAuthRequest } from "../../lib/wechat-auth";
+
+type Schema = components["schemas"];
 type Screen = {
-  data: { dirty: boolean; nickname: string };
-  setData: (d: Record<string, unknown>) => void;
-  onLoad: (q: Record<string, string>) => void;
+  data: {
+    audience: string | null;
+    dirty: boolean;
+    needsOutfitConfirmation: boolean;
+    message: string;
+    options: Array<{ audience: string; label: string }>;
+  };
+  setData: (data: Record<string, unknown>) => void;
+  onLoad: (query: Record<string, string>) => void;
   onShow: () => void;
   load: () => Promise<void>;
-  save: (e: WechatMiniprogram.CustomEvent<{ value: { nickname: string } }>) => Promise<void>;
+  changeNickname: (event: { detail: { value: string } }) => void;
+  changeAudience: (event: { currentTarget: { dataset: { audience: string } } }) => void;
+  save: (event?: { detail: { value: { nickname: string } } }) => Promise<void>;
 };
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetModules();
   vi.doUnmock("../../lib/wechat-auth-wx");
-  vi.doUnmock("../../lib/user-account");
 });
-describe("Profile form submission", () => {
-  it("uses the confirmed nickname field and preserves preferences in the existing contract", async () => {
-    let page!: Screen;
-    const p = {
-      revision: 3,
-      nickname: "原称呼",
-      avatarDataUrl: null,
-      preferences: { audience: "all", scenes: ["commute"] },
+
+async function harness(
+  query: Record<string, string> = {},
+  preferences: Schema["UserPreferences"] = { audience: "all", scenes: ["commute"] },
+  persistConfirmation = true,
+) {
+  let page!: Screen;
+  const profile: Schema["UserProfile"] = {
+    id: "11111111-1111-4111-8111-111111111111",
+    revision: 3,
+    nickname: "原称呼",
+    avatarDataUrl: null,
+    preferences,
+    status: "active",
+    createdAt: "2026-09-17T08:00:00Z",
+    lastLoginAt: "2026-09-17T08:00:00Z",
+    deletionRequestedAt: null,
+  };
+  const request = vi.fn(async ({ method, data }: WechatAuthRequest) => {
+    if (method === "PUT") {
+      const update = data as Schema["UserProfileUpdate"];
+      profile.revision++;
+      profile.nickname = update.nickname;
+      if (update.preferences)
+        profile.preferences = {
+          ...profile.preferences,
+          ...update.preferences,
+          ...(persistConfirmation ? {} : { audienceConfirmationVersion: undefined }),
+        };
+    }
+    return {
+      status: 200,
+      data: {
+        profile: structuredClone(profile),
+        audienceOptions: [
+          { audience: "all", enabled: false, message: "" },
+          { audience: "women", enabled: true, message: "" },
+          { audience: "men", enabled: true, message: "" },
+        ],
+      },
     };
-    const profile = vi.fn().mockResolvedValue({ profile: p, audienceOptions: [] }),
-      save = vi.fn().mockResolvedValue({});
-    vi.doMock("../../lib/wechat-auth-wx", () => ({
-      getWechatAuthSession: () => ({
-        state: { phase: "authenticated" },
-        restore: async () => {},
-        subscribe: (f: (v: unknown) => void) => {
-          f({ phase: "authenticated" });
-          return () => {};
+  });
+  const state = { phase: "authenticated", message: "" };
+  vi.doMock("../../lib/wechat-auth-wx", () => ({
+    getWechatAuthSession: () => ({
+      state,
+      restore: async () => {},
+      subscribe: (listener: (value: typeof state) => void) => {
+        listener(state);
+        return () => {};
+      },
+      authorizedRequest: request,
+    }),
+  }));
+  const navigateBack = vi.fn();
+  vi.stubGlobal("wx", { navigateBack, setNavigationBarTitle: vi.fn() });
+  vi.stubGlobal("Page", (screen: Screen) => {
+    page = screen;
+    page.setData = (data) => Object.assign(page.data, data);
+  });
+  await import("./index");
+  page.onLoad(query);
+  page.onShow();
+  await Promise.resolve();
+  await page.load();
+  return { page, request, navigateBack };
+}
+
+describe("个人资料与穿搭偏好", () => {
+  it("保存确认后的昵称时不写入频道偏好", async () => {
+    const { page, request } = await harness();
+    page.changeNickname({ detail: { value: "输入中的昵称" } });
+    await page.save({ detail: { value: { nickname: "确认后的昵称" } } });
+    expect(request).toHaveBeenLastCalledWith({
+      path: "/api/v1/me/profile",
+      method: "PUT",
+      data: { revision: 3, nickname: "确认后的昵称" },
+      idempotencyKey: expect.any(String),
+    });
+    expect(page.data.dirty).toBe(false);
+  });
+
+  it.each(["outfit-setup", "outfit"])("%s 只保存用户明确选择的频道", async (section) => {
+    const { page, request, navigateBack } = await harness({ section });
+    expect(page.data.options).toEqual([
+      { audience: "women", label: "女装" },
+      { audience: "men", label: "男装" },
+    ]);
+    expect(page.data.audience).toBeNull();
+    page.changeAudience({ currentTarget: { dataset: { audience: "all" } } });
+    await page.save();
+    expect(request.mock.calls.every(([call]) => call.method === "GET")).toBe(true);
+
+    page.changeAudience({ currentTarget: { dataset: { audience: "men" } } });
+    await page.save();
+    expect(request).toHaveBeenLastCalledWith({
+      path: "/api/v1/me/profile",
+      method: "PUT",
+      data: {
+        revision: 3,
+        nickname: "原称呼",
+        preferences: {
+          audience: "men",
+          scenes: ["commute"],
+          audienceConfirmationVersion: OUTFIT_PREFERENCE_CONFIRMATION_VERSION,
+        },
+      },
+      idempotencyKey: expect.any(String),
+    });
+    expect(page.data.audience).toBe("men");
+    expect(page.data.dirty).toBe(false);
+    expect(navigateBack).toHaveBeenCalledTimes(section === "outfit-setup" ? 1 : 0);
+  });
+
+  it.each(["outfit-setup", "outfit"])("%s 可直接确认旧账号原来选择的频道", async (section) => {
+    const { page, request, navigateBack } = await harness(
+      { section },
+      { audience: "women", scenes: ["casual"] },
+    );
+    expect(page.data).toMatchObject({
+      audience: "women",
+      dirty: false,
+      needsOutfitConfirmation: true,
+    });
+    await page.save();
+    expect(request).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        method: "PUT",
+        data: {
+          revision: 3,
+          nickname: "原称呼",
+          preferences: {
+            audience: "women",
+            scenes: ["casual"],
+            audienceConfirmationVersion: OUTFIT_PREFERENCE_CONFIRMATION_VERSION,
+          },
         },
       }),
-    }));
-    vi.doMock("../../lib/user-account", () => ({
-      userOperationKey: () => "profile-key",
-      UserAccountApi: class {
-        profile = profile;
-        save = save;
-      },
-    }));
-    vi.stubGlobal("wx", { disableAlertBeforeUnload: vi.fn() });
-    vi.stubGlobal("Page", (x: Screen) => {
-      page = x;
-      page.setData = (d) => Object.assign(page.data, d);
-    });
-    await import("./index");
-    page.onLoad({});
-    page.onShow();
-    await Promise.resolve();
-    await page.load();
-    await page.save({
-      detail: { value: { nickname: "确认后的昵称" } },
-    } as WechatMiniprogram.CustomEvent<{ value: { nickname: string } }>);
-    expect(save).toHaveBeenCalledWith(
-      {
-        revision: 3,
-        nickname: "确认后的昵称",
-        preferences: { audience: "all", scenes: ["commute"] },
-      },
-      "profile-key",
     );
-    expect(page.data.dirty).toBe(false);
+    expect(page.data.needsOutfitConfirmation).toBe(false);
+    expect(navigateBack).toHaveBeenCalledTimes(section === "outfit-setup" ? 1 : 0);
+  });
+
+  it("保存回执缺少确认版本时保留引导供用户重试", async () => {
+    const { page, navigateBack } = await harness(
+      { section: "outfit-setup" },
+      { audience: "men", scenes: [] },
+      false,
+    );
+    await page.save();
+    expect(page.data.needsOutfitConfirmation).toBe(true);
+    expect(page.data.message).toContain("还未确认");
+    expect(navigateBack).not.toHaveBeenCalled();
   });
 });
